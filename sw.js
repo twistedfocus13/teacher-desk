@@ -15,6 +15,8 @@ self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
   if (req.mode === 'navigate') {
+    // 12-03: other pages on this site (team.html, gaming.html) are passed straight through, never saved as the app's page
+    if (!/\/(index\.html)?$/.test(url.pathname)) return;
     e.respondWith(fetch(req).then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./', copy)); return res; })
       .catch(() => caches.match('./')));
     return;
