@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>4th Grade Team Plans</title>
+<!-- 👥 Team View (T-0017, 12-03). VIEW ONLY: this page never writes anything online. It reads ONE record that the
+     owner's Teacher Page sends (locked with the team passcode; work/teamshare.js) plus the team copies of her files.
+     The team passcode makes its own key (salt teacher-desk-team-v1), so it can't open her Teacher Page. -->
+<style>
+  :root { --ink:#1e293b; --mut:#64748b; --line:#e2e8f0; --bg:#f6f7fb; --card:#fff; --acc:#2563eb; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+  button, input, select { font:inherit; }
+  button { cursor:pointer; }
+  #lock { min-height:100vh; display:grid; place-items:center; background:#0b1e3a; color:#e6f0ff; }
+  #lock form { background:#13315c; padding:28px 24px; border-radius:16px; width:min(360px, calc(100vw - 32px)); text-align:center; }
+  #lock h1 { font-size:1.3rem; margin:0 0 6px; } #lock p { margin:0 0 14px; font-size:.9rem; color:#b9cdf0; }
+  #lock input[type=password] { width:100%; font-size:1.1rem; padding:10px 12px; border-radius:10px; border:0; margin-bottom:10px; }
+  #lock label { display:block; font-size:.85rem; color:#b9cdf0; margin-bottom:12px; }
+  #lock button { width:100%; font-size:1.05rem; padding:10px; border:0; border-radius:10px; background:#38bdf8; color:#04213b; font-weight:700; }
+  #err { color:#fca5a5; min-height:1.2em; margin:10px 0 0 !important; }
+  #app[hidden], #lock[hidden] { display:none; }
+  header { position:sticky; top:0; z-index:5; background:#1e3a8a; color:#fff; padding:10px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  header h1 { margin:0; font-size:1.15rem; flex:1; min-width:200px; }
+  .vo { background:#fbbf24; color:#422006; font-size:.75rem; font-weight:800; padding:2px 8px; border-radius:99px; margin-left:6px; vertical-align:middle; }
+  .bar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .bar button, .bar input { border:0; border-radius:8px; padding:6px 10px; background:#fff2; color:#fff; }
+  .bar input { background:#fff; color:var(--ink); }
+  .seg { display:inline-flex; background:#fff2; border-radius:9px; padding:2px; }
+  .seg button { background:transparent; } .seg button.on { background:#fff; color:#1e3a8a; font-weight:700; }
+  main { max-width:1200px; margin:0 auto; padding:14px 14px 60px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:14px; }
+  .changes { border-left:6px solid #f59e0b; background:#fffbeb; }
+  .changes h2, .card h2 { margin:0 0 8px; font-size:1.05rem; }
+  .changes ul { margin:0; padding-left:0; list-style:none; display:grid; gap:4px; }
+  .changes li { padding:4px 0; border-bottom:1px dashed #fde68a; } .changes li:last-child { border:0; }
+  .changes .when { color:var(--mut); font-size:.8rem; }
+  .changes .go { border:0; background:none; color:var(--acc); text-decoration:underline; padding:0; }
+  .muted { color:var(--mut); } .small { font-size:.85rem; }
+  .dayhead { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:baseline; margin-bottom:10px; }
+  .dayhead h2 { margin:0; font-size:1.35rem; } .tag { background:#e0e7ff; color:#3730a3; border-radius:99px; padding:2px 10px; font-size:.85rem; font-weight:600; }
+  table.glance { width:100%; border-collapse:collapse; }
+  .glance td { padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; } .glance td.t { white-space:nowrap; color:var(--mut); width:150px; font-variant-numeric:tabular-nums; }
+  .glance tr.x td { font-size:.88rem; color:#475569; } .glance tr.s td:first-child { border-left:5px solid var(--sc); }
+  .gn { color:#475569; }
+  .subjs { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:12px; }
+  .subj { border:2px solid var(--sc); border-radius:14px; overflow:hidden; background:#fff; }
+  .subj .sh { background:var(--sc); color:#fff; padding:8px 12px; display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; }
+  .subj .sh b { font-size:1.05rem; } .subj .sh .tm { margin-left:auto; font-size:.85rem; opacity:.95; }
+  .subj .sb { padding:10px 12px; display:grid; gap:8px; }
+  .subj .what { font-weight:700; } .ed { background:#fef3c7; color:#78350f; border-radius:6px; padding:0 6px; font-size:.75rem; font-weight:700; margin-left:4px; }
+  .blk h4 { margin:0 0 2px; font-size:.8rem; text-transform:uppercase; letter-spacing:.03em; color:var(--mut); }
+  .blk ul { margin:0; padding-left:18px; } .tgt { background:#f8fafc; border-radius:8px; padding:6px 8px; }
+  .week { display:grid; grid-template-columns:repeat(5, 1fr); gap:10px; }
+  .wd { background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px; min-width:0; }
+  .wd.today { outline:3px solid #fbbf24; }
+  .wd h3 { margin:0 0 4px; font-size:1rem; } .wd h3 button { border:0; background:none; padding:0; color:var(--acc); font-weight:700; text-decoration:underline; }
+  .wd .meta { font-size:.82rem; color:#475569; margin-bottom:6px; display:grid; gap:2px; }
+  .wl { border-left:4px solid var(--sc); padding:3px 0 3px 7px; margin:6px 0; font-size:.88rem; }
+  .wl b { display:block; font-size:.78rem; color:var(--sc); } .wl small { display:block; color:#475569; }
+  .wd.closed { background:#f1f5f9; color:var(--mut); }
+  .pp h2 { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .pp .grp { margin:8px 0; } .pp .grp > b { display:block; margin-bottom:4px; color:var(--sc, var(--ink)); }
+  .pp label { display:flex; gap:8px; align-items:flex-start; padding:3px 0; }
+  .pp .k { font-size:.75rem; color:var(--mut); } .pp .nr { font-size:.75rem; color:#b45309; }
+  .pbtn { background:var(--acc); color:#fff; border:0; border-radius:10px; padding:8px 14px; font-weight:700; }
+  .lbtn { background:#f1f5f9; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:5px 10px; }
+  #tray { position:fixed; right:14px; bottom:14px; z-index:20; background:#fff; border:2px solid var(--acc); border-radius:14px; padding:12px 14px; width:min(380px, calc(100vw - 28px)); box-shadow:0 10px 30px #0003; }
+  #tray[hidden] { display:none; } #tray h3 { margin:0 0 6px; font-size:1rem; display:flex; } #tray h3 button { margin-left:auto; border:0; background:none; }
+  #tray ol { margin:0; padding-left:20px; display:grid; gap:6px; } #tray li.done { opacity:.55; }
+  .empty { text-align:center; color:var(--mut); padding:30px; }
+  @media (max-width: 860px) { .week { grid-template-columns:1fr; } .glance td.t { width:auto; } }
+  @media print {
+    header, .changes, .pp, #tray, .noprint { display:none !important; }
+    body { background:#fff; } main { padding:0; max-width:none; } .card { border:0; padding:0; }
+    .subj, .wd { break-inside:avoid; } .subjs { grid-template-columns:1fr 1fr; }
+    .week { grid-template-columns:repeat(5, 1fr); gap:6px; } .wd { padding:6px; font-size:.8rem; }
+    body.print-week { zoom:.85; }
+    * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    @page { margin:12mm; }
+  }
+</style></head><body>
+<div id="lock"><form id="f"><h1>👥 4th Grade Team Plans</h1><p>Type the team passcode.</p>
+  <input id="pw" type="password" autocomplete="current-password" placeholder="Team passcode" autofocus>
+  <label><input type="checkbox" id="rem" checked> Remember me on this device</label>
+  <button>Open</button><p id="err"></p></form></div>
+<div id="app" hidden>
+  <header><h1>👥 4th Grade Team Plans <span class="vo">VIEW ONLY</span></h1>
+    <div class="bar">
+      <span class="seg" role="group" aria-label="Day or week"><button type="button" data-view="day">Day</button><button type="button" data-view="week">Week</button></span>
+      <button type="button" data-go="-1" title="Back">◀</button><button type="button" data-go="0">Today</button><button type="button" data-go="1" title="Next">▶</button>
+      <input type="date" id="pick" aria-label="Pick a day">
+      <button type="button" data-lock title="Forget the passcode on this device">🔒 Lock</button>
+    </div></header>
+  <main id="main"></main>
+</div>
+<div id="tray" hidden></div>
+<script>
+(() => {
+const SYNC_URL = "https://teacher-desk-720bc-default-rtdb.firebaseio.com";
+const SALT = 'teacher-desk-team-v1', REM = 'tv-team-key';
+const SUBJ = { reading: { name: 'Reading', ico: '📖', c: '#2563eb' }, writing: { name: 'Writing', ico: '✍️', c: '#7c3aed' },
+  va: { name: 'VA Studies', ico: '🏛️', c: '#c2410c' }, math: { name: 'Math', ico: '🧮', c: '#15803d' } };
+const GROUP = { reading: 'reading', writing: 'reading', math: 'math', va: 'va' };
+const GROUP_NAME = { reading: '📖 Reading & Writing', math: '🧮 Math', va: '🏛️ VA Studies' };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));
+const hex = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('');
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const dt = k => new Date(k + 'T00:00');
+const nice = (k, o) => dt(k).toLocaleDateString('en-US', o || { weekday: 'long', month: 'long', day: 'numeric' });
+const monday = k => { const d = dt(k); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ymd(d); };
+// READ ONLY: the only requests this page makes are GETs.
+const get = async url => { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw new Error('net ' + r.status); return r.json(); };
+
+let K = null, D = null, view = localStorage.getItem('tv-view') === 'week' ? 'week' : 'day', cur = null;
+async function derive(pw) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw.trim().toLowerCase()), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(SALT), iterations: 250000 }, base, 256));
+}
+async function useKey(raw) {
+  return { key: await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']),
+    id: hex(await crypto.subtle.digest('SHA-256', new Uint8Array([...raw, ...new TextEncoder().encode('/team')]))) };
+}
+async function unlock(k, s) { const all = unb64(s); return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, k.key, all.slice(12))); }
+async function load(k) {
+  const doc = await get(`${SYNC_URL}/td/${k.id}.json`);
+  if (!doc || !doc.c) throw new Error('nothing');
+  return JSON.parse(new TextDecoder().decode(await unlock(k, doc.c)));
+}
+async function fileUrl(name) { return `${SYNC_URL}/td/${hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(K.id + '/file/' + name)))}.json`; }
+async function getFile(name, type) {
+  const doc = await get(await fileUrl(name)); if (!doc) return null;
+  if (doc.parts) { const out = []; for (let i = 0; i < doc.parts; i++) { const p = await get(await fileUrl(name + '#' + i)); if (!p || !p.c) return null; out.push(await unlock(K, p.c)); } return new Blob(out, { type: doc.y || type || '' }); }
+  return doc.c ? new Blob([await unlock(K, doc.c)], { type: doc.y || type || '' }) : null;
+}
+
+// ---------- open ----------
+const f = document.getElementById('f'), err = document.getElementById('err');
+f.onsubmit = async e => {
+  e.preventDefault(); err.textContent = 'Opening…';
+  try {
+    const raw = await derive(document.getElementById('pw').value), k = await useKey(raw);
+    D = await load(k); K = k;
+    if (document.getElementById('rem').checked) localStorage.setItem(REM, b64(raw));
+    start();
+  } catch (x) { err.textContent = x.message === 'nothing' || /decrypt|operation/i.test(x.name + x.message) ? 'That passcode didn\'t work. Try again.' : 'Couldn\'t reach the plans. Check the internet and try again.'; }
+};
+(async () => {
+  const saved = localStorage.getItem(REM);
+  if (saved) { try { const k = await useKey(unb64(saved)); D = await load(k); K = k; start(); return; } catch (x) { if (x.message === 'nothing' || x.name === 'OperationError') localStorage.removeItem(REM); } }
+  document.getElementById('pw').focus();
+})();
+function start() {
+  document.getElementById('lock').hidden = true; document.getElementById('app').hidden = false;
+  const days = Object.keys(D.days).sort(), today = ymd(new Date());
+  cur = days.find(d => d >= today) || days[days.length - 1];
+  const p = document.getElementById('pick'); p.min = days[0]; p.max = days[days.length - 1];
+  draw();
+  // pick up her newest changes when the tab comes back (one small download; never while hidden)
+  document.addEventListener('visibilitychange', async () => { if (document.visibilityState !== 'visible' || !K) return; try { D = await load(K); draw(); } catch (e) {} });
+}
+
+// ---------- drawing ----------
+const keepUntil = c => Math.max(c.at + 7 * 86400000, dt(c.day).getTime() + 86400000 - 1000);
+function changesHTML() {
+  const live = (D.changes || []).filter(c => Date.now() < keepUntil(c)).sort((a, b) => b.at - a.at);
+  return `<section class="card changes"><h2>📣 What changed</h2>${live.length ? `<ul>${live.map(c => `<li><button type="button" class="go" data-day="${esc(c.day)}">${esc(nice(c.day, { weekday: 'short', month: 'short', day: 'numeric' }))}</button> · ${esc(c.what)}
+    <span class="when">(changed ${esc(new Date(c.at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))})</span></li>`).join('')}</ul>`
+    : '<p class="muted small" style="margin:0">Nothing changed in the past week. 👍</p>'}</section>`;
+}
+const subjCard = s => { const t = SUBJ[s.key]; return `<section class="subj" style="--sc:${t.c}"><div class="sh"><b>${t.ico} ${t.name}</b>${s.time ? `<span class="tm">🕘 ${esc(s.time)}</span>` : ''}</div>
+  <div class="sb"><div class="what">${esc(s.what || '')}${s.edited ? '<span class="ed">updated</span>' : ''}</div>
+  ${s.target ? `<div class="blk tgt"><h4>🎯 Learning target</h4>${esc(s.target)}</div>` : ''}
+  ${(s.books || []).length ? `<div class="blk"><h4>📚 Books</h4><ul>${s.books.map(b => `<li>${esc(b.replace(/^Book:\s*/, ''))}</li>`).join('')}</ul></div>` : ''}
+  ${(s.check || []).length ? `<div class="blk"><h4>🖨️ Materials · Copies · Setup</h4><ul>${s.check.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+  ${(s.ticket || []).length ? `<div class="blk"><h4>🎟️ Exit ticket</h4>${s.ticket.map(x => `<div>${esc(x)}</div>`).join('')}${s.turn ? `<div class="muted small">📥 Turn in: ${esc(s.turn)}</div>` : ''}</div>` : ''}
+  </div></section>`; };
+function dayHTML(k) {
+  const d = D.days[k];
+  if (!d) return '<div class="card empty">No plans shared for this day.</div>';
+  if (d.closed) return `<div class="card"><div class="dayhead"><h2>${esc(nice(k))}</h2></div><p class="empty">🚫 ${esc(d.closed)}</p></div>`;
+  const subs = Object.fromEntries(d.subs.map(s => [s.key, s]));
+  return `<div class="card"><div class="dayhead"><h2>${esc(nice(k))}</h2>${d.label ? `<span class="tag">${esc(d.label)}</span>` : ''}${d.half ? `<span class="tag">⏰ ${esc(d.half)}</span>` : ''}</div>
+    <table class="glance">${d.rows.map(r => { const s = r.subj && subs[r.subj]; return `<tr class="${r.extra ? 'x' : ''}${s ? ' s' : ''}"${s ? ` style="--sc:${SUBJ[r.subj].c}"` : ''}><td class="t">${esc(r.time)}</td>
+      <td>${esc(r.ico || '')} <b>${esc(r.name)}</b>${s ? ` <span class="gn">· ${esc(s.what)}</span>` : r.note ? ` <span class="gn">· ${esc(r.note)}</span>` : ''}</td></tr>`; }).join('')}</table></div>
+    <div class="subjs">${d.subs.map(subjCard).join('')}</div>`;
+}
+function weekDays(k) { const m = dt(monday(k)); return [0, 1, 2, 3, 4].map(n => { const x = new Date(m); x.setDate(m.getDate() + n); return ymd(x); }); }
+function weekHTML(k) {
+  const today = ymd(new Date());
+  return `<div class="card"><div class="dayhead"><h2>Week of ${esc(nice(monday(k), { month: 'long', day: 'numeric', year: 'numeric' }))}</h2></div>
+    <div class="week">${weekDays(k).map(x => { const d = D.days[x];
+      if (!d) return `<div class="wd closed"><h3>${esc(nice(x, { weekday: 'short', month: 'short', day: 'numeric' }))}</h3><span class="small">Not shared</span></div>`;
+      if (d.closed) return `<div class="wd closed${x === today ? ' today' : ''}"><h3>${esc(nice(x, { weekday: 'short', month: 'short', day: 'numeric' }))}</h3>🚫 ${esc(d.closed)}</div>`;
+      return `<div class="wd${x === today ? ' today' : ''}"><h3><button type="button" data-day="${x}" title="Open this day">${esc(nice(x, { weekday: 'short', month: 'short', day: 'numeric' }))}</button></h3>
+        <div class="meta">${d.half ? `<span>⏰ ${esc(d.half)}</span>` : ''}${d.specials ? `<span>🎨 ${esc(d.specials)}</span>` : ''}${(d.lunch || []).length ? `<span>🍕 ${esc(d.lunch.join(' · '))}</span>` : ''}</div>
+        ${d.subs.map(s => `<div class="wl" style="--sc:${SUBJ[s.key].c}"><b>${SUBJ[s.key].ico} ${SUBJ[s.key].name}${s.edited ? ' <span class="ed">updated</span>' : ''}</b>${esc(s.what)}${s.target ? `<small>🎯 ${esc(s.target)}</small>` : ''}</div>`).join('')}</div>`; }).join('')}</div></div>`;
+}
+// ---------- pick and print ----------
+let picks = [];
+function printHTML(daysShown) {
+  const res = new Map(), weeks = new Set();
+  daysShown.forEach(k => { const d = D.days[k]; if (!d || d.closed || !d.units) return;
+    Object.entries(d.units).forEach(([g, u]) => res.set(g + '|' + u, g)); if (d.week) weeks.add(d.week); });
+  picks = [];
+  const item = (x, label) => { const i = picks.push(x) - 1;
+    return `<label><input type="checkbox" data-pick="${i}"><span>${x.url ? '🔗' : x.ready ? '📄' : '⏳'} ${esc(x.title)} <span class="k">${esc(label || x.kind)}</span>
+      ${x.f && !x.ready ? '<span class="nr">(not ready yet: try again later)</span>' : ''}</span></label>`; };
+  const groups = [...res.entries()].map(([id, g]) => { const list = (D.res[id] || []); return `<div class="grp" style="--sc:${SUBJ[g].c}"><b>${GROUP_NAME[g]} · ${esc(D.units[id] || id.split('|')[1])}</b>
+      ${list.length ? list.map(x => item(x)).join('') : '<span class="muted small">Nothing uploaded for this unit yet.</span>'}</div>`; }).join('');
+  const wp = [...weeks].map(w => `<div class="grp"><b>🗂️ Weekly Plan · week of ${esc(nice(w, { month: 'short', day: 'numeric' }))}</b>
+      ${(D.weeks[w] || []).length ? D.weeks[w].map(x => item(x)).join('') : '<span class="muted small">No weekly plan for this week yet.</span>'}</div>`).join('');
+  return `<section class="card pp"><h2>🖨️ Pick and print <button type="button" class="pbtn" data-print>🖨 Print picked</button></h2>
+    <label><input type="checkbox" data-pick="page" checked><span><b>${view === 'week' ? '🗓️ This week at a glance' : '🗓️ This day at a glance'}</b> <span class="k">(this page)</span></span></label>
+    ${groups}${wp}</section>`;
+}
+function draw() {
+  const main = document.getElementById('main');
+  document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
+  document.getElementById('pick').value = cur;
+  const shown = view === 'week' ? weekDays(cur) : [cur];
+  main.innerHTML = changesHTML() + (view === 'week' ? weekHTML(cur) : dayHTML(cur)) + printHTML(shown)
+    + `<p class="muted small noprint">👀 View only. Shared ${D.t ? esc(new Date(D.t).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : ''}.</p>`;
+  document.body.classList.toggle('print-week', view === 'week');
+}
+function move(step) {
+  const days = Object.keys(D.days).sort();
+  if (step === 0) { const t = ymd(new Date()); cur = days.find(d => d >= t) || days[days.length - 1]; return; }
+  if (view === 'week') { const m = dt(monday(cur)); m.setDate(m.getDate() + 7 * step); const want = ymd(m);
+    const w = days.find(d => d >= want && d < ymd(new Date(m.getFullYear(), m.getMonth(), m.getDate() + 7)));
+    if (w) cur = w; return; }
+  const i = days.indexOf(cur), j = i + step; if (j >= 0 && j < days.length) cur = days[j];
+}
+async function openItem(x, w) {   // w = a tab opened right at the click (so the browser doesn't block it)
+  if (x.url) { if (w) w.location = x.url; else window.open(x.url, '_blank', 'noopener'); return true; }
+  const blob = await getFile(x.f, x.type).catch(() => null);
+  if (!blob) { if (w) w.close(); alert('That file isn\'t ready yet. Try again later.'); return false; }
+  const u = URL.createObjectURL(blob);
+  if (/pdf|image|text/.test(blob.type)) { if (w) w.location = u; else window.open(u, '_blank'); }
+  else { if (w) w.close(); const a = document.createElement('a'); a.href = u; a.download = x.name || 'file'; a.click(); }
+  return true;
+}
+function tray(list) {
+  const t = document.getElementById('tray');
+  if (!list.length) { t.hidden = true; return; }
+  t.innerHTML = `<h3>🖨️ Your picked files <button type="button" data-tray-x title="Close">✕</button></h3>
+    <p class="muted small" style="margin:0 0 6px">Open each one, then print it from the new tab (Ctrl+P). Word and PowerPoint files download.</p>
+    <ol>${list.map((x, i) => `<li data-ti="${i}"><button type="button" class="lbtn" data-open="${i}">${x.url ? '🔗 Open' : '🖨 Open'}</button> ${esc(x.title)}</li>`).join('')}</ol>`;
+  t._list = list; t.hidden = false;
+}
+document.addEventListener('click', async e => {
+  const t = e.target;
+  if (t.closest('[data-view]')) { view = t.closest('[data-view]').dataset.view; localStorage.setItem('tv-view', view); draw(); return; }
+  if (t.closest('[data-go]')) { move(+t.closest('[data-go]').dataset.go); draw(); return; }
+  if (t.closest('[data-day]')) { cur = t.closest('[data-day]').dataset.day; view = 'day'; localStorage.setItem('tv-view', view); draw(); scrollTo(0, 0); return; }
+  if (t.closest('[data-lock]')) { localStorage.removeItem(REM); location.reload(); return; }
+  if (t.closest('[data-tray-x]')) { document.getElementById('tray').hidden = true; return; }
+  const o = t.closest('[data-open]');
+  if (o) { const x = document.getElementById('tray')._list[+o.dataset.open], w = window.open('', '_blank');
+    if (await openItem(x, w)) o.closest('li').classList.add('done'); return; }
+  if (t.closest('[data-print]')) {
+    const page = document.querySelector('[data-pick="page"]').checked;
+    const files = [...document.querySelectorAll('[data-pick]:checked')].filter(c => c.dataset.pick !== 'page').map(c => picks[+c.dataset.pick]);
+    if (!page && !files.length) { alert('Tick what you want to print first.'); return; }
+    if (page) window.print();
+    tray(files);
+  }
+});
+document.getElementById('pick').addEventListener('change', e => { const v = e.target.value; if (!v) return;
+  const days = Object.keys(D.days).sort(); cur = days.find(d => d >= v) || days[days.length - 1]; draw(); });
+})();
+</script></body></html>
