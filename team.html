@@ -68,9 +68,66 @@
   #tray[hidden] { display:none; } #tray h3 { margin:0 0 6px; font-size:1rem; display:flex; } #tray h3 button { margin-left:auto; border:0; background:none; }
   #tray ol { margin:0; padding-left:20px; display:grid; gap:6px; } #tray li.done { opacity:.55; }
   .empty { text-align:center; color:var(--mut); padding:30px; }
+  /* round 2 (12-04): 📄 Morning Work, clickable subjects, the lesson flow pop-up */
+  .mwb { border:1px solid #c7d2fe; background:#eef2ff; color:#3730a3; border-radius:8px; padding:1px 8px; font-size:.82rem; font-weight:600; margin-left:6px; }
+  .wd .meta .mwb { margin-left:0; justify-self:start; }
+  .subj[data-flow] { cursor:pointer; transition:box-shadow .15s; } .subj[data-flow]:hover, .subj[data-flow]:focus-visible { box-shadow:0 4px 16px #0002; outline:none; }
+  .subj .hint { font-size:.78rem; color:var(--sc); font-weight:700; }
+  .wl[data-flow] { cursor:pointer; border-radius:0 6px 6px 0; } .wl[data-flow]:hover { background:#f8fafc; }
+  .fb { position:fixed; inset:0; z-index:40; background:#0f172a99; display:grid; place-items:start center; overflow:auto; padding:24px 12px; }
+  .fb[hidden] { display:none; }
+  .fw { background:#fff; border-radius:16px; width:min(760px, 100%); overflow:hidden; box-shadow:0 20px 50px #0005; border:3px solid var(--sc); }
+  .fh { background:var(--sc); color:#fff; padding:12px 16px; display:flex; flex-wrap:wrap; gap:6px 10px; align-items:baseline; position:relative; }
+  .fh .nm { font-size:1.25rem; font-weight:800; } .fh .tm { opacity:.95; } .fh .x { margin-left:auto; border:0; background:#fff3; color:#fff; border-radius:8px; padding:2px 10px; font-size:1rem; }
+  .fh .hd { flex-basis:100%; font-weight:600; opacity:.95; }
+  .fbody { padding:14px 16px 18px; display:grid; gap:12px; }
+  .start { border:2px solid #1e3a8a; background:#eff6ff; border-radius:12px; padding:10px 12px; display:grid; gap:8px; }
+  .start .big { display:block; width:100%; text-align:left; background:#1e3a8a; color:#fff; border:0; border-radius:10px; padding:12px 14px; font-size:1.1rem; font-weight:800; }
+  .start .big small { display:block; font-weight:500; font-size:.85rem; opacity:.9; }
+  .start .more { display:flex; flex-wrap:wrap; gap:6px; } .start .more button { background:#fff; border:1px solid #bfdbfe; color:#1e3a8a; border-radius:8px; padding:4px 10px; font-size:.85rem; font-weight:600; }
+  .fblk h4 { margin:0 0 6px; font-size:.82rem; text-transform:uppercase; letter-spacing:.03em; color:var(--mut); }
+  .ftgt { background:#f8fafc; border-left:5px solid var(--sc); border-radius:8px; padding:8px 10px; }
+  .fsteps { display:grid; gap:8px; }
+  .fst { border:1px solid var(--line); border-radius:10px; padding:8px 10px; } .fst.man { background:#eff6ff; border-color:#bfdbfe; }
+  .fst .row { display:flex; gap:8px; align-items:baseline; } .fst .n { flex:none; width:24px; height:24px; border-radius:50%; background:var(--sc); color:#fff; display:grid; place-items:center; font-weight:800; font-size:.85rem; }
+  .fst .min { margin-left:auto; white-space:nowrap; background:#fef3c7; color:#78350f; border-radius:99px; padding:1px 8px; font-size:.8rem; font-weight:700; }
+  .fst .bd { margin:4px 0 0 32px; font-size:.92rem; color:#334155; display:grid; gap:2px; }
+  .fend { background:#fdf2f8; border-radius:10px; padding:8px 10px; } .fend .hand { color:#475569; font-size:.88rem; margin-top:4px; }
+  .fres { display:flex; flex-wrap:wrap; gap:6px; } .fres button { background:#f1f5f9; border:1px solid var(--line); border-radius:8px; padding:4px 10px; font-size:.85rem; }
+  .ffoot { display:flex; gap:8px; flex-wrap:wrap; } .samp { font-size:.8rem; color:var(--mut); font-weight:500; text-transform:none; letter-spacing:0; }
+  /* ❄️ winter (follows the calendar: Dec = snow + lights, Jan-Feb = snow, March on = normal). Never on paper. */
+  .wsnow { position:fixed; inset:0; pointer-events:none; z-index:30; overflow:hidden; }
+  .wsnow i { position:absolute; top:-14px; left:var(--x); width:var(--s); height:var(--s); border-radius:50%; background:#fff; box-shadow:0 0 3px #6f9fd8; opacity:.9;
+    animation:wfall var(--t) linear var(--d) infinite; will-change:transform; }
+  @keyframes wfall { to { transform:translate3d(var(--dx), 104vh, 0); } }
+  html.tab-hidden .wsnow i, html.tab-hidden .wlights i { animation-play-state:paused; }
+  body.no-snow .wsnow { display:none; }
+  body[data-winter] { background:linear-gradient(180deg, #e3eefb 0, #f6f7fb 420px); }
+  body[data-winter] header { background:linear-gradient(180deg, #1e3a8a, #2d5fb4); }
+  body[data-winter] header::after { content:''; position:absolute; left:0; right:0; bottom:-7px; height:8px; pointer-events:none;
+    background:radial-gradient(circle at 7px 0, #fff 6.5px, transparent 7px) repeat-x; background-size:14px 8px; filter:drop-shadow(0 1px 0 #c7d7ee); }
+  body[data-winter] .subj .sh { position:relative; } body[data-winter] .subj .sh::after, body[data-winter] .fh::after { content:''; position:absolute; left:0; right:0; top:0; height:6px;
+    background:radial-gradient(ellipse at 8px 0, #fff 7px, transparent 7.5px) repeat-x; background-size:16px 6px; pointer-events:none; }
+  body[data-winter] .subj .sh { padding-top:11px; } body[data-winter] .wd { box-shadow:inset 0 3px 0 #fff, 0 1px 0 #dbe7f6; }
+  .wlights { position:absolute; left:0; right:0; bottom:-24px; height:20px; display:flex; justify-content:space-around; pointer-events:none; z-index:6; }
+  .wlights::before { content:''; position:absolute; left:0; right:0; top:2px; height:6px; border-top:2px solid #1f2937; border-radius:50%; opacity:.6; }
+  .wlights i { position:relative; top:6px; width:9px; height:13px; border-radius:50% 50% 45% 45%; background:var(--c); box-shadow:0 0 8px var(--c); }
+  .wlights i::before { content:''; position:absolute; top:-3px; left:2px; width:5px; height:4px; background:#374151; border-radius:1px; }
+  .wlights i:nth-child(3n) { animation:wglow 2.6s ease-in-out infinite alternate; } .wlights i:nth-child(3n+1) { animation:wglow 3.4s ease-in-out 1s infinite alternate; }
+  @keyframes wglow { to { opacity:.45; box-shadow:0 0 2px var(--c); } }
+  body[data-winter="dec"] main { padding-top:30px; }
+  .wcorner { position:fixed; left:8px; bottom:0; z-index:0; pointer-events:none; display:flex; align-items:flex-end; gap:2px; }
+  .wcorner .mug { font-size:26px; margin-bottom:6px; filter:drop-shadow(0 2px 2px #0002); }
+  #app { position:relative; z-index:1; } main { position:relative; z-index:1; }
+  @media (max-width: 700px) { .wcorner { display:none; } }
   @media (max-width: 860px) { .week { grid-template-columns:1fr; } .glance td.t { width:auto; } }
   @media print {
-    header, .changes, .pp, #tray, .noprint { display:none !important; }
+    header, .changes, .pp, #tray, .noprint, .wsnow, .wlights, .wcorner, .subj .hint { display:none !important; }
+    body[data-winter] { background:#fff !important; } body[data-winter] .subj .sh::after, .fh::after { display:none !important; }
+    body.flow-print #app, body.flow-print #lock { display:none !important; }
+    body.flow-print .fb { position:static; background:none; padding:0; display:block; overflow:visible; }
+    body.flow-print .fw { box-shadow:none; width:auto; } body.flow-print .fh .x, body.flow-print .ffoot { display:none !important; }
+    body:not(.flow-print) .fb { display:none !important; } .fst, .start { break-inside:avoid; }
     body { background:#fff; } main { padding:0; max-width:none; } .card { border:0; padding:0; }
     .subj, .wd { break-inside:avoid; } .subjs { grid-template-columns:1fr 1fr; }
     .week { grid-template-columns:repeat(5, 1fr); gap:6px; } .wd { padding:6px; font-size:.8rem; }
@@ -89,11 +146,13 @@
       <span class="seg" role="group" aria-label="Day or week"><button type="button" data-view="day">Day</button><button type="button" data-view="week">Week</button></span>
       <button type="button" data-go="-1" title="Back">◀</button><button type="button" data-go="0">Today</button><button type="button" data-go="1" title="Next">▶</button>
       <input type="date" id="pick" aria-label="Pick a day">
+      <button type="button" data-snow hidden title="Turn the falling snow on or off (this device remembers)">❄️ Snow: on</button>
       <button type="button" data-lock title="Forget the passcode on this device">🔒 Lock</button>
     </div></header>
   <main id="main"></main>
 </div>
 <div id="tray" hidden></div>
+<div id="flow" class="fb" hidden></div>
 <script>
 (() => {
 const SYNC_URL = "https://teacher-desk-720bc-default-rtdb.firebaseio.com";
@@ -170,22 +229,28 @@ function changesHTML() {
     <span class="when">(changed ${esc(new Date(c.at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))})</span></li>`).join('')}</ul>`
     : '<p class="muted small" style="margin:0">Nothing changed in the past week. 👍</p>'}</section>`;
 }
-const subjCard = s => { const t = SUBJ[s.key]; return `<section class="subj" style="--sc:${t.c}"><div class="sh"><b>${t.ico} ${t.name}</b>${s.time ? `<span class="tm">🕘 ${esc(s.time)}</span>` : ''}</div>
-  <div class="sb"><div class="what">${esc(s.what || '')}${s.edited ? '<span class="ed">updated</span>' : ''}</div>
-  ${s.target ? `<div class="blk tgt"><h4>🎯 Learning target</h4>${esc(s.target)}</div>` : ''}
-  ${(s.books || []).length ? `<div class="blk"><h4>📚 Books</h4><ul>${s.books.map(b => `<li>${esc(b.replace(/^Book:\s*/, ''))}</li>`).join('')}</ul></div>` : ''}
-  ${(s.check || []).length ? `<div class="blk"><h4>🖨️ Materials · Copies · Setup</h4><ul>${s.check.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-  ${(s.ticket || []).length ? `<div class="blk"><h4>🎟️ Exit ticket</h4>${s.ticket.map(x => `<div>${esc(x)}</div>`).join('')}${s.turn ? `<div class="muted small">📥 Turn in: ${esc(s.turn)}</div>` : ''}</div>` : ''}
+// round 2: the team collects work their own way, so "blue tray" (her room) reads "collect / turn in" here
+const bt = s => String(s ?? '').replace(/\b(the\s+)?blue\s+tray\b/gi, 'collect / turn in');
+const et = s => esc(bt(s));
+const subjCard = (s, k) => { const t = SUBJ[s.key]; return `<section class="subj" style="--sc:${t.c}" data-flow="${k}|${s.key}" tabindex="0" role="button" aria-label="${t.name}: open the lesson flow"><div class="sh"><b>${t.ico} ${t.name}</b>${s.time ? `<span class="tm">🕘 ${esc(s.time)}</span>` : ''}</div>
+  <div class="sb"><div class="what">${et(s.what || '')}${s.edited ? '<span class="ed">updated</span>' : ''}</div>
+  ${s.target ? `<div class="blk tgt"><h4>🎯 Learning target</h4>${et(s.target)}</div>` : ''}
+  ${(s.books || []).length ? `<div class="blk"><h4>📚 Books</h4><ul>${s.books.map(b => `<li>${et(b.replace(/^Book:\s*/, ''))}</li>`).join('')}</ul></div>` : ''}
+  ${(s.check || []).length ? `<div class="blk"><h4>🖨️ Materials · Copies · Setup</h4><ul>${s.check.map(x => `<li>${et(x)}</li>`).join('')}</ul></div>` : ''}
+  ${(s.ticket || []).length ? `<div class="blk"><h4>🎟️ Exit ticket</h4>${s.ticket.map(x => `<div>${et(x)}</div>`).join('')}${s.turn ? `<div class="muted small">📥 Turn in: ${et(s.turn)}</div>` : ''}</div>` : ''}
+  <div class="hint">👆 Lesson flow + Teacher Manual</div>
   </div></section>`; };
+const mwBtn = (r) => r && r.mw && D.morning ? `<button type="button" class="mwb" data-mw="${r.mw.n}|${r.mw.pg || 0}" title="Open the Morning Work PDF${r.mw.pg ? ' (go to page ' + r.mw.pg + ')' : ''}">📄 Day ${r.mw.n}${r.mw.pg ? ' · p. ' + r.mw.pg : ''}</button>` : '';
 function dayHTML(k) {
   const d = D.days[k];
   if (!d) return '<div class="card empty">No plans shared for this day.</div>';
   if (d.closed) return `<div class="card"><div class="dayhead"><h2>${esc(nice(k))}</h2></div><p class="empty">🚫 ${esc(d.closed)}</p></div>`;
   const subs = Object.fromEntries(d.subs.map(s => [s.key, s]));
   return `<div class="card"><div class="dayhead"><h2>${esc(nice(k))}</h2>${d.label ? `<span class="tag">${esc(d.label)}</span>` : ''}${d.half ? `<span class="tag">⏰ ${esc(d.half)}</span>` : ''}</div>
-    <table class="glance">${d.rows.map(r => { const s = r.subj && subs[r.subj]; return `<tr class="${r.extra ? 'x' : ''}${s ? ' s' : ''}"${s ? ` style="--sc:${SUBJ[r.subj].c}"` : ''}><td class="t">${esc(r.time)}</td>
-      <td>${esc(r.ico || '')} <b>${esc(r.name)}</b>${s ? ` <span class="gn">· ${esc(s.what)}</span>` : r.note ? ` <span class="gn">· ${esc(r.note)}</span>` : ''}</td></tr>`; }).join('')}</table></div>
-    <div class="subjs">${d.subs.map(subjCard).join('')}</div>`;
+    <table class="glance">${d.rows.map(r => { const s = r.subj && subs[r.subj];
+      if (r.kind === 'specials' || /specials/i.test(r.name)) r = { ...r, name: 'Related Arts', note: /no related arts|no specials|e-day/i.test(r.note || '') ? 'No Related Arts today' : '' }; return `<tr class="${r.extra ? 'x' : ''}${s ? ' s' : ''}"${s ? ` style="--sc:${SUBJ[r.subj].c}"` : ''}><td class="t">${esc(r.time)}</td>
+      <td>${esc(r.ico || '')} <b>${esc(r.name)}</b>${s ? ` <span class="gn">· ${et(s.what)}</span>` : r.note ? ` <span class="gn">· ${et(r.note)}</span>` : ''}${mwBtn(r)}</td></tr>`; }).join('')}</table></div>
+    <div class="subjs">${d.subs.map(s => subjCard(s, k)).join('')}</div>`;
 }
 function weekDays(k) { const m = dt(monday(k)); return [0, 1, 2, 3, 4].map(n => { const x = new Date(m); x.setDate(m.getDate() + n); return ymd(x); }); }
 function weekHTML(k) {
@@ -195,8 +260,8 @@ function weekHTML(k) {
       if (!d) return `<div class="wd closed"><h3>${esc(nice(x, { weekday: 'short', month: 'short', day: 'numeric' }))}</h3><span class="small">Not shared</span></div>`;
       if (d.closed) return `<div class="wd closed${x === today ? ' today' : ''}"><h3>${esc(nice(x, { weekday: 'short', month: 'short', day: 'numeric' }))}</h3>🚫 ${esc(d.closed)}</div>`;
       return `<div class="wd${x === today ? ' today' : ''}"><h3><button type="button" data-day="${x}" title="Open this day">${esc(nice(x, { weekday: 'short', month: 'short', day: 'numeric' }))}</button></h3>
-        <div class="meta">${d.half ? `<span>⏰ ${esc(d.half)}</span>` : ''}${d.specials ? `<span>🎨 ${esc(d.specials)}</span>` : ''}${(d.lunch || []).length ? `<span>🍕 ${esc(d.lunch.join(' · '))}</span>` : ''}</div>
-        ${d.subs.map(s => `<div class="wl" style="--sc:${SUBJ[s.key].c}"><b>${SUBJ[s.key].ico} ${SUBJ[s.key].name}${s.edited ? ' <span class="ed">updated</span>' : ''}</b>${esc(s.what)}${s.target ? `<small>🎯 ${esc(s.target)}</small>` : ''}</div>`).join('')}</div>`; }).join('')}</div></div>`;
+        <div class="meta">${d.half ? `<span>⏰ ${esc(d.half)}</span>` : ''}${d.specials ? `<span>🎨 ${esc(/^🎨|Related Arts/.test(d.specials) ? d.specials : 'Related Arts')}</span>` : ''}${(d.lunch || []).length ? `<span>🍕 ${esc(d.lunch.join(' · '))}</span>` : ''}${mwBtn((d.rows || []).find(r => r.mw))}</div>
+        ${d.subs.map(s => `<div class="wl" style="--sc:${SUBJ[s.key].c}" data-flow="${x}|${s.key}" title="Open the lesson flow"><b>${SUBJ[s.key].ico} ${SUBJ[s.key].name}${s.edited ? ' <span class="ed">updated</span>' : ''}</b>${et(s.what)}${s.target ? `<small>🎯 ${et(s.target)}</small>` : ''}</div>`).join('')}</div>`; }).join('')}</div></div>`;
 }
 // ---------- pick and print ----------
 let picks = [];
@@ -250,8 +315,82 @@ function tray(list) {
     <ol>${list.map((x, i) => `<li data-ti="${i}"><button type="button" class="lbtn" data-open="${i}">${x.url ? '🔗 Open' : '🖨 Open'}</button> ${esc(x.title)}</li>`).join('')}</ol>`;
   t._list = list; t.hidden = false;
 }
+// ---------- 🧭 lesson flow pop-up (round 2): Teacher Manual first, then target, steps with minutes, exit ticket ----------
+let flowItems = [];
+function flowHTML(k, key) {
+  const d = D.days[k], s = d && (d.subs || []).find(x => x.key === key); if (!s) return '';
+  const t = SUBJ[key], g = GROUP[key], f = s.flow || { steps: [] }, man = s.man || [];
+  flowItems = [];
+  const it = x => flowItems.push(x) - 1;
+  const lbl = x => `${x.url ? '🔗' : '📄'} ${esc(x.title)}${x.f && !x.ready ? ' <small>(not ready yet)</small>' : ''}`;
+  const start = man.length ? `<div class="start"><button type="button" class="big" data-fi="${it(man[0])}">📘 Start here: Teacher Manual<small>${esc(man[0].title)}${man[0].f && !man[0].ready ? ' (not ready yet: try again later)' : ''}</small></button>
+      ${man.length > 1 ? `<div class="more">${man.slice(1).map(x => `<button type="button" data-fi="${it(x)}">${lbl(x)}</button>`).join('')}</div>` : ''}</div>`
+    : `<div class="start"><b>📘 Start here: Teacher Manual</b><span class="muted small">No manual link shared for this unit yet.</span></div>`;
+  const steps = (f.steps || []).map((x, i) => `<div class="fst${x.man ? ' man' : ''}"><div class="row"><span class="n">${i + 1}</span><b>${et(x.t)}</b>${x.min ? `<span class="min">⏱ ${esc(x.min)} min</span>` : ''}</div>
+      ${(x.body || []).length ? `<div class="bd">${x.body.map(b => `<div>${et(b)}</div>`).join('')}</div>` : ''}</div>`).join('');
+  const unit = d.units && d.units[g], res = unit ? (D.res[g + '|' + unit] || []).filter(x => !/manual/i.test(x.kind)) : [];
+  const wk = d.week ? (D.weeks[d.week] || []) : [];
+  const after = [...res, ...wk];
+  return `<div class="fw" role="dialog" aria-modal="true" aria-label="${t.name} lesson flow" style="--sc:${t.c}">
+    <div class="fh"><span class="nm">${t.ico} ${t.name}</span>${s.time ? `<span class="tm">🕘 ${esc(s.time)}</span>` : ''}<button type="button" class="x" data-flow-x title="Close">✕</button>
+      <div class="hd">${esc(nice(k, { weekday: 'long', month: 'long', day: 'numeric' }))} · ${et(s.what || '')}</div></div>
+    <div class="fbody">${start}
+      ${s.target ? `<div class="fblk"><h4>🎯 Learning target</h4><div class="ftgt">${et(s.target)}</div></div>` : ''}
+      <div class="fblk"><h4>🧭 Lesson flow ${f.from === 'sample' ? '<span class="samp">(a sample from the calendar and the manual lessons)</span>' : f.from === 'plan' ? '<span class="samp">(from the plan for this day)</span>' : ''}</h4>
+        ${steps ? `<div class="fsteps">${steps}</div>` : '<p class="muted small" style="margin:0">The lesson flow shows up the next time the plans are shared.</p>'}</div>
+      ${(s.ticket || []).length ? `<div class="fblk"><h4>🎟️ Exit ticket</h4><div class="fend">${s.ticket.map(x => `<div>${et(x)}</div>`).join('')}${s.turn ? `<div class="hand">📥 Turn in: ${et(s.turn)}</div>` : ''}</div></div>` : ''}
+      ${after.length ? `<div class="fblk noprint"><h4>📎 Also for this lesson</h4><div class="fres">${after.map(x => `<button type="button" data-fi="${it(x)}">${lbl(x)} <small class="muted">${esc(x.kind)}</small></button>`).join('')}</div></div>` : ''}
+      <div class="ffoot"><button type="button" class="pbtn" data-flow-print>🖨 Print this lesson</button><button type="button" class="lbtn" data-flow-x>Close</button></div>
+    </div></div>`;
+}
+function flowOpen(k, key) { const b = document.getElementById('flow'), h = flowHTML(k, key); if (!h) return; b.innerHTML = h; b.hidden = false; b.scrollTop = 0; b.querySelector('.big, .x').focus(); }
+function flowClose() { const b = document.getElementById('flow'); b.hidden = true; b.innerHTML = ''; }
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !document.getElementById('flow').hidden) { flowClose(); return; }
+  const c = e.target.closest && e.target.closest('.subj[data-flow]');
+  if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); const [k, key] = c.dataset.flow.split('|'); flowOpen(k, key); }
+});
+
+// ---------- ❄️ winter look (follows the calendar; ?winter=dec|jan|off to preview) ----------
+const WINTER = (() => { const q = new URLSearchParams(location.search).get('winter'); if (q) return /^(dec|jan)$/.test(q) ? q : '';
+  const m = new Date().getMonth(); return m === 11 ? 'dec' : m <= 1 ? 'jan' : ''; })();
+function winterSetup() {
+  if (!WINTER) return;
+  document.body.dataset.winter = WINTER;
+  const off = localStorage.getItem('tv-snow-off') === '1'; document.body.classList.toggle('no-snow', off);
+  const sb = document.querySelector('[data-snow]'); sb.hidden = false; sb.textContent = off ? '❄️ Snow: off' : '❄️ Snow: on';
+  const snow = document.createElement('div'); snow.className = 'wsnow'; snow.setAttribute('aria-hidden', 'true');
+  snow.innerHTML = Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 71 + 9) % 100}%;--s:${4 + (i * 5) % 5}px;--t:${12 + (i * 7) % 9}s;--d:${-((i * 2.9) % 16).toFixed(1)}s;--dx:${(i % 2 ? 1 : -1) * (20 + (i * 13) % 40)}px"></i>`).join('');
+  document.body.appendChild(snow);
+  if (WINTER === 'dec') {
+    const L = ['#ef4444', '#22c55e', '#facc15', '#3b82f6', '#ec4899', '#f97316'], w = document.createElement('div');
+    w.className = 'wlights'; w.setAttribute('aria-hidden', 'true');
+    w.innerHTML = Array.from({ length: 26 }, (_, i) => `<i style="--c:${L[i % L.length]}"></i>`).join('');
+    document.querySelector('header').appendChild(w);
+  }
+  const c = document.createElement('div'); c.className = 'wcorner'; c.setAttribute('aria-hidden', 'true');
+  c.innerHTML = `<svg width="74" height="96" viewBox="0 0 74 96"><rect x="32" y="78" width="10" height="16" rx="2" fill="#7c4a24"/>
+    <path d="M37 4 L62 38 H50 L68 62 H52 L70 82 H4 L22 62 H6 L24 38 H12 Z" fill="#166534"/>
+    <path d="M37 4 L50 22 Q37 26 24 22 Z M18 40 Q37 46 56 40 L50 38 H24 Z M10 64 Q37 70 64 64 L52 62 H22 Z M6 82 Q37 88 68 82 L70 82 H4 Z" fill="#fff"/>
+    <ellipse cx="37" cy="94" rx="34" ry="4" fill="#fff"/></svg><span class="mug">☕</span>`;
+  document.body.appendChild(c);
+}
+document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('tab-hidden', document.visibilityState !== 'visible'));
+winterSetup();
+
 document.addEventListener('click', async e => {
   const t = e.target;
+  if (t.closest('[data-snow]')) { const off = !document.body.classList.contains('no-snow'); document.body.classList.toggle('no-snow', off);
+    localStorage.setItem('tv-snow-off', off ? '1' : '0'); t.closest('[data-snow]').textContent = off ? '❄️ Snow: off' : '❄️ Snow: on'; return; }
+  const mw = t.closest('[data-mw]');
+  if (mw) { if (D.morning && D.morning.url) window.open(D.morning.url, '_blank', 'noopener'); return; }
+  if (t.closest('[data-flow-x]') || t.id === 'flow') { flowClose(); return; }
+  if (t.closest('[data-flow-print]')) { document.body.classList.add('flow-print'); const done = () => { document.body.classList.remove('flow-print'); removeEventListener('afterprint', done); };
+    addEventListener('afterprint', done); window.print(); setTimeout(done, 1500); return; }
+  const fi = t.closest('[data-fi]');
+  if (fi) { const x = flowItems[+fi.dataset.fi], w = x && !x.url ? window.open('', '_blank') : null; if (x) await openItem(x, w); return; }
+  const fl = t.closest('[data-flow]');
+  if (fl && !t.closest('a, button:not([data-flow])')) { const [k, key] = fl.dataset.flow.split('|'); flowOpen(k, key); return; }
   if (t.closest('[data-view]')) { view = t.closest('[data-view]').dataset.view; localStorage.setItem('tv-view', view); draw(); return; }
   if (t.closest('[data-go]')) { move(+t.closest('[data-go]').dataset.go); draw(); return; }
   if (t.closest('[data-day]')) { cur = t.closest('[data-day]').dataset.day; view = 'day'; localStorage.setItem('tv-view', view); draw(); scrollTo(0, 0); return; }
