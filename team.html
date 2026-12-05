@@ -11,7 +11,7 @@
   body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
   button, input, select { font:inherit; }
   button { cursor:pointer; }
-  #lock { min-height:100vh; display:grid; place-items:center; background:#0b1e3a; color:#e6f0ff; }
+  #lock { position:relative; z-index:2; min-height:100vh; display:grid; place-items:center; background:#0b1e3a; color:#e6f0ff; }
   #lock form { background:#13315c; padding:28px 24px; border-radius:16px; width:min(360px, calc(100vw - 32px)); text-align:center; }
   #lock h1 { font-size:1.3rem; margin:0 0 6px; } #lock p { margin:0 0 14px; font-size:.9rem; color:#b9cdf0; }
   #lock input[type=password] { width:100%; font-size:1.1rem; padding:10px 12px; border-radius:10px; border:0; margin-bottom:10px; }
@@ -173,7 +173,7 @@
   @keyframes rdLeg { from { transform:rotate(-24deg); } to { transform:rotate(24deg); } }
   @keyframes rdGlow { from { opacity:.25; transform:scale(.8); } to { opacity:.6; transform:scale(1.25); } }
   html.tab-hidden .rd, html.tab-hidden .wscene * { animation-play-state:paused !important; }
-  @media (max-width: 700px) { .wcorner, .wscene .tl, .wscene .tr, .rd { display:none !important; } }
+  @media (max-width: 700px) { .wcorner, .wscene .tl, .wscene .tr { display:none !important; } .rd { width:84px; bottom:8px; } }
   @media (max-width: 860px) { .week { grid-template-columns:1fr; } .glance td.t { width:auto; } }
   @media print {
     header, .changes, .pp, #tray, .noprint, .wsnow, .wlights, .wcorner, .wscene, .rd, .subj .hint { display:none !important; }
@@ -535,15 +535,17 @@ function festiveScene() {
   document.body.insertAdjacentHTML('beforeend', deer);
   // Who moves, and when: one thing every 35 s (snowman, snowman, reindeer...), reindeer first ~6 s after opening.
   // Nothing runs while the tab is hidden, snow is switched off, on small screens, or when the device asks for less motion.
-  const calm = () => document.hidden || document.body.classList.contains('no-snow') || innerWidth < 700 ||
-    matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 12-05 her ask: Rudolph runs on phones too (smaller); the snowman stays hidden there, so phones only get Rudolph.
+  // The device's "reduce motion" setting no longer stops him (it's on for many phones/computers, so he never showed);
+  // the ❄️ Snow: off button still turns all of it off.
+  const calm = () => document.hidden || document.body.classList.contains('no-snow');
   const SAY = ['Hi, team! 👋', 'Brrr! ❄️', 'Happy planning! ⛄', 'Snow day? 👀', 'You got this! ⭐'];
   let turn = 0;
   window.tvSnowman = () => { const sm = s.querySelector('.sm'); sm.querySelector('.bub').textContent = SAY[turn % SAY.length];
     sm.classList.add('alive'); setTimeout(() => sm.classList.remove('alive'), 3000); };
   window.tvReindeer = () => { const r = document.querySelector('.rd'); r.classList.remove('go', 'fly'); void r.offsetWidth;
     r.classList.add('go'); setTimeout(() => r.classList.add('fly'), 4900); setTimeout(() => r.classList.remove('go', 'fly'), 11200); };
-  const tick = () => { if (!calm()) { (turn % 3 === 0 ? tvReindeer : tvSnowman)(); turn++; } setTimeout(tick, turn === 1 ? 20000 : 35000); };
+  const tick = () => { if (!calm()) { (turn % 3 === 0 || innerWidth < 700 ? tvReindeer : tvSnowman)(); turn++; } setTimeout(tick, turn === 1 ? 20000 : 35000); };
   setTimeout(tick, 6000);
 }
 document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('tab-hidden', document.visibilityState !== 'visible'));
