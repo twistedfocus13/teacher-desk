@@ -285,6 +285,7 @@ const subjCard = (s, k) => { const t = SUBJ[s.key]; return `<section class="subj
   <div class="sb"><div class="what">${et(s.what || '')}${s.edited ? '<span class="ed">updated</span>' : ''}</div>
   ${s.target ? `<div class="blk tgt"><h4>🎯 Learning target</h4>${et(s.target)}</div>` : ''}
   ${(s.std || []).length ? `<div class="blk"><h4>📏 Standard${s.std.length > 1 ? 's' : ''}</h4>${s.std.map(x => esc(x.code)).join(' · ')}</div>` : ''}
+  ${(s.core || []).length ? `<div class="blk"><h4>🧰 Core Resources</h4>${s.core.map(x => esc(x.title)).join(' · ')}</div>` : ''}
   ${(s.books || []).length ? `<div class="blk"><h4>📚 Books</h4><ul>${s.books.map(b => `<li>${et(b.replace(/^Book:\s*/, ''))}</li>`).join('')}</ul></div>` : ''}
   ${(s.check || []).length ? `<div class="blk"><h4>🖨️ Materials · Copies · Setup</h4><ul>${s.check.map(x => `<li>${et(x)}</li>`).join('')}</ul></div>` : ''}
   ${(s.ticket || []).length ? `<div class="blk"><h4>🎟️ Exit ticket</h4>${s.tfmt ? `<div class="tfmt">📝 ${et(s.tfmt)}</div>` : ''}${s.ticket.map(x => `<div>${et(x)}</div>`).join('')}${s.turn ? `<div class="muted small">📥 Turn in: ${et(s.turn)}</div>` : ''}</div>` : ''}
@@ -386,9 +387,16 @@ function flowHTML(k, key) {
   const start = man.length ? `<div class="start"><button type="button" class="big" data-fi="${it(man[0])}">📘 Start here: ${/section \(p\./.test(man[0].title) ? 'Unit Instructional Manual' : 'Teacher Manual'}<small>${esc(man[0].title)}${man[0].f && !man[0].ready ? ' (not ready yet: try again later)' : ''}</small></button>
       ${man.length > 1 ? `<div class="more">${man.slice(1).map(x => `<button type="button" data-fi="${it(x)}">${lbl(x)}</button>`).join('')}</div>` : ''}</div>`
     : `<div class="start"><b>📘 Start here: Teacher Manual</b><span class="muted small">No manual link shared for this unit yet.</span></div>`;
-  const steps = (f.steps || []).map((x, i) => `<div class="fst${x.man ? ' man' : ''}"><div class="row"><span class="n">${i + 1}</span><b>${et(x.t)}</b>${x.min ? `<span class="min">⏱ ${esc(x.min)} min</span>` : ''}</div>
+  // 12-04: the unit plan's Core Resources sit on the step that uses them (notes -> manual step, slide deck -> mini-lesson,
+  // practice pages -> guided/independent practice, exit ticket -> exit ticket); anything left over shows in the step after
+  const core = s.core || [], used = new Set(), STEP_RES = [[/manual/i, /notes/i], [/^(mini-lesson|teach\b|model\b)/i, /slide deck/i],
+    [/guided|small group/i, /guided|group|practice|sort|four square|strips/i], [/^independent|station/i, /./], [/^exit ticket/i, /exit ticket/i]];
+  const stepCore = x => { const rule = STEP_RES.filter(([st]) => st.test(x.t)); if (!rule.length) return [];
+    return core.filter((c, i) => !used.has(i) && rule.some(([, re]) => re.test(c.title)) && !(/exit ticket/i.test(c.title) && !/^exit ticket/i.test(x.t)) && used.add(i)); };
+  const steps = (f.steps || []).map((x, i) => { const cs = stepCore(x); return `<div class="fst${x.man ? ' man' : ''}"><div class="row"><span class="n">${i + 1}</span><b>${et(x.t)}</b>${x.min ? `<span class="min">⏱ ${esc(x.min)} min</span>` : ''}</div>
       ${(x.body || []).length ? `<div class="bd">${x.body.map(b => `<div>${et(b)}</div>`).join('')}</div>` : ''}
-      ${x.pas && s.pas ? `<div class="fres noprint" style="margin-top:6px"><button type="button" data-fi="${it(s.pas)}">📜 Open the passage ${esc(s.pas.title)}${s.pas.f && !s.pas.ready ? ' <small>(not ready yet)</small>' : ''}</button></div>` : ''}</div>`).join('');
+      ${cs.length ? `<div class="fres noprint" style="margin-top:6px">${cs.map(c => `<button type="button" data-fi="${it(c)}">${lbl(c)}</button>`).join('')}</div>` : ''}
+      ${x.pas && s.pas ? `<div class="fres noprint" style="margin-top:6px"><button type="button" data-fi="${it(s.pas)}">📜 Open the passage ${esc(s.pas.title)}${s.pas.f && !s.pas.ready ? ' <small>(not ready yet)</small>' : ''}</button></div>` : ''}</div>`; }).join('');
   const unit = d.units && d.units[g], res = unit ? (D.res[g + '|' + unit] || []).filter(x => !/manual/i.test(x.kind)) : [];
   const wk = d.week ? (D.weeks[d.week] || []) : [];
   const after = [...res, ...wk];
@@ -398,9 +406,10 @@ function flowHTML(k, key) {
     <div class="fbody">${start}
       ${(s.std || []).length ? `<div class="fblk"><h4>📏 Standard${s.std.length > 1 ? 's' : ''}</h4><div class="fstd">${s.std.map(x => `<div><b>${esc(x.code)}</b> ${et(x.text)}</div>`).join('')}</div></div>` : ''}
       ${s.target ?`<div class="fblk"><h4>🎯 Learning target</h4><div class="ftgt">${et(s.target)}</div></div>` : ''}
+      ${core.length ? `<div class="fblk noprint"><h4>🧰 Core Resources <span class="samp">(from the unit plan)</span></h4><div class="fres">${core.map(c => `<button type="button" data-fi="${it(c)}">${lbl(c)}</button>`).join('')}</div></div>` : ''}
       <div class="fblk"><h4>🧭 Lesson flow ${f.from === 'sample' ? '<span class="samp">(built from the unit plan and the teacher manual)</span>' : f.from === 'plan' ? '<span class="samp">(from the plan for this day)</span>' : ''}</h4>
         ${steps ? `<div class="fsteps">${steps}</div>` : '<p class="muted small" style="margin:0">The lesson flow shows up the next time the plans are shared.</p>'}</div>
-      ${(s.ticket || []).length ? `<div class="fblk"><h4>🎟️ Exit ticket</h4><div class="fend">${s.tfmt ? `<div class="tfmt">📝 ${et(s.tfmt)}</div>` : ''}${s.ticket.map(x => `<div>${et(x)}</div>`).join('')}${s.turn ? `<div class="hand">📥 Turn in: ${et(s.turn)}</div>` : ''}</div></div>` : ''}
+      ${(s.ticket || []).length ? `<div class="fblk"><h4>🎟️ Exit ticket</h4><div class="fend">${s.tfmt ? `<div class="tfmt">📝 ${et(s.tfmt)}</div>` : ''}${s.ticket.map(x => `<div>${et(x)}</div>`).join('')}${s.tlink ? `<div class="fres noprint" style="margin-top:6px"><button type="button" data-fi="${it(s.tlink)}">🖨 Open the exit ticket to print</button></div>` : ''}${s.turn ? `<div class="hand">📥 Turn in: ${et(s.turn)}</div>` : ''}</div></div>` : ''}
       ${s.vocab ? `<div class="fblk"><h4>📚 Key vocabulary</h4><div class="pre">${et(s.vocab)}</div></div>` : ''}
       ${s.jazz ? `<div class="fblk"><h4>🎷 Quick ‘jazz it up’ ideas</h4><div class="pre">${et(s.jazz)}</div></div>` : ''}
       ${(s.charts || []).length ? `<div class="fblk noprint"><h4>📌 Anchor charts for this lesson</h4><div class="fres">${s.charts.map(x => `<button type="button" data-fi="${it(x)}">${lbl(x)}</button>`).join('')}</div></div>` : ''}
