@@ -49,7 +49,7 @@
   .subj .sb { padding:10px 12px; display:grid; gap:8px; }
   .subj .what { font-weight:700; } .ed { background:#fef3c7; color:#78350f; border-radius:6px; padding:0 6px; font-size:.75rem; font-weight:700; margin-left:4px; }
   .blk h4 { margin:0 0 2px; font-size:.8rem; text-transform:uppercase; letter-spacing:.03em; color:var(--mut); }
-  .blk ul { margin:0; padding-left:18px; } .tgt { background:#f8fafc; border-radius:8px; padding:6px 8px; }
+  .blk ul { margin:0; padding-left:18px; } .pre { white-space:pre-wrap; } .tgt { background:#f8fafc; border-radius:8px; padding:6px 8px; }
   .week { display:grid; grid-template-columns:repeat(5, 1fr); gap:10px; }
   .wd { background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px; min-width:0; }
   .wd.today { outline:3px solid #fbbf24; }
@@ -238,6 +238,9 @@ const subjCard = (s, k) => { const t = SUBJ[s.key]; return `<section class="subj
   ${(s.books || []).length ? `<div class="blk"><h4>📚 Books</h4><ul>${s.books.map(b => `<li>${et(b.replace(/^Book:\s*/, ''))}</li>`).join('')}</ul></div>` : ''}
   ${(s.check || []).length ? `<div class="blk"><h4>🖨️ Materials · Copies · Setup</h4><ul>${s.check.map(x => `<li>${et(x)}</li>`).join('')}</ul></div>` : ''}
   ${(s.ticket || []).length ? `<div class="blk"><h4>🎟️ Exit ticket</h4>${s.ticket.map(x => `<div>${et(x)}</div>`).join('')}${s.turn ? `<div class="muted small">📥 Turn in: ${et(s.turn)}</div>` : ''}</div>` : ''}
+  ${s.vocab ? `<div class="blk"><h4>📚 Key vocabulary</h4><div class="pre">${et(s.vocab)}</div></div>` : ''}
+  ${s.jazz ? `<div class="blk"><h4>🎷 Jazz it up</h4><div class="pre">${et(s.jazz)}</div></div>` : ''}
+  ${(s.charts || []).length ? `<div class="blk"><h4>📌 Anchor charts</h4><ul>${s.charts.map(x => `<li>${et(x.title)}</li>`).join('')}</ul></div>` : ''}
   <div class="hint">👆 Lesson flow + Teacher Manual</div>
   </div></section>`; };
 const mwBtn = (r) => r && r.mw && D.morning ? `<button type="button" class="mwb" data-mw="${r.mw.n}|${r.mw.pg || 0}" title="Open the Morning Work PDF${r.mw.pg ? ' (go to page ' + r.mw.pg + ')' : ''}">📄 Day ${r.mw.n}${r.mw.pg ? ' · p. ' + r.mw.pg : ''}</button>` : '';
@@ -273,13 +276,20 @@ function printHTML(daysShown) {
   const item = (x, label) => { const i = picks.push(x) - 1;
     return `<label><input type="checkbox" data-pick="${i}"><span>${x.url ? '🔗' : x.ready ? '📄' : '⏳'} ${esc(x.title)} <span class="k">${esc(label || x.kind)}</span>
       ${x.f && !x.ready ? '<span class="nr">(not ready yet: try again later)</span>' : ''}</span></label>`; };
-  const groups = [...res.entries()].map(([id, g]) => { const list = (D.res[id] || []); return `<div class="grp" style="--sc:${SUBJ[g].c}"><b>${GROUP_NAME[g]} · ${esc(D.units[id] || id.split('|')[1])}</b>
+  // her ask 12-04: game/class-activity links (Blooket, Lumio, Wayground) can't be printed, so they stay off this list
+  // T-0018: matched by title, file name or link, any capitals (links or uploaded files alike)
+  const noPrint = x => /blooket|lumio|wayground/i.test([x.title, x.name, x.url].filter(Boolean).join(' '));
+  const groups = [...res.entries()].map(([id, g]) => { const list = (D.res[id] || []).filter(x => !noPrint(x)); return `<div class="grp" style="--sc:${SUBJ[g].c}"><b>${GROUP_NAME[g]} · ${esc(D.units[id] || id.split('|')[1])}</b>
       ${list.length ? list.map(x => item(x)).join('') : '<span class="muted small">Nothing uploaded for this unit yet.</span>'}</div>`; }).join('');
   const wp = [...weeks].map(w => `<div class="grp"><b>🗂️ Weekly Plan · week of ${esc(nice(w, { month: 'short', day: 'numeric' }))}</b>
       ${(D.weeks[w] || []).length ? D.weeks[w].map(x => item(x)).join('') : '<span class="muted small">No weekly plan for this week yet.</span>'}</div>`).join('');
+  // T-0018: anchor charts she attached to these days' lessons, by day, unchecked
+  const ch = daysShown.flatMap(k => { const d = D.days[k]; return !d || d.closed ? [] : (d.subs || []).flatMap(s => (s.charts || []).map(x => ({ k, s, x }))); });
+  const charts = ch.length ? `<div class="grp"><b>📌 Anchor charts on these lessons</b>${ch.map(({ k, s, x }) =>
+      item(x, `${nice(k, { weekday: 'short', month: 'numeric', day: 'numeric' })} · ${s.key === 'reading' || s.key === 'writing' ? 'Reading & Writing' : SUBJ[s.key].name}`)).join('')}</div>` : '';
   return `<section class="card pp"><h2>🖨️ Pick and print <button type="button" class="pbtn" data-print>🖨 Print picked</button></h2>
     <label><input type="checkbox" data-pick="page" checked><span><b>${view === 'week' ? '🗓️ This week at a glance' : '🗓️ This day at a glance'}</b> <span class="k">(this page)</span></span></label>
-    ${groups}${wp}</section>`;
+    ${groups}${charts}${wp}</section>`;
 }
 function draw() {
   const main = document.getElementById('main');
@@ -339,6 +349,9 @@ function flowHTML(k, key) {
       <div class="fblk"><h4>🧭 Lesson flow ${f.from === 'sample' ? '<span class="samp">(a sample from the calendar and the manual lessons)</span>' : f.from === 'plan' ? '<span class="samp">(from the plan for this day)</span>' : ''}</h4>
         ${steps ? `<div class="fsteps">${steps}</div>` : '<p class="muted small" style="margin:0">The lesson flow shows up the next time the plans are shared.</p>'}</div>
       ${(s.ticket || []).length ? `<div class="fblk"><h4>🎟️ Exit ticket</h4><div class="fend">${s.ticket.map(x => `<div>${et(x)}</div>`).join('')}${s.turn ? `<div class="hand">📥 Turn in: ${et(s.turn)}</div>` : ''}</div></div>` : ''}
+      ${s.vocab ? `<div class="fblk"><h4>📚 Key vocabulary</h4><div class="pre">${et(s.vocab)}</div></div>` : ''}
+      ${s.jazz ? `<div class="fblk"><h4>🎷 Quick ‘jazz it up’ ideas</h4><div class="pre">${et(s.jazz)}</div></div>` : ''}
+      ${(s.charts || []).length ? `<div class="fblk noprint"><h4>📌 Anchor charts for this lesson</h4><div class="fres">${s.charts.map(x => `<button type="button" data-fi="${it(x)}">${lbl(x)}</button>`).join('')}</div></div>` : ''}
       ${after.length ? `<div class="fblk noprint"><h4>📎 Also for this lesson</h4><div class="fres">${after.map(x => `<button type="button" data-fi="${it(x)}">${lbl(x)} <small class="muted">${esc(x.kind)}</small></button>`).join('')}</div></div>` : ''}
       <div class="ffoot"><button type="button" class="pbtn" data-flow-print>🖨 Print this lesson</button><button type="button" class="lbtn" data-flow-x>Close</button></div>
     </div></div>`;
