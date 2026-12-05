@@ -298,7 +298,7 @@ function dayHTML(k) {
   if (!d) return '<div class="card empty">No plans shared for this day.</div>';
   if (d.closed) return `<div class="card"><div class="dayhead"><h2>${esc(nice(k))}</h2></div><p class="empty">🚫 ${esc(d.closed)}</p></div>`;
   const subs = Object.fromEntries(d.subs.map(s => [s.key, s]));
-  return `<div class="card"><div class="dayhead"><h2>${esc(nice(k))}</h2>${d.label ? `<span class="tag">${esc(d.label)}</span>` : ''}${d.half ? `<span class="tag">⏰ ${esc(d.half)}</span>` : ''}</div>
+  return `<div class="card"><div class="dayhead"><h2>${esc(nice(k))}</h2>${d.half ? `<span class="tag">⏰ ${esc(d.half)}</span>` : ''}</div>
     <table class="glance">${d.rows.map(r => { const s = r.subj && subs[r.subj];
       if (r.kind === 'specials' || /specials/i.test(r.name)) r = { ...r, name: 'Related Arts', note: /no related arts|no specials|e-day/i.test(r.note || '') ? 'No Related Arts today' : '' }; return `<tr class="${r.extra ? 'x' : ''}${s ? ' s' : ''}"${s ? ` style="--sc:${SUBJ[r.subj].c}"` : ''}><td class="t">${esc(r.time)}</td>
       <td>${esc(r.ico || '')} <b>${esc(r.name)}</b>${s ? ` <span class="gn">· ${et(s.what)}</span>` : r.note ? ` <span class="gn">· ${et(r.note)}</span>` : ''}${mwBtn(r)}</td></tr>`; }).join('')}</table></div>
