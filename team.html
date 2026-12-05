@@ -127,13 +127,48 @@
   .wscene .hills { position:absolute; left:0; bottom:0; width:100%; height:180px; }
   .wscene .tl, .wscene .tr { position:absolute; bottom:14px; display:flex; align-items:flex-end; gap:4px; }
   .wscene .tl { left:10px; } .wscene .tr { right:10px; }
-  @media (max-width: 1500px) { .wscene .tl, .wscene .tr { transform:scale(.8); transform-origin:bottom left; } .wscene .tr { transform-origin:bottom right; } }
+  @media (max-width: 1500px) { .wscene .tl, .wscene .tr { transform:scale(.75); transform-origin:bottom left; } .wscene .tr { transform-origin:bottom right; } }
   body[data-winter="dec"] { background:#0c1f47; }
   body[data-winter="dec"] .wcorner { display:none; }
-  @media (max-width: 700px) { .wcorner, .wscene .tl, .wscene .tr { display:none; } }
+  /* round 2 (her ask): bigger textured trees, a red-nosed reindeer that runs + takes off (~every 2 min), the snowman comes
+     to life now and then. Only transform/opacity animate; nothing moves while the tab is hidden, snow is off, or the
+     device asks for less motion. */
+  .wscene svg * { transform-box:view-box; }
+  .sm { position:relative; }
+  .sm .bub { position:absolute; bottom:100%; left:50%; transform:translate(-50%, 6px) scale(.6); opacity:0; white-space:nowrap;
+    background:#fff; color:#1e3a8a; font:700 13px system-ui, sans-serif; padding:4px 10px; border-radius:12px; box-shadow:0 2px 6px #0003;
+    transition:opacity .3s, transform .3s; }
+  .sm .bub::after { content:''; position:absolute; left:50%; top:100%; margin-left:-5px; border:5px solid transparent; border-top-color:#fff; }
+  .sm.alive .bub { opacity:1; transform:translate(-50%, 0) scale(1); }
+  .sm.alive .sm-all { animation:smHop 2.8s ease-in-out; transform-origin:50px 150px; }
+  .sm.alive .sm-arm { animation:smWave .35s ease-in-out 7 alternate; transform-origin:70px 62px; }
+  .sm.alive .sm-hat { animation:smHat 2.8s ease-in-out; transform-origin:50px 18px; }
+  .sm.alive .sm-eyes { animation:smBlink 2.8s; transform-origin:50px 27px; }
+  @keyframes smHop { 0%,100% { transform:none; } 12%,36% { transform:translateY(-12px) rotate(-3deg); } 24%,48% { transform:translateY(0) scale(1.03,.97); } 60% { transform:translateY(-6px) rotate(3deg); } 72% { transform:none; } }
+  @keyframes smWave { from { transform:rotate(0); } to { transform:rotate(-38deg); } }
+  @keyframes smHat { 0%,100% { transform:none; } 15%,45% { transform:translateY(-9px) rotate(-12deg); } 30% { transform:translateY(-4px) rotate(8deg); } 60% { transform:none; } }
+  @keyframes smBlink { 0%,30%,36%,70%,76%,100% { transform:none; } 33%,73% { transform:scaleY(.1); } }
+  .rd { position:fixed; left:0; bottom:18px; z-index:25; width:116px; pointer-events:none; display:none; }
+  .rd.go { display:block; animation:rdPath 11s linear forwards; }
+  .rd .rd-bob { animation:rdBob .32s ease-in-out infinite alternate; }
+  .rd .leg { animation:rdLeg .32s ease-in-out infinite alternate; transform-origin:var(--hx) 58px; }
+  .rd .leg.b { animation-direction:alternate-reverse; }
+  .rd.fly .leg { animation:none; transform:rotate(-55deg); } .rd.fly .leg.f { transform:rotate(55deg); }
+  .rd.fly .rd-bob { animation-duration:.9s; }
+  .rd .glow { animation:rdGlow .6s ease-in-out infinite alternate; transform-origin:113px 25px; }
+  .rd .trail { position:absolute; right:92%; top:22%; width:70px; height:3px; border-radius:3px; opacity:0;
+    background:linear-gradient(90deg, transparent, #fde68a); transition:opacity .4s; }
+  .rd.fly .trail { opacity:.9; }
+  @keyframes rdPath { 0% { transform:translate(-150px, 0); } 42% { transform:translate(44vw, 0); }
+    52% { transform:translate(54vw, -70px) rotate(-14deg); } 100% { transform:translate(108vw, -88vh) rotate(-18deg); } }
+  @keyframes rdBob { to { transform:translateY(-5px); } }
+  @keyframes rdLeg { from { transform:rotate(-24deg); } to { transform:rotate(24deg); } }
+  @keyframes rdGlow { from { opacity:.25; transform:scale(.8); } to { opacity:.6; transform:scale(1.25); } }
+  html.tab-hidden .rd, html.tab-hidden .wscene * { animation-play-state:paused !important; }
+  @media (max-width: 700px) { .wcorner, .wscene .tl, .wscene .tr, .rd { display:none !important; } }
   @media (max-width: 860px) { .week { grid-template-columns:1fr; } .glance td.t { width:auto; } }
   @media print {
-    header, .changes, .pp, #tray, .noprint, .wsnow, .wlights, .wcorner, .wscene, .subj .hint { display:none !important; }
+    header, .changes, .pp, #tray, .noprint, .wsnow, .wlights, .wcorner, .wscene, .rd, .subj .hint { display:none !important; }
     body[data-winter] { background:#fff !important; } body[data-winter] .subj .sh::after, .fh::after { display:none !important; }
     body.flow-print #app, body.flow-print #lock { display:none !important; }
     body.flow-print .fb { position:static; background:none; padding:0; display:block; overflow:visible; }
@@ -406,31 +441,90 @@ function festiveScene() {
   const stars = Array.from({ length: 46 }, (_, i) => {
     const x = (i * 37 + 11) % 100, y = (i * 53 + 7) % 100, r = i % 7 === 0 ? 2.2 : i % 3 ? 1.1 : 1.6;
     return `radial-gradient(${r}px ${r}px at ${x}% ${y}%, #fff ${i % 5 ? 60 : 90}%, transparent)`; }).join(',');
-  const bulbs = [[52, 52, '#ef4444'], [80, 60, '#facc15'], [60, 84, '#3b82f6'], [40, 92, '#ec4899'], [90, 98, '#22c55e'],
-                 [30, 124, '#f97316'], [56, 118, '#ef4444'], [82, 128, '#3b82f6'], [104, 136, '#facc15'], [20, 138, '#22c55e']]
-    .map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="5" fill="${c}"/><circle cx="${x - 1.5}" cy="${y - 1.5}" r="1.5" fill="#fff" opacity=".7"/>`).join('');
-  const tree = (w, h, deco) => `<svg width="${w}" height="${h}" viewBox="0 0 130 170">
-    <rect x="58" y="142" width="14" height="22" rx="2" fill="#7c4a24"/>
-    <path d="M65 20 L104 70 H88 L117 110 H93 L124 148 H6 L37 110 H13 L42 70 H26 Z" fill="#15803d"/>
-    <path d="M42 70 Q65 79 88 70 M37 110 Q65 120 93 110 M6 148 Q65 160 124 148" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>
-    ${deco ? `<path d="M48 58 Q70 68 86 62 M34 98 Q66 110 100 100 M22 136 Q64 148 112 138" stroke="#fbbf24" stroke-width="2.5" fill="none" stroke-dasharray="1 5" stroke-linecap="round"/>${bulbs}
-    <polygon points="65,2 70,14 83,14 72,22 76,35 65,27 54,35 58,22 47,14 60,14" fill="#fde047" stroke="#f59e0b" stroke-width="1.5"/>` : ''}</svg>`;
+  // round 2: textured trees. Each tier = jagged bough edge, shaded right half, needle strokes, snow on the boughs.
+  let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const tree = (id, w, deco) => {
+    const cx = 100, T = [[20, 92, 44], [52, 138, 64], [90, 186, 84], [132, 234, 98]];
+    let defs = '', body = '', top = '';
+    T.slice().reverse().forEach(([t, b, hw], k) => {
+      const n = Math.round(hw / 8), pts = [];
+      for (let i = 0; i <= n; i++) pts.push(`${(cx - hw + i * 2 * hw / n).toFixed(1)},${b - (i % 2 ? 9 : 0) + (rnd() * 3).toFixed(1) * 1}`);
+      const d = `M${cx},${t} L${pts.join(' L')} Z`, cid = `${id}c${k}`;
+      defs += `<clipPath id="${cid}"><path d="${d}"/></clipPath>`;
+      let needles = '';
+      for (let j = 0; j < 22; j++) {
+        const f = .18 + rnd() * .8, y = t + f * (b - t - 8), x = cx + (rnd() * 2 - 1) * hw * f * .9;
+        needles += `<path d="M${(x - 4).toFixed(1)} ${(y - 3).toFixed(1)} L${x.toFixed(1)} ${y.toFixed(1)} L${(x + 4).toFixed(1)} ${(y - 3).toFixed(1)}" stroke="${j % 3 ? '#14532d' : '#4ade80'}" stroke-width="1.3" fill="none" opacity="${j % 3 ? .55 : .5}"/>`;
+      }
+      const snow = pts.filter((_, i) => i % 2 === 0 && rnd() > .35).map(p => { const [x, y] = p.split(','); return `<ellipse cx="${x}" cy="${y - 2}" rx="${4 + rnd() * 3}" ry="3" fill="#fff"/>`; }).join('');
+      body += `<path d="${d}" fill="${['#166534', '#15803d', '#16833f', '#18934a'][k]}"/>
+        <g clip-path="url(#${cid})"><polygon points="${cx},${t} ${cx + hw + 4},${b + 2} ${cx},${b + 2}" fill="#052e16" opacity=".28"/>
+        <path d="M${cx - 3},${t + 6} L${cx - hw * .55},${t + (b - t) * .6}" stroke="#fff" stroke-width="3" opacity=".75" stroke-linecap="round"/>${needles}</g>${snow}`;
+      if (deco) {
+        const ym = t + (b - t) * .62, gx = hw * .62;
+        top += `<path d="M${cx - gx},${ym - 6} Q${cx},${ym + 12} ${cx + gx},${ym}" stroke="#fbbf24" stroke-width="2.5" fill="none" stroke-dasharray="1 5" stroke-linecap="round"/>`;
+        [[-.55, .55, '#ef4444'], [.3, .7, '#3b82f6'], [-.1, .85, '#facc15'], [.65, .9, k % 2 ? '#ec4899' : '#22c55e']].forEach(([fx, fy, c]) => {
+          const by = t + (b - t) * fy, bx = cx + fx * hw * fy;
+          top += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="5.5" fill="${c}"/><circle cx="${(bx - 1.8).toFixed(1)}" cy="${(by - 1.8).toFixed(1)}" r="1.7" fill="#fff" opacity=".75"/>`; });
+      }
+    });
+    if (deco) top += `<polygon points="100,0 105.5,13 119,13 108,21.5 112,35 100,27 88,35 92,21.5 81,13 94.5,13" fill="#fde047" stroke="#f59e0b" stroke-width="1.5"/>`;
+    return `<svg width="${w}" height="${(w * 1.3).toFixed(0)}" viewBox="0 0 200 260"><defs>${defs}</defs>
+      <rect x="88" y="226" width="24" height="32" rx="3" fill="#6b3e1d"/><path d="M94 230 V256 M102 232 V254 M108 229 V257" stroke="#4a2810" stroke-width="1.5"/>
+      ${body}${top}<ellipse cx="100" cy="257" rx="70" ry="4" fill="#fff" opacity=".9"/></svg>`;
+  };
   const gift = (w, body, ribbon) => `<svg width="${w}" height="${w}" viewBox="0 0 40 40"><rect x="3" y="12" width="34" height="26" rx="2" fill="${body}"/>
     <rect x="1" y="8" width="38" height="8" rx="2" fill="${body}" stroke="#0002"/><rect x="17" y="8" width="6" height="30" fill="${ribbon}"/>
     <path d="M20 8 Q10 -2 12 6 Q14 9 20 8 Q30 -2 28 6 Q26 9 20 8" fill="${ribbon}"/></svg>`;
-  const snowman = `<svg width="86" height="120" viewBox="0 0 86 120"><circle cx="43" cy="92" r="26" fill="#fff" stroke="#cbd5e1"/>
-    <circle cx="43" cy="52" r="19" fill="#fff" stroke="#cbd5e1"/><circle cx="43" cy="24" r="14" fill="#fff" stroke="#cbd5e1"/>
-    <rect x="29" y="2" width="28" height="13" rx="2" fill="#1f2937"/><rect x="24" y="12" width="38" height="4" rx="2" fill="#1f2937"/><rect x="29" y="9" width="28" height="3" fill="#dc2626"/>
-    <circle cx="38" cy="22" r="1.8" fill="#111"/><circle cx="48" cy="22" r="1.8" fill="#111"/><path d="M43 26 L56 29 L43 30 Z" fill="#f97316"/>
-    <path d="M28 36 Q43 42 58 36 L58 41 Q43 47 28 41 Z" fill="#2563eb"/><rect x="50" y="40" width="7" height="16" rx="2" fill="#2563eb"/>
-    <circle cx="43" cy="50" r="2" fill="#111"/><circle cx="43" cy="58" r="2" fill="#111"/><circle cx="43" cy="86" r="2" fill="#111"/>
-    <path d="M25 50 L6 38 M61 50 L80 38" stroke="#7c4a24" stroke-width="3" stroke-linecap="round"/></svg>`;
+  // the snowman is in parts (body, waving arm, hat, eyes) so he can come to life
+  const snowman = `<div class="sm"><span class="bub"></span><svg width="100" height="150" viewBox="0 0 100 150" style="overflow:visible"><g class="sm-all">
+    <ellipse cx="50" cy="146" rx="40" ry="4" fill="#dbe8f7"/>
+    <circle cx="50" cy="114" r="31" fill="#fff" stroke="#cbd5e1"/><path d="M28 124 Q50 140 72 124" stroke="#e2e8f0" stroke-width="5" fill="none"/>
+    <circle cx="50" cy="66" r="22" fill="#fff" stroke="#cbd5e1"/><circle cx="50" cy="30" r="16" fill="#fff" stroke="#cbd5e1"/>
+    <path d="M30 62 L8 46 M14 50 L6 52 M16 52 L12 44" stroke="#7c4a24" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <g class="sm-arm"><path d="M70 62 L92 44 M86 49 L94 50 M84 50 L88 42" stroke="#7c4a24" stroke-width="3" stroke-linecap="round" fill="none"/></g>
+    <g class="sm-eyes"><circle cx="44" cy="27" r="2.2" fill="#111"/><circle cx="56" cy="27" r="2.2" fill="#111"/></g>
+    <path d="M50 32 L65 35 L50 37 Z" fill="#f97316"/><path d="M43 40 Q50 44 57 40" stroke="#334155" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-dasharray="0.1 3.4"/>
+    <circle cx="40" cy="35" r="2.5" fill="#fda4af" opacity=".6"/><circle cx="60" cy="35" r="2.5" fill="#fda4af" opacity=".6"/>
+    <path d="M33 46 Q50 53 67 46 L67 52 Q50 59 33 52 Z" fill="#dc2626"/><rect x="58" y="50" width="8" height="19" rx="2" fill="#dc2626"/>
+    <path d="M58 64 H66 M58 60 H66" stroke="#fff" stroke-width="1.5"/>
+    <circle cx="50" cy="62" r="2.3" fill="#111"/><circle cx="50" cy="71" r="2.3" fill="#111"/><circle cx="50" cy="104" r="2.6" fill="#111"/><circle cx="50" cy="116" r="2.6" fill="#111"/>
+    <g class="sm-hat"><rect x="34" y="1" width="32" height="16" rx="2" fill="#1f2937"/><rect x="28" y="14" width="44" height="5" rx="2.5" fill="#1f2937"/>
+      <rect x="34" y="10" width="32" height="4" fill="#16a34a"/><circle cx="60" cy="12" r="3" fill="#dc2626"/></g></g></svg></div>`;
+  // a red-nosed reindeer (her ask): runs along the snow, then takes off and flies up and away
+  const deer = `<div class="rd" aria-hidden="true"><span class="trail"></span><svg class="rd-bob" width="116" height="88" viewBox="0 0 120 90" style="overflow:visible">
+    <g class="leg b" style="--hx:36px"><path d="M36 58 L33 82" stroke="#5b3a1e" stroke-width="5" stroke-linecap="round"/><rect x="29" y="80" width="8" height="5" rx="2" fill="#1f2937"/></g>
+    <g class="leg f" style="--hx:74px"><path d="M74 58 L77 82" stroke="#5b3a1e" stroke-width="5" stroke-linecap="round"/><rect x="73" y="80" width="8" height="5" rx="2" fill="#1f2937"/></g>
+    <ellipse cx="54" cy="50" rx="31" ry="15" fill="#8b5a2b"/><ellipse cx="54" cy="57" rx="20" ry="6" fill="#c08a55"/>
+    <ellipse cx="24" cy="44" rx="6" ry="4" fill="#f1e4d0"/>
+    <g class="leg" style="--hx:42px"><path d="M42 58 L44 82" stroke="#6b4423" stroke-width="5" stroke-linecap="round"/><rect x="40" y="80" width="8" height="5" rx="2" fill="#111827"/></g>
+    <g class="leg f b" style="--hx:68px"><path d="M68 58 L66 82" stroke="#6b4423" stroke-width="5" stroke-linecap="round"/><rect x="62" y="80" width="8" height="5" rx="2" fill="#111827"/></g>
+    <path d="M73 44 L84 20 L95 25 L85 50 Z" fill="#8b5a2b"/><path d="M76 46 Q82 40 86 47" stroke="#dc2626" stroke-width="4" fill="none"/><circle cx="83" cy="49" r="3" fill="#facc15"/>
+    <path d="M92 14 L87 2 M89 7 L81 3 M88 4 L86 -2 M97 13 L101 1 M100 6 L107 2 M101 3 L104 -3" stroke="#d6b07a" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <ellipse cx="87" cy="17" rx="6" ry="2.6" fill="#7a4a22" transform="rotate(-25 87 17)"/>
+    <ellipse cx="96" cy="22" rx="12" ry="9" fill="#8b5a2b"/><ellipse cx="106" cy="26" rx="8" ry="5.5" fill="#a0693a"/>
+    <circle cx="98" cy="19" r="1.9" fill="#111"/><circle cx="98.6" cy="18.4" r=".6" fill="#fff"/>
+    <circle class="glow" cx="113" cy="25" r="10" fill="#ef4444"/><circle cx="113" cy="25" r="4.8" fill="#ef4444"/><circle cx="111.6" cy="23.6" r="1.4" fill="#fff" opacity=".8"/>
+  </svg></div>`;
   s.innerHTML = `<div class="stars" style="background:${stars}"></div>
     <svg class="hills" viewBox="0 0 1000 180" preserveAspectRatio="none"><path d="M0 90 Q160 30 330 80 T660 70 T1000 60 V180 H0 Z" fill="#dbe8f7"/>
       <path d="M0 130 Q220 80 470 120 T1000 110 V180 H0 Z" fill="#fff"/></svg>
-    <div class="tl">${tree(112, 146, true)}<span style="margin-left:-34px;display:flex;align-items:flex-end;gap:2px">${gift(34, '#dc2626', '#facc15')}${gift(26, '#16a34a', '#fff')}${gift(30, '#2563eb', '#f9a8d4')}</span></div>
-    <div class="tr">${tree(76, 100, false)}${snowman}<span style="font-size:24px;margin-bottom:6px">☕</span></div>`;
+    <div class="tl">${tree('tA', 190, true)}<span style="margin-left:-92px;display:flex;align-items:flex-end;gap:2px">${gift(38, '#dc2626', '#facc15')}${gift(28, '#16a34a', '#fff')}${gift(33, '#2563eb', '#f9a8d4')}</span></div>
+    <div class="tr"><span style="margin-right:-58px">${tree('tB', 120, false)}</span>${snowman}<span style="font-size:24px;margin-bottom:6px">☕</span></div>`;
   document.body.prepend(s);
+  document.body.insertAdjacentHTML('beforeend', deer);
+  // Who moves, and when: one thing every 35 s (snowman, snowman, reindeer...), reindeer first ~6 s after opening.
+  // Nothing runs while the tab is hidden, snow is switched off, on small screens, or when the device asks for less motion.
+  const calm = () => document.hidden || document.body.classList.contains('no-snow') || innerWidth < 700 ||
+    matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const SAY = ['Hi, team! 👋', 'Brrr! ❄️', 'Happy planning! ⛄', 'Snow day? 👀', 'You got this! ⭐'];
+  let turn = 0;
+  window.tvSnowman = () => { const sm = s.querySelector('.sm'); sm.querySelector('.bub').textContent = SAY[turn % SAY.length];
+    sm.classList.add('alive'); setTimeout(() => sm.classList.remove('alive'), 3000); };
+  window.tvReindeer = () => { const r = document.querySelector('.rd'); r.classList.remove('go', 'fly'); void r.offsetWidth;
+    r.classList.add('go'); setTimeout(() => r.classList.add('fly'), 4900); setTimeout(() => r.classList.remove('go', 'fly'), 11200); };
+  const tick = () => { if (!calm()) { (turn % 3 === 0 ? tvReindeer : tvSnowman)(); turn++; } setTimeout(tick, turn === 1 ? 20000 : 35000); };
+  setTimeout(tick, 6000);
 }
 document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('tab-hidden', document.visibilityState !== 'visible'));
 winterSetup();
