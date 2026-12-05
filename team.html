@@ -86,6 +86,8 @@
   .start .big small { display:block; font-weight:500; font-size:.85rem; opacity:.9; }
   .start .more { display:flex; flex-wrap:wrap; gap:6px; } .start .more button { background:#fff; border:1px solid #bfdbfe; color:#1e3a8a; border-radius:8px; padding:4px 10px; font-size:.85rem; font-weight:600; }
   .fblk h4 { margin:0 0 6px; font-size:.82rem; text-transform:uppercase; letter-spacing:.03em; color:var(--mut); }
+  .fstd { background:#fffbeb; border-left:5px solid #f59e0b; border-radius:8px; padding:8px 10px; display:grid; gap:4px; }
+  .fstd b { color:#92400e; margin-right:4px; }
   .ftgt { background:#f8fafc; border-left:5px solid var(--sc); border-radius:8px; padding:8px 10px; }
   .fsteps { display:grid; gap:8px; }
   .fst { border:1px solid var(--line); border-radius:10px; padding:8px 10px; } .fst.man { background:#eff6ff; border-color:#bfdbfe; }
@@ -281,6 +283,7 @@ const et = s => esc(bt(s));
 const subjCard = (s, k) => { const t = SUBJ[s.key]; return `<section class="subj" style="--sc:${t.c}" data-flow="${k}|${s.key}" tabindex="0" role="button" aria-label="${t.name}: open the lesson flow"><div class="sh"><b>${t.ico} ${t.name}</b>${s.time ? `<span class="tm">🕘 ${esc(s.time)}</span>` : ''}</div>
   <div class="sb"><div class="what">${et(s.what || '')}${s.edited ? '<span class="ed">updated</span>' : ''}</div>
   ${s.target ? `<div class="blk tgt"><h4>🎯 Learning target</h4>${et(s.target)}</div>` : ''}
+  ${(s.std || []).length ? `<div class="blk"><h4>📏 Standard${s.std.length > 1 ? 's' : ''}</h4>${s.std.map(x => esc(x.code)).join(' · ')}</div>` : ''}
   ${(s.books || []).length ? `<div class="blk"><h4>📚 Books</h4><ul>${s.books.map(b => `<li>${et(b.replace(/^Book:\s*/, ''))}</li>`).join('')}</ul></div>` : ''}
   ${(s.check || []).length ? `<div class="blk"><h4>🖨️ Materials · Copies · Setup</h4><ul>${s.check.map(x => `<li>${et(x)}</li>`).join('')}</ul></div>` : ''}
   ${(s.ticket || []).length ? `<div class="blk"><h4>🎟️ Exit ticket</h4>${s.ticket.map(x => `<div>${et(x)}</div>`).join('')}${s.turn ? `<div class="muted small">📥 Turn in: ${et(s.turn)}</div>` : ''}</div>` : ''}
@@ -379,7 +382,7 @@ function flowHTML(k, key) {
   flowItems = [];
   const it = x => flowItems.push(x) - 1;
   const lbl = x => `${x.url ? '🔗' : '📄'} ${esc(x.title)}${x.f && !x.ready ? ' <small>(not ready yet)</small>' : ''}`;
-  const start = man.length ? `<div class="start"><button type="button" class="big" data-fi="${it(man[0])}">📘 Start here: Teacher Manual<small>${esc(man[0].title)}${man[0].f && !man[0].ready ? ' (not ready yet: try again later)' : ''}</small></button>
+  const start = man.length ? `<div class="start"><button type="button" class="big" data-fi="${it(man[0])}">📘 Start here: ${/section \(p\./.test(man[0].title) ? 'Unit Instructional Manual' : 'Teacher Manual'}<small>${esc(man[0].title)}${man[0].f && !man[0].ready ? ' (not ready yet: try again later)' : ''}</small></button>
       ${man.length > 1 ? `<div class="more">${man.slice(1).map(x => `<button type="button" data-fi="${it(x)}">${lbl(x)}</button>`).join('')}</div>` : ''}</div>`
     : `<div class="start"><b>📘 Start here: Teacher Manual</b><span class="muted small">No manual link shared for this unit yet.</span></div>`;
   const steps = (f.steps || []).map((x, i) => `<div class="fst${x.man ? ' man' : ''}"><div class="row"><span class="n">${i + 1}</span><b>${et(x.t)}</b>${x.min ? `<span class="min">⏱ ${esc(x.min)} min</span>` : ''}</div>
@@ -391,7 +394,8 @@ function flowHTML(k, key) {
     <div class="fh"><span class="nm">${t.ico} ${t.name}</span>${s.time ? `<span class="tm">🕘 ${esc(s.time)}</span>` : ''}<button type="button" class="x" data-flow-x title="Close">✕</button>
       <div class="hd">${esc(nice(k, { weekday: 'long', month: 'long', day: 'numeric' }))} · ${et(s.what || '')}</div></div>
     <div class="fbody">${start}
-      ${s.target ? `<div class="fblk"><h4>🎯 Learning target</h4><div class="ftgt">${et(s.target)}</div></div>` : ''}
+      ${(s.std || []).length ? `<div class="fblk"><h4>📏 Standard${s.std.length > 1 ? 's' : ''}</h4><div class="fstd">${s.std.map(x => `<div><b>${esc(x.code)}</b> ${et(x.text)}</div>`).join('')}</div></div>` : ''}
+      ${s.target ?`<div class="fblk"><h4>🎯 Learning target</h4><div class="ftgt">${et(s.target)}</div></div>` : ''}
       <div class="fblk"><h4>🧭 Lesson flow ${f.from === 'sample' ? '<span class="samp">(built from the unit plan and the teacher manual)</span>' : f.from === 'plan' ? '<span class="samp">(from the plan for this day)</span>' : ''}</h4>
         ${steps ? `<div class="fsteps">${steps}</div>` : '<p class="muted small" style="margin:0">The lesson flow shows up the next time the plans are shared.</p>'}</div>
       ${(s.ticket || []).length ? `<div class="fblk"><h4>🎟️ Exit ticket</h4><div class="fend">${s.ticket.map(x => `<div>${et(x)}</div>`).join('')}${s.turn ? `<div class="hand">📥 Turn in: ${et(s.turn)}</div>` : ''}</div></div>` : ''}
