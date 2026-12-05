@@ -119,10 +119,21 @@
   .wcorner { position:fixed; left:8px; bottom:0; z-index:0; pointer-events:none; display:flex; align-items:flex-end; gap:2px; }
   .wcorner .mug { font-size:26px; margin-bottom:6px; filter:drop-shadow(0 2px 2px #0002); }
   #app { position:relative; z-index:1; } main { position:relative; z-index:1; }
-  @media (max-width: 700px) { .wcorner { display:none; } }
+  /* 🎄 12-04 her ask "more festive": December gets a night-sky scene behind the cards (fixed layer, all still pictures,
+     no new animation): stars, snowy hills, a decorated tree + presents on the left, a snowman + small tree on the right. */
+  .wscene { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden;
+    background:linear-gradient(180deg, #0c1f47 0%, #17407f 32%, #4677bf 58%, #a9c8ec 80%, #e9f1fb 100%); }
+  .wscene .stars { position:absolute; inset:0 0 45% 0; }
+  .wscene .hills { position:absolute; left:0; bottom:0; width:100%; height:180px; }
+  .wscene .tl, .wscene .tr { position:absolute; bottom:14px; display:flex; align-items:flex-end; gap:4px; }
+  .wscene .tl { left:10px; } .wscene .tr { right:10px; }
+  @media (max-width: 1500px) { .wscene .tl, .wscene .tr { transform:scale(.8); transform-origin:bottom left; } .wscene .tr { transform-origin:bottom right; } }
+  body[data-winter="dec"] { background:#0c1f47; }
+  body[data-winter="dec"] .wcorner { display:none; }
+  @media (max-width: 700px) { .wcorner, .wscene .tl, .wscene .tr { display:none; } }
   @media (max-width: 860px) { .week { grid-template-columns:1fr; } .glance td.t { width:auto; } }
   @media print {
-    header, .changes, .pp, #tray, .noprint, .wsnow, .wlights, .wcorner, .subj .hint { display:none !important; }
+    header, .changes, .pp, #tray, .noprint, .wsnow, .wlights, .wcorner, .wscene, .subj .hint { display:none !important; }
     body[data-winter] { background:#fff !important; } body[data-winter] .subj .sh::after, .fh::after { display:none !important; }
     body.flow-print #app, body.flow-print #lock { display:none !important; }
     body.flow-print .fb { position:static; background:none; padding:0; display:block; overflow:visible; }
@@ -380,6 +391,7 @@ function winterSetup() {
     w.className = 'wlights'; w.setAttribute('aria-hidden', 'true');
     w.innerHTML = Array.from({ length: 26 }, (_, i) => `<i style="--c:${L[i % L.length]}"></i>`).join('');
     document.querySelector('header').appendChild(w);
+    festiveScene();
   }
   const c = document.createElement('div'); c.className = 'wcorner'; c.setAttribute('aria-hidden', 'true');
   c.innerHTML = `<svg width="74" height="96" viewBox="0 0 74 96"><rect x="32" y="78" width="10" height="16" rx="2" fill="#7c4a24"/>
@@ -387,6 +399,38 @@ function winterSetup() {
     <path d="M37 4 L50 22 Q37 26 24 22 Z M18 40 Q37 46 56 40 L50 38 H24 Z M10 64 Q37 70 64 64 L52 62 H22 Z M6 82 Q37 88 68 82 L70 82 H4 Z" fill="#fff"/>
     <ellipse cx="37" cy="94" rx="34" ry="4" fill="#fff"/></svg><span class="mug">☕</span>`;
   document.body.appendChild(c);
+}
+// 🎄 December scene (12-04 her ask "more festive"): one fixed layer behind everything, still pictures only.
+function festiveScene() {
+  const s = document.createElement('div'); s.className = 'wscene'; s.setAttribute('aria-hidden', 'true');
+  const stars = Array.from({ length: 46 }, (_, i) => {
+    const x = (i * 37 + 11) % 100, y = (i * 53 + 7) % 100, r = i % 7 === 0 ? 2.2 : i % 3 ? 1.1 : 1.6;
+    return `radial-gradient(${r}px ${r}px at ${x}% ${y}%, #fff ${i % 5 ? 60 : 90}%, transparent)`; }).join(',');
+  const bulbs = [[52, 52, '#ef4444'], [80, 60, '#facc15'], [60, 84, '#3b82f6'], [40, 92, '#ec4899'], [90, 98, '#22c55e'],
+                 [30, 124, '#f97316'], [56, 118, '#ef4444'], [82, 128, '#3b82f6'], [104, 136, '#facc15'], [20, 138, '#22c55e']]
+    .map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="5" fill="${c}"/><circle cx="${x - 1.5}" cy="${y - 1.5}" r="1.5" fill="#fff" opacity=".7"/>`).join('');
+  const tree = (w, h, deco) => `<svg width="${w}" height="${h}" viewBox="0 0 130 170">
+    <rect x="58" y="142" width="14" height="22" rx="2" fill="#7c4a24"/>
+    <path d="M65 20 L104 70 H88 L117 110 H93 L124 148 H6 L37 110 H13 L42 70 H26 Z" fill="#15803d"/>
+    <path d="M42 70 Q65 79 88 70 M37 110 Q65 120 93 110 M6 148 Q65 160 124 148" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>
+    ${deco ? `<path d="M48 58 Q70 68 86 62 M34 98 Q66 110 100 100 M22 136 Q64 148 112 138" stroke="#fbbf24" stroke-width="2.5" fill="none" stroke-dasharray="1 5" stroke-linecap="round"/>${bulbs}
+    <polygon points="65,2 70,14 83,14 72,22 76,35 65,27 54,35 58,22 47,14 60,14" fill="#fde047" stroke="#f59e0b" stroke-width="1.5"/>` : ''}</svg>`;
+  const gift = (w, body, ribbon) => `<svg width="${w}" height="${w}" viewBox="0 0 40 40"><rect x="3" y="12" width="34" height="26" rx="2" fill="${body}"/>
+    <rect x="1" y="8" width="38" height="8" rx="2" fill="${body}" stroke="#0002"/><rect x="17" y="8" width="6" height="30" fill="${ribbon}"/>
+    <path d="M20 8 Q10 -2 12 6 Q14 9 20 8 Q30 -2 28 6 Q26 9 20 8" fill="${ribbon}"/></svg>`;
+  const snowman = `<svg width="86" height="120" viewBox="0 0 86 120"><circle cx="43" cy="92" r="26" fill="#fff" stroke="#cbd5e1"/>
+    <circle cx="43" cy="52" r="19" fill="#fff" stroke="#cbd5e1"/><circle cx="43" cy="24" r="14" fill="#fff" stroke="#cbd5e1"/>
+    <rect x="29" y="2" width="28" height="13" rx="2" fill="#1f2937"/><rect x="24" y="12" width="38" height="4" rx="2" fill="#1f2937"/><rect x="29" y="9" width="28" height="3" fill="#dc2626"/>
+    <circle cx="38" cy="22" r="1.8" fill="#111"/><circle cx="48" cy="22" r="1.8" fill="#111"/><path d="M43 26 L56 29 L43 30 Z" fill="#f97316"/>
+    <path d="M28 36 Q43 42 58 36 L58 41 Q43 47 28 41 Z" fill="#2563eb"/><rect x="50" y="40" width="7" height="16" rx="2" fill="#2563eb"/>
+    <circle cx="43" cy="50" r="2" fill="#111"/><circle cx="43" cy="58" r="2" fill="#111"/><circle cx="43" cy="86" r="2" fill="#111"/>
+    <path d="M25 50 L6 38 M61 50 L80 38" stroke="#7c4a24" stroke-width="3" stroke-linecap="round"/></svg>`;
+  s.innerHTML = `<div class="stars" style="background:${stars}"></div>
+    <svg class="hills" viewBox="0 0 1000 180" preserveAspectRatio="none"><path d="M0 90 Q160 30 330 80 T660 70 T1000 60 V180 H0 Z" fill="#dbe8f7"/>
+      <path d="M0 130 Q220 80 470 120 T1000 110 V180 H0 Z" fill="#fff"/></svg>
+    <div class="tl">${tree(112, 146, true)}<span style="margin-left:-34px;display:flex;align-items:flex-end;gap:2px">${gift(34, '#dc2626', '#facc15')}${gift(26, '#16a34a', '#fff')}${gift(30, '#2563eb', '#f9a8d4')}</span></div>
+    <div class="tr">${tree(76, 100, false)}${snowman}<span style="font-size:24px;margin-bottom:6px">☕</span></div>`;
+  document.body.prepend(s);
 }
 document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('tab-hidden', document.visibilityState !== 'visible'));
 winterSetup();
