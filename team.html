@@ -361,7 +361,7 @@ async function openItem(x, w) {   // w = a tab opened right at the click (so the
   if (x.url) { if (w) w.location = x.url; else window.open(x.url, '_blank', 'noopener'); return true; }
   const blob = await getFile(x.f, x.type).catch(() => null);
   if (!blob) { if (w) w.close(); alert('That file isn\'t ready yet. Try again later.'); return false; }
-  const u = URL.createObjectURL(blob);
+  const u = URL.createObjectURL(blob) + (x.page && /pdf/.test(blob.type) ? '#page=' + x.page : '');
   if (/pdf|image|text/.test(blob.type)) { if (w) w.location = u; else window.open(u, '_blank'); }
   else { if (w) w.close(); const a = document.createElement('a'); a.href = u; a.download = x.name || 'file'; a.click(); }
   return true;
@@ -386,7 +386,8 @@ function flowHTML(k, key) {
       ${man.length > 1 ? `<div class="more">${man.slice(1).map(x => `<button type="button" data-fi="${it(x)}">${lbl(x)}</button>`).join('')}</div>` : ''}</div>`
     : `<div class="start"><b>📘 Start here: Teacher Manual</b><span class="muted small">No manual link shared for this unit yet.</span></div>`;
   const steps = (f.steps || []).map((x, i) => `<div class="fst${x.man ? ' man' : ''}"><div class="row"><span class="n">${i + 1}</span><b>${et(x.t)}</b>${x.min ? `<span class="min">⏱ ${esc(x.min)} min</span>` : ''}</div>
-      ${(x.body || []).length ? `<div class="bd">${x.body.map(b => `<div>${et(b)}</div>`).join('')}</div>` : ''}</div>`).join('');
+      ${(x.body || []).length ? `<div class="bd">${x.body.map(b => `<div>${et(b)}</div>`).join('')}</div>` : ''}
+      ${x.pas && s.pas ? `<div class="fres noprint" style="margin-top:6px"><button type="button" data-fi="${it(s.pas)}">📜 Open the passage ${esc(s.pas.title)}${s.pas.f && !s.pas.ready ? ' <small>(not ready yet)</small>' : ''}</button></div>` : ''}</div>`).join('');
   const unit = d.units && d.units[g], res = unit ? (D.res[g + '|' + unit] || []).filter(x => !/manual/i.test(x.kind)) : [];
   const wk = d.week ? (D.weeks[d.week] || []) : [];
   const after = [...res, ...wk];
