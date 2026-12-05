@@ -392,7 +392,7 @@ function flowHTML(k, key) {
       <div class="hd">${esc(nice(k, { weekday: 'long', month: 'long', day: 'numeric' }))} · ${et(s.what || '')}</div></div>
     <div class="fbody">${start}
       ${s.target ? `<div class="fblk"><h4>🎯 Learning target</h4><div class="ftgt">${et(s.target)}</div></div>` : ''}
-      <div class="fblk"><h4>🧭 Lesson flow ${f.from === 'sample' ? '<span class="samp">(a sample from the calendar and the manual lessons)</span>' : f.from === 'plan' ? '<span class="samp">(from the plan for this day)</span>' : ''}</h4>
+      <div class="fblk"><h4>🧭 Lesson flow ${f.from === 'sample' ? '<span class="samp">(built from the unit plan and the teacher manual)</span>' : f.from === 'plan' ? '<span class="samp">(from the plan for this day)</span>' : ''}</h4>
         ${steps ? `<div class="fsteps">${steps}</div>` : '<p class="muted small" style="margin:0">The lesson flow shows up the next time the plans are shared.</p>'}</div>
       ${(s.ticket || []).length ? `<div class="fblk"><h4>🎟️ Exit ticket</h4><div class="fend">${s.ticket.map(x => `<div>${et(x)}</div>`).join('')}${s.turn ? `<div class="hand">📥 Turn in: ${et(s.turn)}</div>` : ''}</div></div>` : ''}
       ${s.vocab ? `<div class="fblk"><h4>📚 Key vocabulary</h4><div class="pre">${et(s.vocab)}</div></div>` : ''}
