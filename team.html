@@ -178,6 +178,38 @@
   html.tab-hidden .rd, html.tab-hidden .wscene * { animation-play-state:paused !important; }
   @media (max-width: 700px) { .wcorner, .wscene .tl, .wscene .tr { display:none !important; } .rd { width:84px; bottom:8px; } }
   @media (max-width: 860px) { .week { grid-template-columns:1fr; } .glance td.t { width:auto; } }
+  /* 12-05 her ask: standards show their wording on hover; her Monthly Calendar as a fold-open box */
+  .stdc { cursor:help; border-bottom:1px dotted currentColor; }
+  details.moc > summary { cursor:pointer; list-style:none; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  details.moc > summary::-webkit-details-marker { display:none; }
+  details.moc > summary h2 { margin:0; font-size:1.1rem; }
+  details.moc > summary .arr { transition:transform .15s; } details.moc[open] > summary .arr { transform:rotate(90deg); }
+  .moc-bar { display:flex; gap:6px; align-items:center; margin:10px 0 8px; flex-wrap:wrap; }
+  .moc-bar b { font-size:1.05rem; min-width:150px; text-align:center; }
+  .moc-bar button { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:4px 10px; cursor:pointer; font:inherit; }
+  .moc-grid { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:5px; }
+  .moc-hd { text-align:center; font-weight:700; font-size:.8rem; padding:3px 0; background:#eef2f7; border-radius:6px; color:#334155; }
+  .moc-d { border:1px solid var(--line); border-radius:8px; padding:4px 6px; font-size:.76rem; line-height:1.25; min-height:70px; background:#fff; color:#1f2937; }
+  .moc-d.out { border-style:dashed; background:transparent; opacity:.35; }
+  .moc-d.off { background:#f3f4f6; } .moc-d.today { outline:2px solid #f59e0b; }
+  .moc-n { display:flex; justify-content:space-between; align-items:center; } .moc-n b { font-size:.9rem; }
+  .moc-let { font-size:.66rem; font-weight:700; background:#ede9fe; color:#5b21b6; border-radius:8px; padding:0 5px; }
+  .moc-off { font-weight:700; color:#b45309; }
+  .moc-d ul { list-style:none; margin:2px 0 0; padding:0; } .moc-d li { margin-bottom:2px; }
+  .moc-d li.wk { font-weight:700; color:#9a3412; background:#fff7ed; border-radius:3px; padding:0 3px; }
+  .moc-sk[title] { cursor:help; }
+  .moc-std { white-space:nowrap; font-size:.64rem; font-weight:700; background:#e0f2fe; color:#075985; border-radius:3px; padding:0 3px; cursor:help; }
+  .moc-dn { white-space:nowrap; font-size:.64rem; font-weight:700; background:#fef3c7; color:#92400e; border-radius:3px; padding:0 3px; }
+  .moc-key { font-size:.75rem; margin:6px 0 0; }
+  @media (max-width: 700px) { .moc-grid { grid-template-columns:1fr; } .moc-hd, .moc-d.out { display:none; } .moc-d { min-height:0; } }
+  @page moland { size: landscape; margin: 8mm; }
+  @media print {
+    body.mo-print main > :not(.moc), body.mo-print header, body.mo-print .moc-bar button, body.mo-print .moc summary .arr, body.mo-print .moc summary .muted { display:none !important; }
+    body.mo-print .moc { display:block !important; page:moland; } body.mo-print .moc-grid { grid-template-columns:repeat(5, minmax(0, 1fr)) !important; }
+    body.mo-print .moc-hd, body.mo-print .moc-d.out { display:block !important; }
+    body.mo-print .moc-d { break-inside:avoid; font-size:9.5pt; min-height:0; }
+    body:not(.mo-print) .moc { display:none !important; }
+  }
   @media print {
     header, .changes, .pp, #tray, .noprint, .wsnow, .wlights, .wcorner, .wscene, .rd, .subj .hint { display:none !important; }
     body[data-winter] { background:#fff !important; } body[data-winter] .subj .sh::after, .fh::after { display:none !important; }
@@ -292,7 +324,7 @@ const et = s => esc(bt(s));
 const subjCard = (s, k) => { const t = SUBJ[s.key]; return `<section class="subj" style="--sc:${t.c}" data-flow="${k}|${s.key}" tabindex="0" role="button" aria-label="${t.name}: open the lesson flow"><div class="sh"><b>${t.ico} ${t.name}</b>${s.time ? `<span class="tm">🕘 ${esc(s.time)}</span>` : ''}</div>
   <div class="sb"><div class="what">${et(s.what || '')}${s.edited ? '<span class="ed">updated</span>' : ''}</div>
   ${s.target ? `<div class="blk tgt"><h4>🎯 Learning target</h4>${et(s.target)}</div>` : ''}
-  ${(s.std || []).length ? `<div class="blk"><h4>📏 Standard${s.std.length > 1 ? 's' : ''}</h4>${s.std.map(x => esc(x.code)).join(' · ')}</div>` : ''}
+  ${(s.std || []).length ? `<div class="blk"><h4>📏 Standard${s.std.length > 1 ? 's' : ''}</h4>${s.std.map(x => `<span class="stdc"${x.text ? ` title="${esc(x.code + ': ' + x.text)}"` : ''}>${esc(x.code)}</span>`).join(' · ')}</div>` : ''}
   ${(s.core || []).length ? `<div class="blk"><h4>🧰 Core Resources</h4>${s.core.map(x => esc(x.title)).join(' · ')}</div>` : ''}
   ${(s.books || []).length ? `<div class="blk"><h4>📚 Books</h4><ul>${s.books.map(b => `<li>${et(b.replace(/^Book:\s*/, ''))}</li>`).join('')}</ul></div>` : ''}
   ${(s.check || []).length ? `<div class="blk"><h4>🖨️ Materials · Copies · Setup</h4><ul>${s.check.map(x => `<li>${et(x)}</li>`).join('')}</ul></div>` : ''}
@@ -353,12 +385,36 @@ function printHTML(daysShown) {
     <label><input type="checkbox" data-pick="page" checked><span><b>${view === 'week' ? '🗓️ This week at a glance' : '🗓️ This day at a glance'}</b> <span class="k">(this page)</span></span></label>
     ${groups}${charts}${wp}</section>`;
 }
+// ---------- 📅 Monthly Calendar (12-05 her ask): her calendar's lines, fold open, print in landscape ----------
+let moI = 0;
+function monthHTML() {
+  const M = D.months || []; if (!M.length) return '';
+  moI = Math.max(0, Math.min(moI, M.length - 1));
+  const mo = M[moI], [y, m] = mo.ym.split('-').map(Number), first = new Date(y, m - 1, 1), last = new Date(y, m, 0), today = ymd(new Date());
+  const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
+  if (first.getDay() === 6 || first.getDay() === 0) start.setDate(start.getDate() + 7);
+  const cells = [];
+  for (const d = new Date(start); d <= last; d.setDate(d.getDate() + 7)) for (let n = 0; n < 5; n++) {
+    const x = new Date(d); x.setDate(d.getDate() + n); const k = ymd(x);
+    if (x.getMonth() !== m - 1) { cells.push('<div class="moc-d out"></div>'); continue; }
+    const c = mo.days[k] || {};
+    cells.push(`<div class="moc-d${c.off ? ' off' : ''}${k === today ? ' today' : ''}"><div class="moc-n"><b>${x.getDate()}</b>${c.let ? `<span class="moc-let">${esc(c.let)}</span>` : ''}</div>
+      ${c.off ? `<div class="moc-off">${esc(c.off)}</div>` : ''}
+      ${(c.lines || []).length ? `<ul>${c.lines.map(l => `<li class="${l.wk ? 'wk' : ''}"><span class="moc-sk"${l.tip ? ` title="🎯 ${esc(bt(l.tip))}"` : ''}>${esc(l.ico)} ${et(l.t)}</span>${l.dn ? ` <span class="moc-dn">${esc(l.dn)}</span>` : ''}${l.std ? ` <span class="moc-std" title="${esc(l.stdTip || l.std)}">${esc(l.std)}</span>` : ''}</li>`).join('')}</ul>` : ''}</div>`);
+  }
+  const name = first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  return `<details class="card moc"${localStorage.getItem('tv-mo-open') === '1' ? ' open' : ''}><summary><span class="arr">▶</span><h2>📅 Monthly Calendar · ${esc(name)}</h2><span class="muted small">(tap to open or close)</span></summary>
+    <div class="moc-bar"><button type="button" data-mo="-1"${moI === 0 ? ' disabled' : ''}>◀</button><b>${esc(name)}</b><button type="button" data-mo="1"${moI >= M.length - 1 ? ' disabled' : ''}>▶</button>
+      <button type="button" data-mo-print>🖨 Print this month</button></div>
+    <div class="moc-grid"><div class="moc-hd">Mon</div><div class="moc-hd">Tue</div><div class="moc-hd">Wed</div><div class="moc-hd">Thu</div><div class="moc-hd">Fri</div>${cells.join('')}</div>
+    <p class="muted moc-key">📖 Reading · ✍️ Writing · 🧮 Math · 🏛️ VA Studies · 🎧 One City Reads · 🧪 testing · 💯 assessment. Point at a lesson to see its learning target, or at a standard to read it.</p></details>`;
+}
 function draw() {
   const main = document.getElementById('main');
   document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   document.getElementById('pick').value = cur;
   const shown = view === 'week' ? weekDays(cur) : [cur];
-  main.innerHTML = changesHTML() + (view === 'week' ? weekHTML(cur) : dayHTML(cur)) + printHTML(shown)
+  main.innerHTML = changesHTML() + monthHTML() + (view === 'week' ? weekHTML(cur) : dayHTML(cur)) + printHTML(shown)
     + `<p class="muted small noprint">👀 View only. Shared ${D.t ? esc(new Date(D.t).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : ''}.</p>`;
   document.body.classList.toggle('print-week', view === 'week');
 }
@@ -557,10 +613,15 @@ function festiveScene() {
 document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('tab-hidden', document.visibilityState !== 'visible'));
 winterSetup();
 
+document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('details.moc')) localStorage.setItem('tv-mo-open', e.target.open ? '1' : '0'); }, true);
 document.addEventListener('click', async e => {
   const t = e.target;
   if (t.closest('[data-snow]')) { const off = !document.body.classList.contains('no-snow'); document.body.classList.toggle('no-snow', off);
     localStorage.setItem('tv-snow-off', off ? '1' : '0'); t.closest('[data-snow]').textContent = off ? '❄️ Snow: off' : '❄️ Snow: on'; return; }
+  if (t.closest('[data-mo]')) { moI += Number(t.closest('[data-mo]').dataset.mo); const o = document.querySelector('details.moc');
+    if (o) { o.outerHTML = monthHTML(); } return; }
+  if (t.closest('[data-mo-print]')) { document.body.classList.add('mo-print'); const done = () => { document.body.classList.remove('mo-print'); removeEventListener('afterprint', done); };
+    addEventListener('afterprint', done); window.print(); setTimeout(done, 1500); return; }
   const mw = t.closest('[data-mw]');
   if (mw) { if (D.morning && D.morning.url) window.open(D.morning.url, '_blank', 'noopener'); return; }
   if (t.closest('[data-flow-x]') || t.id === 'flow') { flowClose(); return; }
