@@ -252,7 +252,7 @@ const GROUP = { reading: 'reading', writing: 'reading', math: 'math', va: 'va' }
 const GROUP_NAME = { reading: '📖 Reading & Writing', math: '🧮 Math', va: '🏛️ VA Studies' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));
+const b64 = u => { const a = new Uint8Array(u); let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return btoa(s); };
 const hex = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('');
 const pad = n => String(n).padStart(2, '0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
