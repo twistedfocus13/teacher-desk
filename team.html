@@ -39,6 +39,9 @@
   .dayhead { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:baseline; margin-bottom:10px; }
   .dayhead h2 { margin:0; font-size:1.35rem; } .tag { background:#e0e7ff; color:#3730a3; border-radius:99px; padding:2px 10px; font-size:.85rem; font-weight:600; }
   table.glance { width:100%; border-collapse:collapse; }
+  .wkbox { margin-top:10px; background:#fff7ed; border:1px solid #fed7aa; border-left:5px solid #f97316; border-radius:10px; padding:8px 12px; }
+  .wkbox h4 { margin:0 0 4px; font-size:.95rem; color:#9a3412; } .wkbox div { font-weight:600; padding:1px 0; }
+  .wkl { background:#fff7ed; border-left:4px solid #f97316; border-radius:6px; padding:3px 7px; margin:3px 0; font-size:.85rem; font-weight:600; }
   .glance td { padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; } .glance td.t { white-space:nowrap; color:var(--mut); width:150px; font-variant-numeric:tabular-nums; }
   .glance tr.x td { font-size:.88rem; color:#475569; } .glance tr.s td:first-child { border-left:5px solid var(--sc); }
   .gn { color:#475569; }
@@ -300,6 +303,8 @@ const subjCard = (s, k) => { const t = SUBJ[s.key]; return `<section class="subj
   <div class="hint">👆 Lesson flow + Teacher Manual</div>
   </div></section>`; };
 const mwBtn = (r) => r && r.mw && D.morning ? `<button type="button" class="mwb" data-mw="${r.mw.n}|${r.mw.pg || 0}" title="Open the Morning Work PDF${r.mw.pg ? ' (go to page ' + r.mw.pg + ')' : ''}">📄 Day ${r.mw.n}${r.mw.pg ? ' · p. ' + r.mw.pg : ''}</button>` : '';
+// 12-05: lines she ticked from her Weekly Schedule (meetings, quizzes, due dates...)
+const wkBox = d => (d.wk || []).length ? `<div class="wkbox"><h4>🗓️ Also today</h4>${d.wk.map(x => `<div>${esc(x.ico)} ${et(x.t)}</div>`).join('')}</div>` : '';
 function dayHTML(k) {
   const d = D.days[k];
   if (!d) return '<div class="card empty">No plans shared for this day.</div>';
@@ -308,7 +313,7 @@ function dayHTML(k) {
   return `<div class="card"><div class="dayhead"><h2>${esc(nice(k))}</h2>${d.half ? `<span class="tag">⏰ ${esc(d.half)}</span>` : ''}</div>
     <table class="glance">${d.rows.map(r => { const s = r.subj && subs[r.subj];
       if (r.kind === 'specials' || /specials/i.test(r.name)) r = { ...r, name: 'Related Arts', note: /no related arts|no specials|e-day/i.test(r.note || '') ? 'No Related Arts today' : /^[A-D]-Day$/.test(r.note || '') ? r.note : '' }; return `<tr class="${r.extra ? 'x' : ''}${s ? ' s' : ''}"${s ? ` style="--sc:${SUBJ[r.subj].c}"` : ''}><td class="t">${esc(r.time)}</td>
-      <td>${esc(r.ico || '')} <b>${esc(r.name)}</b>${s ? ` <span class="gn">· ${et(s.what)}</span>` : r.note ? ` <span class="gn">· ${et(r.note)}</span>` : ''}${mwBtn(r)}</td></tr>`; }).join('')}</table></div>
+      <td>${esc(r.ico || '')} <b>${esc(r.name)}</b>${s ? ` <span class="gn">· ${et(s.what)}</span>` : r.note ? ` <span class="gn">· ${et(r.note)}</span>` : ''}${mwBtn(r)}</td></tr>`; }).join('')}</table>${wkBox(d)}</div>
     <div class="subjs">${d.subs.map(s => subjCard(s, k)).join('')}</div>`;
 }
 function weekDays(k) { const m = dt(monday(k)); return [0, 1, 2, 3, 4].map(n => { const x = new Date(m); x.setDate(m.getDate() + n); return ymd(x); }); }
@@ -320,6 +325,7 @@ function weekHTML(k) {
       if (d.closed) return `<div class="wd closed${x === today ? ' today' : ''}"><h3>${esc(nice(x, { weekday: 'short', month: 'short', day: 'numeric' }))}</h3>🚫 ${esc(d.closed)}</div>`;
       return `<div class="wd${x === today ? ' today' : ''}"><h3><button type="button" data-day="${x}" title="Open this day">${esc(nice(x, { weekday: 'short', month: 'short', day: 'numeric' }))}</button></h3>
         <div class="meta">${d.half ? `<span>⏰ ${esc(d.half)}</span>` : ''}${d.specials ? `<span>🎨 ${esc(/^🎨|Related Arts/.test(d.specials) ? d.specials : 'Related Arts')}</span>` : ''}${(d.lunch || []).length ? `<span>🍕 ${esc(d.lunch.join(' · '))}</span>` : ''}${mwBtn((d.rows || []).find(r => r.mw))}</div>
+        ${(d.wk || []).map(x => `<div class="wkl">${esc(x.ico)} ${et(x.t)}</div>`).join('')}
         ${d.subs.map(s => `<div class="wl" style="--sc:${SUBJ[s.key].c}" data-flow="${x}|${s.key}" title="Open the lesson flow"><b>${SUBJ[s.key].ico} ${SUBJ[s.key].name}${s.edited ? ' <span class="ed">updated</span>' : ''}</b>${et(s.what)}${s.target ? `<small>🎯 ${et(s.target)}</small>` : ''}</div>`).join('')}</div>`; }).join('')}</div></div>`;
 }
 // ---------- pick and print ----------
