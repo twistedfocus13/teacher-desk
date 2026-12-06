@@ -195,7 +195,14 @@
   .moc-n { display:flex; justify-content:space-between; align-items:center; } .moc-n b { font-size:.9rem; }
   .moc-let { font-size:.66rem; font-weight:700; background:#ede9fe; color:#5b21b6; border-radius:8px; padding:0 5px; }
   .moc-off { font-weight:700; color:#b45309; }
-  .moc-d ul { list-style:none; margin:2px 0 0; padding:0; } .moc-d li { margin-bottom:2px; }
+  .moc-d ul { list-style:none; margin:4px 0 0; padding:0; } .moc-d li { margin-bottom:4px; }
+  .moc-d li[class^="s-"] { border-left:4px solid var(--sc); background:var(--sb); border-radius:4px; padding:3px 5px; }
+  .moc-d li.s-read { --sc:#7c3aed; --sb:#f5f3ff; } .moc-d li.s-write { --sc:#db2777; --sb:#fdf2f8; }
+  .moc-d li.s-math { --sc:#16a34a; --sb:#f0fdf4; } .moc-d li.s-va { --sc:#2563eb; --sb:#eff6ff; }
+  .moc-d li.s-oc { --sc:#94a3b8; --sb:#f8fafc; color:#475569; font-style:italic; }
+  .moc-d li.s-test { --sc:#ea580c; --sb:#fff7ed; } .moc-d li.s-other { --sc:#cbd5e1; --sb:#f8fafc; }
+  .moc-key .kr { color:#7c3aed; } .moc-key .kw { color:#db2777; } .moc-key .km { color:#16a34a; } .moc-key .kv { color:#2563eb; }
+  @media print { .moc-d li[class^="s-"] { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
   .moc-d li.wk { font-weight:700; color:#9a3412; background:#fff7ed; border-radius:3px; padding:0 3px; }
   .moc-sk[title] { cursor:help; }
   .moc-std { white-space:nowrap; font-size:.64rem; font-weight:700; background:#e0f2fe; color:#075985; border-radius:3px; padding:0 3px; cursor:help; }
@@ -387,6 +394,11 @@ function printHTML(daysShown) {
 }
 // ---------- 📅 Monthly Calendar (12-05 her ask): her calendar's lines, fold open, print in landscape ----------
 let moI = 0;
+function moSubj(ico) {   // her ask 12-06: color each subject's line so they're easy to tell apart
+  ico = ico || '';
+  return ico.includes('📖') ? 's-read' : ico.includes('✍') ? 's-write' : ico.includes('🧮') ? 's-math'
+    : ico.includes('🏛') ? 's-va' : ico.includes('🎧') ? 's-oc' : (ico.includes('🧪') || ico.includes('💯')) ? 's-test' : 's-other';
+}
 function monthHTML() {
   const M = D.months || []; if (!M.length) return '';
   moI = Math.max(0, Math.min(moI, M.length - 1));
@@ -400,14 +412,14 @@ function monthHTML() {
     const c = mo.days[k] || {};
     cells.push(`<div class="moc-d${c.off ? ' off' : ''}${k === today ? ' today' : ''}"><div class="moc-n"><b>${x.getDate()}</b>${c.let ? `<span class="moc-let">${esc(c.let)}</span>` : ''}</div>
       ${c.off ? `<div class="moc-off">${esc(c.off)}</div>` : ''}
-      ${(c.lines || []).length ? `<ul>${c.lines.map(l => `<li class="${l.wk ? 'wk' : ''}"><span class="moc-sk"${l.tip ? ` title="🎯 ${esc(bt(l.tip))}"` : ''}>${esc(l.ico)} ${et(l.t)}</span>${l.dn ? ` <span class="moc-dn">${esc(l.dn)}</span>` : ''}${l.std ? ` <span class="moc-std" title="${esc(l.stdTip || l.std)}">${esc(l.std)}</span>` : ''}</li>`).join('')}</ul>` : ''}</div>`);
+      ${(c.lines || []).length ? `<ul>${c.lines.map(l => `<li class="${l.wk ? 'wk' : moSubj(l.ico)}"><span class="moc-sk"${l.tip ? ` title="🎯 ${esc(bt(l.tip))}"` : ''}>${esc(l.ico)} ${et(l.t)}</span>${l.dn ? ` <span class="moc-dn">${esc(l.dn)}</span>` : ''}${l.std ? ` <span class="moc-std" title="${esc(l.stdTip || l.std)}">${esc(l.std)}</span>` : ''}</li>`).join('')}</ul>` : ''}</div>`);
   }
   const name = first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   return `<details class="card moc"${localStorage.getItem('tv-mo-open') === '1' ? ' open' : ''}><summary><span class="arr">▶</span><h2>📅 Monthly Calendar · ${esc(name)}</h2><span class="muted small">(tap to open or close)</span></summary>
     <div class="moc-bar"><button type="button" data-mo="-1"${moI === 0 ? ' disabled' : ''}>◀</button><b>${esc(name)}</b><button type="button" data-mo="1"${moI >= M.length - 1 ? ' disabled' : ''}>▶</button>
       <button type="button" data-mo-print>🖨 Print this month</button></div>
     <div class="moc-grid"><div class="moc-hd">Mon</div><div class="moc-hd">Tue</div><div class="moc-hd">Wed</div><div class="moc-hd">Thu</div><div class="moc-hd">Fri</div>${cells.join('')}</div>
-    <p class="muted moc-key">📖 Reading · ✍️ Writing · 🧮 Math · 🏛️ VA Studies · 🎧 One City Reads · 🧪 testing · 💯 assessment. Point at a lesson to see its learning target, or at a standard to read it.</p></details>`;
+    <p class="muted moc-key"><b class="kr">📖 Reading</b> · <b class="kw">✍️ Writing</b> · <b class="km">🧮 Math</b> · <b class="kv">🏛️ VA Studies</b> · 🎧 One City Reads · 🧪 testing · 💯 assessment. Point at a lesson to see its learning target, or at a standard to read it.</p></details>`;
 }
 function draw() {
   const main = document.getElementById('main');
@@ -633,7 +645,9 @@ document.addEventListener('click', async e => {
   if (fl && !t.closest('a, button:not([data-flow])')) { const [k, key] = fl.dataset.flow.split('|'); flowOpen(k, key); return; }
   if (t.closest('[data-view]')) { view = t.closest('[data-view]').dataset.view; localStorage.setItem('tv-view', view); draw(); return; }
   if (t.closest('[data-go]')) { move(+t.closest('[data-go]').dataset.go); draw(); return; }
-  if (t.closest('[data-day]')) { cur = t.closest('[data-day]').dataset.day; view = 'day'; localStorage.setItem('tv-view', view); draw(); scrollTo(0, 0); return; }
+  if (t.closest('[data-day]')) { cur = t.closest('[data-day]').dataset.day; view = 'day'; localStorage.setItem('tv-view', view);
+    localStorage.setItem('tv-mo-open', '0'); draw(); const mo = document.querySelector('details.moc'); if (mo) mo.open = false;
+    const dy = mo && mo.nextElementSibling; if (dy) dy.scrollIntoView({ block: 'start' }); else scrollTo(0, 0); return; }
   if (t.closest('[data-lock]')) { localStorage.removeItem(REM); location.reload(); return; }
   if (t.closest('[data-tray-x]')) { document.getElementById('tray').hidden = true; return; }
   const o = t.closest('[data-open]');
