@@ -421,12 +421,32 @@ function monthHTML() {
     <div class="moc-grid"><div class="moc-hd">Mon</div><div class="moc-hd">Tue</div><div class="moc-hd">Wed</div><div class="moc-hd">Thu</div><div class="moc-hd">Fri</div>${cells.join('')}</div>
     <p class="muted moc-key"><b class="kr">📖 Reading</b> · <b class="kw">✍️ Writing</b> · <b class="km">🧮 Math</b> · <b class="kv">🏛️ VA Studies</b> · 🎧 One City Reads · 🧪 testing · 💯 assessment. Point at a lesson to see its learning target, or at a standard to read it.</p></details>`;
 }
+function subContingenciesHTML() {
+  return `<details class="card sub-contingencies noprint" style="border-left:6px solid #b45309">
+    <summary style="cursor:pointer;font-weight:700;font-size:1.05rem">🛟 Sub Plan Contingencies — if the original plan cannot be followed</summary>
+    <p class="small muted">Use the regular lesson when possible. Choose a fallback only when needed; no extra printing or teacher preparation is expected.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px">
+      <section><h3>Slides unavailable</h3><p>Use existing student notes, textbooks or magazines to review previously taught content. Have students respond on notebook paper. Skip slide-dependent new instruction.</p></section>
+      <section><h3>Copies unavailable</h3><p>Use existing printed emergency materials if available. Otherwise, students work in notebooks or on familiar assigned online activities.</p></section>
+      <section><h3>Technology unavailable</h3><p>Use independent reading, existing worksheets, guided notes and math notebook review. No device or projector is required.</p></section>
+      <section><h3>Class is split</h3><p>Send available assignments, computers, headphones and necessary materials with students. Follow the receiving classroom schedule. No additional lessons or copies are expected from receiving teachers.</p></section>
+    </div>
+    <h3>Independent review menu</h3>
+    <p><b>Reading:</b> Read an available passage or book and summarize it with evidence; Lexia Core5 if accessible.</p>
+    <p><b>VA Studies:</b> Review guided notes, VA Studies Weekly or SOLPass if accessible.</p>
+    <p><b>Math:</b> Review previously taught skills using existing worksheets, notebooks, IXL or SplashLearn if accessible.</p>
+    <p><b>Writing:</b> Explain three things learned from today's reading or VA Studies review in complete sentences.</p>
+    <p><b>Classroom routines:</b> Follow the classroom's emergency substitute binder for behavior, transitions and dismissal. Collect completed work in the designated classroom location.</p>
+    <p class="small muted">If an activity is inaccessible, move to another available option. Do not assume a particular classroom has printed materials or account access.</p>
+    <button type="button" onclick="const w=window.open('','_blank');if(!w){alert('Allow pop-ups to print this guide.');return;}const copy=this.closest('details').cloneNode(true);copy.open=true;copy.querySelector('button').remove();w.document.title='Sub Plan Contingencies';w.document.body.style.cssText='font:12pt Arial;color:#000;margin:0.5in';w.document.body.appendChild(w.document.importNode(copy,true));w.print();">🖨 Print contingency guide</button>
+  </details>`;
+}
 function draw() {
   const main = document.getElementById('main');
   document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   document.getElementById('pick').value = cur;
   const shown = view === 'week' ? weekDays(cur) : [cur];
-  main.innerHTML = changesHTML() + monthHTML() + (view === 'week' ? weekHTML(cur) : dayHTML(cur)) + printHTML(shown)
+  main.innerHTML = changesHTML() + subContingenciesHTML() + monthHTML() + (view === 'week' ? weekHTML(cur) : dayHTML(cur)) + printHTML(shown)
     + `<p class="muted small noprint">👀 View only. Shared ${D.t ? esc(new Date(D.t).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : ''}.</p>`;
   document.body.classList.toggle('print-week', view === 'week');
 }
