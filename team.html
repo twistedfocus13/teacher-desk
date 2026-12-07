@@ -431,11 +431,23 @@ function subContingenciesHTML() {
       <section><h3>Technology unavailable</h3><p>Use independent reading, existing worksheets, guided notes and math notebook review. No device or projector is required.</p></section>
       <section><h3>Class is split</h3><p>Send available assignments, computers, headphones and necessary materials with students. Follow the receiving classroom schedule. No additional lessons or copies are expected from receiving teachers.</p></section>
     </div>
-    <h3>Independent review menu</h3>
-    <p><b>Reading:</b> Read an available passage or book and summarize it with evidence; Lexia Core5 if accessible.</p>
-    <p><b>VA Studies:</b> Review guided notes, VA Studies Weekly or SOLPass if accessible.</p>
-    <p><b>Math:</b> Review previously taught skills using existing worksheets, notebooks, IXL or SplashLearn if accessible.</p>
-    <p><b>Writing:</b> Explain three things learned from today's reading or VA Studies review in complete sentences.</p>
+    <h3>Curriculum-aligned fallback · ${esc(nice(cur))}</h3>
+    ${(() => {
+      const d = D.days[cur];
+      if (!d || d.closed || !(d.subs || []).length) return '<p>No instructional plans shared for this date. Select an instructional day to see its focus.</p>';
+      return '<div style="display:grid;gap:8px">' + d.subs.map(s => {
+        const subject = SUBJ[s.key] || {};
+        const name = subject.name || s.key;
+        const n = String(name).toLowerCase();
+        let task = 'Review previously taught material related to the focus using existing notes. Write a short explanation or example on notebook paper.';
+        if (/reading|english/.test(n)) task = 'Use the current magazine or an available passage. Identify important information, summarize it, and support answers with text evidence. If the assigned text is unavailable, use independent reading or Lexia Core5.';
+        else if (/math/.test(n)) task = 'Use the current unit notes and worked examples. Rework familiar problems and explain each step in the math notebook. If the target is new, review prerequisite skills instead. Use assigned IXL or SplashLearn practice if accessible.';
+        else if (/studies|history/.test(n)) task = 'Use the current Guided Notes Bundle or previously completed notes. Review relevant vocabulary, explain three terms or events, and write a short summary. Use VA Studies Weekly or SOLPass for the same topic if accessible.';
+        else if (/writing/.test(n)) task = 'Continue the current writing task in the writing notebook. Plan, draft or revise using existing notes and the learning target. If the prompt is unavailable, explain three things learned from the current reading or VA Studies topic.';
+        return `<section style="border:1px solid #aaa;border-left:4px solid ${esc(subject.c || '#64748b')};border-radius:6px;padding:10px"><h3 style="margin:0 0 5px">${esc(name)}</h3><p><b>Current focus:</b> ${et(s.what || 'Review previously taught content')}</p>${s.target ? `<p><b>Learning target:</b> ${et(s.target)}</p>` : ''}<p><b>Fallback:</b> ${esc(task)}</p><p class="small"><b>Collect:</b> Notebook response or completed practice, following classroom procedures.</p></section>`;
+      }).join('') + '</div>';
+    })()}
+    <p class="small muted">The focus and learning target follow the selected day, including in weekly view. Use only familiar skills; do not introduce new content without the required materials.</p>
     <p><b>Classroom routines:</b> Follow the classroom's emergency substitute binder for behavior, transitions and dismissal. Collect completed work in the designated classroom location.</p>
     <p class="small muted">If an activity is inaccessible, move to another available option. Do not assume a particular classroom has printed materials or account access.</p>
     <button type="button" onclick="const w=window.open('','_blank');if(!w){alert('Allow pop-ups to print this guide.');return;}const copy=this.closest('details').cloneNode(true);copy.open=true;copy.querySelector('button').remove();w.document.title='Sub Plan Contingencies';w.document.body.style.cssText='font:12pt Arial;color:#000;margin:0.5in';w.document.body.appendChild(w.document.importNode(copy,true));w.print();">🖨 Print contingency guide</button>
