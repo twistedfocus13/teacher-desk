@@ -310,10 +310,19 @@ async function useKey(raw) {
     id: hex(await crypto.subtle.digest('SHA-256', new Uint8Array([...raw, ...new TextEncoder().encode('/team')]))) };
 }
 async function unlock(k, s) { const all = unb64(s); return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, k.key, all.slice(12))); }
+// Team Plans maintenance handoff: retain the dated student-print attachments and the
+// required print list when editing this mirror. Start from current main, not a cached team.html.
+// Attachment URLs are encrypted with the existing team key; do not put them in public source.
+const SEALED_TEAM_PRINT_FILE = 'JIbAY6MvoJFtWt18QsvaohWvyI9CvMA9wKRUy7PXQQyBoRdqShOAmDonS11txfD7dYzXnyClWHo7tiNHNGnWvM/mTaQAfA3a0yHT/cSgag5wzLr4Bf1i+2utFUKFzktaoXCvekPakzk2/mHybkQBKcyV2634FwMloqNCddfCDXL+K3MImKJ9cx/DkWfxO2B0fYwO5SSl2eOsEWM/GDtFvksu6kmcri1MS9jnxTsMfilEg/NK1TpYx83cybbwc06CsGsHoAHkT+Iwkg==';
+let teamPrintFile = null;
+
 async function load(k) {
   const doc = await get(`${SYNC_URL}/td/${k.id}.json`);
   if (!doc || !doc.c) throw new Error('nothing');
-  return JSON.parse(new TextDecoder().decode(await unlock(k, doc.c)));
+  const plan = JSON.parse(new TextDecoder().decode(await unlock(k, doc.c)));
+  teamPrintFile = null;
+  try { teamPrintFile = JSON.parse(new TextDecoder().decode(await unlock(k, SEALED_TEAM_PRINT_FILE))); } catch (_) { /* A stale attachment never blocks the team plan. */ }
+  return plan;
 }
 async function fileUrl(name) { return `${SYNC_URL}/td/${hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(K.id + '/file/' + name)))}.json`; }
 async function getFile(name, type) {
@@ -427,7 +436,7 @@ const printAsset = x => x && Boolean(x.url ? /^https?:\/\//i.test(x.url) : x.f) 
 const teacherOnly = x => /\b(?:manual|teacher guide|anchor chart|answer key|slideshow|slide deck|slides|quiz review|test review|lesson plan|online|digital)\b/i.test(printName(x) + ' ' + (x.kind || ''));
 const studentActivity = x => !teacherOnly(x) && /\b(?:worksheet|handout|activity sheet|activity page|practice sheet|practice page|practice pages|recording sheet|student page|student pages|student activity|cut and paste|sort|four square|fraction strips|graphic organizer)\b/.test(printWords(printName(x)));
 const exitTicket = v => /\bexit ticket\b/.test(printWords(v));
-function requiredPrintRows(d) {
+function requiredPrintRows(d, date) {
   if (!d || d.closed) return [];
   const rows = [];
   for (const sub of d.subs || []) {
@@ -451,6 +460,9 @@ function requiredPrintRows(d) {
       }
       seen.set(id, { kind, title: label, file, pages, subject:t.name, ico:t.ico });
     };
+    if (teamPrintFile?.date === date && teamPrintFile.subject === key && printAsset(teamPrintFile)) {
+      add('activity', teamPrintFile.title, teamPrintFile);
+    }
     for (const x of core.filter(studentActivity).filter(x => !exitTicket(printName(x)))) add('activity', printName(x), x);
     // Some required handouts are named in the lesson steps, not in Core Resources or Copies.
     for (const step of sub.flow?.steps || []) {
@@ -495,7 +507,7 @@ function requiredPrintRows(d) {
 function requiredPrintHTML(k) {
   requiredFiles = [];
   const d = D.days[k], today = k === ymd(new Date());
-  const rows = requiredPrintRows(d);
+  const rows = requiredPrintRows(d, k);
   const groups = [['activity','Student activities'],['ticket','Exit tickets']].map(([kind, name]) => {
     const list = rows.filter(x => x.kind === kind);
     if (!list.length) return '';
