@@ -61,17 +61,6 @@
   .wl { border-left:4px solid var(--sc); padding:3px 0 3px 7px; margin:6px 0; font-size:.88rem; }
   .wl b { display:block; font-size:.78rem; color:var(--sc); } .wl small { display:block; color:#475569; }
   .wd.closed { background:#f1f5f9; color:var(--mut); }
-  .must-print { border:2px solid #0f766e; }
-  .must-print h2 { margin-bottom:4px; }
-  .must-print .mp-intro { margin:0 0 12px; }
-  .mp-group { margin:10px 0 0; }
-  .mp-group h3 { margin:0 0 4px; font-size:.9rem; }
-  .mp-list { list-style:none; padding:0; margin:0; display:grid; gap:6px; }
-  .mp-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 14px; border:1px solid #cbd5e1; border-radius:10px; padding:8px 10px; }
-  .mp-row .small { display:block; margin:2px 0 0; }
-  .mp-row button { min-height:42px; white-space:nowrap; }
-  .mp-pending { color:#92400e; }
-  .pp summary { cursor:pointer; font-weight:700; }
   .pp h2 { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
   .pp .grp { margin:8px 0; } .pp .grp > b { display:block; margin-bottom:4px; color:var(--sc, var(--ink)); }
   .pp label { display:flex; gap:8px; align-items:flex-start; padding:3px 0; }
@@ -378,80 +367,7 @@ function weekHTML(k) {
         ${(d.wk || []).map(x => `<div class="wkl">${esc(x.ico)} ${et(x.t)}</div>`).join('')}
         ${d.subs.map(s => `<div class="wl" style="--sc:${SUBJ[s.key].c}" data-flow="${x}|${s.key}" title="Open the lesson flow"><b>${SUBJ[s.key].ico} ${SUBJ[s.key].name}${s.edited ? ' <span class="ed">updated</span>' : ''}</b>${et(s.what)}${s.target ? `<small>🎯 ${et(s.target)}</small>` : ''}</div>`).join('')}</div>`; }).join('')}</div></div>`;
 }
-// ---------- today's student copies (from the shared original plans) ----------
-let requiredFiles = [];
-const printName = x => String(x?.title || x?.name || '').trim();
-const printWords = v => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const noPrint = x => /blooket|lumio|wayground|kahoot|quizizz|nearpod/i.test([x.title, x.name, x.url].filter(Boolean).join(' '));
-const printAsset = x => x && Boolean(x.url ? /^https?:\/\//i.test(x.url) : x.f) && !noPrint(x);
-const teacherOnly = x => /\b(?:manual|teacher guide|anchor chart|answer key|slideshow|slide deck|slides|quiz review|test review|lesson plan|online|digital)\b/i.test(printName(x) + ' ' + (x.kind || ''));
-const studentActivity = x => !teacherOnly(x) && /\b(?:worksheet|handout|activity sheet|activity page|practice sheet|practice page|practice pages|recording sheet|student page|student pages|student activity|cut and paste|sort|four square|fraction strips|graphic organizer)\b/.test(printWords(printName(x)));
-const exitTicket = v => /\bexit ticket\b/.test(printWords(v));
-function requiredPrintRows(d) {
-  if (!d || d.closed) return [];
-  const rows = [];
-  for (const sub of d.subs || []) {
-    const key = sub.key, t = SUBJ[key], g = GROUP[key];
-    if (!t) continue;
-    const seen = new Map(), core = (sub.core || []).filter(printAsset);
-    const unit = d.units?.[g], unitFiles = unit ? (D.res?.[g + '|' + unit] || []).filter(printAsset) : [];
-    const findDoc = title => {
-      const n = printWords(title);
-      const match = x => { const a = printWords(printName(x)); return a.length >= 7 && (a === n || n.includes(a) || (n.length >= 10 && a.includes(n))); };
-      return core.find(x => !teacherOnly(x) && match(x)) || unitFiles.find(x => !teacherOnly(x) && match(x));
-    };
-    const add = (kind, label, file) => {
-      label = label || printName(file);
-      if (!label) return;
-      const id = kind + '|' + (file?.f ? file.f + '|' + (file.page || '') : file?.url || printWords(label));
-      const previous = seen.get(id);
-      if (!previous) seen.set(id, { kind, title: label, file, subject:t.name, ico:t.ico });
-    };
-    for (const x of core.filter(studentActivity).filter(x => !exitTicket(printName(x)))) add('activity', printName(x), x);
-    const explicitTicket = (sub.tfmt || '').match(/\b(?:printed|printable|paper copy)\b/i);
-    const coreTickets = core.filter(x => exitTicket(printName(x)) && !teacherOnly(x));
-    const printableTicket = printAsset(sub.tlink) && !teacherOnly(sub.tlink) ? sub.tlink : null;
-    if (printableTicket) add('ticket', printName(printableTicket) || 'Exit ticket', printableTicket);
-    else for (const x of coreTickets) add('ticket', printName(x), x);
-    for (const line of sub.check || []) {
-      const match = String(line).match(/^\s*(?:[🖨️📄•*-]+\s*)?(?:(?:make|print|prep(?:are)?)\s+)?(?:copies?\s*(?::|[-–—]|\bof\b)|print\s*(?::|[-–—]|\s))\s*(.+)/iu);
-      if (!match) continue;
-      const label = match[1].trim();
-      if (!label || /^(?:none|not needed|no copies|n\/a)\b/i.test(label)) continue;
-      const clean = label.replace(/\s*\([^)]*\)\s*$/, '').trim();
-      const kind = exitTicket(clean) ? 'ticket' : 'activity';
-      if (kind === 'ticket' && (printableTicket || coreTickets.length)) continue;
-      add(kind, clean, findDoc(clean));
-    }
-    if (explicitTicket && ![...seen.values()].some(x => x.kind === 'ticket')) add('ticket', 'Exit ticket', null);
-    rows.push(...seen.values());
-  }
-  return rows;
-}
-function requiredPrintHTML(k) {
-  requiredFiles = [];
-  const d = D.days[k], today = k === ymd(new Date());
-  const rows = requiredPrintRows(d);
-  const groups = [['activity','Student activities'],['ticket','Exit tickets']].map(([kind, name]) => {
-    const list = rows.filter(x => x.kind === kind);
-    if (!list.length) return '';
-    return '<div class="mp-group"><h3>' + name + '</h3><ul class="mp-list">' + list.map(x => {
-      const f = x.file, ready = f && (f.url || f.ready);
-      const i = ready ? requiredFiles.push(f) - 1 : -1;
-      return '<li class="mp-row"><div><strong>' + esc(x.title) + '</strong><span class="muted small">' + esc(x.ico + ' ' + x.subject) +
-        (f?.page ? ' · In print settings, select page ' + esc(String(f.page)) + ' only' : '') +
-        '</span></div>' + (ready ? '<button type="button" class="pbtn" data-required-print="' + i + '" aria-label="' + esc('Open ' + x.title + ' to print') +
-        '">Open to print</button>' : '<span class="mp-pending small">' + (f ? 'File not ready yet' : 'Copy needed · no file linked') + '</span>') + '</li>';
-    }).join('') + '</ul></div>';
-  }).join('');
-  return '<section class="card must-print noprint" aria-labelledby="must-print-title"><h2 id="must-print-title">🖨️ ' + (today ? 'Print today' : 'Print for this day') +
-    ' · ' + esc(nice(k, {weekday:'short', month:'short', day:'numeric'})) + '</h2>' +
-    (groups ? '<p class="muted small mp-intro">Student copies only. Open a file, then use its Print button to choose pages and number of copies.</p>' + groups :
-      '<p class="muted small mp-intro">' + (!d ? 'No plan shared for this date.' : d.closed ? 'No school: ' + esc(d.closed) : 'No required student printouts are marked in the shared plan.') + '</p>') +
-    '<p role="status" class="mp-pending small" hidden></p></section>';
-}
-
-// ---------- other print resources ----------
+// ---------- pick and print ----------
 let picks = [];
 function printHTML(daysShown) {
   const res = new Map(), weeks = new Set();
@@ -463,6 +379,7 @@ function printHTML(daysShown) {
       ${x.f && !x.ready ? '<span class="nr">(not ready yet: try again later)</span>' : ''}</span></label>`; };
   // her ask 12-04: game/class-activity links (Blooket, Lumio, Wayground) can't be printed, so they stay off this list
   // T-0018: matched by title, file name or link, any capitals (links or uploaded files alike)
+  const noPrint = x => /blooket|lumio|wayground/i.test([x.title, x.name, x.url].filter(Boolean).join(' '));
   const groups = [...res.entries()].map(([id, g]) => { const list = (D.res[id] || []).filter(x => !noPrint(x)); return `<div class="grp" style="--sc:${SUBJ[g].c}"><b>${GROUP_NAME[g]} · ${esc(D.units[id] || id.split('|')[1])}</b>
       ${list.length ? list.map(x => item(x)).join('') : '<span class="muted small">Nothing uploaded for this unit yet.</span>'}</div>`; }).join('');
   const wp = [...weeks].map(w => `<div class="grp"><b>🗂️ Weekly Plan · week of ${esc(nice(w, { month: 'short', day: 'numeric' }))}</b>
@@ -471,9 +388,9 @@ function printHTML(daysShown) {
   const ch = daysShown.flatMap(k => { const d = D.days[k]; return !d || d.closed ? [] : (d.subs || []).flatMap(s => (s.charts || []).map(x => ({ k, s, x }))); });
   const charts = ch.length ? `<div class="grp"><b>📌 Anchor charts on these lessons</b>${ch.map(({ k, s, x }) =>
       item(x, `${nice(k, { weekday: 'short', month: 'numeric', day: 'numeric' })} · ${s.key === 'reading' || s.key === 'writing' ? 'Reading & Writing' : SUBJ[s.key].name}`)).join('')}</div>` : '';
-  return `<details class="card pp noprint"><summary>Other print resources · plans, manuals and extras</summary><h2>Pick and print <button type="button" class="pbtn" data-print>🖨 Print picked</button></h2>
-    <label><input type="checkbox" data-pick="page"><span><b>${view === 'week' ? '🗓️ This week at a glance' : '🗓️ This day at a glance'}</b> <span class="k">(this page)</span></span></label>
-    ${groups}${charts}${wp}</details>`;
+  return `<section class="card pp"><h2>🖨️ Pick and print <button type="button" class="pbtn" data-print>🖨 Print picked</button></h2>
+    <label><input type="checkbox" data-pick="page" checked><span><b>${view === 'week' ? '🗓️ This week at a glance' : '🗓️ This day at a glance'}</b> <span class="k">(this page)</span></span></label>
+    ${groups}${charts}${wp}</section>`;
 }
 // ---------- 📅 Monthly Calendar (12-05 her ask): her calendar's lines, fold open, print in landscape ----------
 let moI = 0;
@@ -504,81 +421,12 @@ function monthHTML() {
     <div class="moc-grid"><div class="moc-hd">Mon</div><div class="moc-hd">Tue</div><div class="moc-hd">Wed</div><div class="moc-hd">Thu</div><div class="moc-hd">Fri</div>${cells.join('')}</div>
     <p class="muted moc-key"><b class="kr">📖 Reading</b> · <b class="kw">✍️ Writing</b> · <b class="km">🧮 Math</b> · <b class="kv">🏛️ VA Studies</b> · 🎧 One City Reads · 🧪 testing · 💯 assessment. Point at a lesson to see its learning target, or at a standard to read it.</p></details>`;
 }
-function mathContingency(s) {
-  const focus = [s.what,s.target].join(' ').toLowerCase();
-  const banks = [
-    [/simplif|greatest common factor|lowest terms|gcf/, 'Factors and common factors', ['List all factors of 12.','List all factors of 18.','Find the common factors of 12 and 18.','Find the greatest common factor of 8 and 12.','Find the greatest common factor of 15 and 25.','Find the greatest common factor of 16 and 24.','Complete 18 ÷ 6 and 24 ÷ 6.','Find the greatest common factor of 21 and 28.'], ['1, 2, 3, 4, 6, 12','1, 2, 3, 6, 9, 18','1, 2, 3, 6','4','5','8','3 and 4','7']],
-    [/add.*fraction|subtract.*fraction|fraction.*(add|subtract|comput)/, 'Equivalent fractions and common denominators', ['1/2 = ?/8','2/3 = ?/12','3/4 = ?/12','2/5 = ?/10','Write 1/3 and 1/4 with denominator 12.','Write 1/2 and 2/5 with denominator 10.'], ['4/8','8/12','9/12','4/10','4/12 and 3/12','5/10 and 4/10']],
-    [/fraction|mixed number/, 'Equal parts, numerator and denominator', ['Draw a rectangle divided into 4 equal parts; shade 3. Write the fraction.','Draw 2/6.','Which is larger: 3/8 or 5/8?','Write an equivalent fraction for 1/2 with denominator 6.','Write 4/4 as a whole number.','Write 1 whole and 2/3 as a mixed number.'], ['3/4','2 of 6 equal parts shaded','5/8','3/6','1','1 2/3']],
-    [/decimal/, 'Decimal place value and equivalent representations', ['Write 0.4 as a fraction with denominator 10.','Write 0.07 as a fraction with denominator 100.','What is the value of 6 in 2.63?','Compare 0.5 and 0.45 using >, < or =.','Write 0.8 with two decimal places.','Order 0.3, 0.09, 0.32 from least to greatest.'], ['4/10','7/100','0.6','0.5 > 0.45','0.80','0.09, 0.3, 0.32']],
-    [/divis|quotient|divid/, 'Multiplication facts and related division facts', ['6 × 7','8 × 4','9 × 5','42 ÷ 6','32 ÷ 8','45 ÷ 9','Write the fact family for 3, 8 and 24.'], ['42','32','45','7','4','5','3 × 8 = 24; 8 × 3 = 24; 24 ÷ 3 = 8; 24 ÷ 8 = 3']],
-    [/multipli|product/, 'Equal groups and basic multiplication facts', ['Draw 4 groups of 6; find the total.','7 × 8','9 × 4','6 × 6','8 × 5','Write 23 as tens and ones.'], ['24','56','36','36','40','2 tens and 3 ones']],
-    [/place value|round|whole number|compar|order|add|subtract/, 'Whole-number place value and number sense', ['What is the value of 7 in 47,205?','Write 63,408 in expanded form.','Compare 38,902 and 39,082.','Round 6,482 to the nearest hundred.','400 + 70 + 9 = ?','What is 10 more than 2,395?'], ['7,000','60,000 + 3,000 + 400 + 8','38,902 < 39,082','6,500','479','2,405']],
-    [/area|perimeter|measurement|length/, 'Measuring lengths and adding side lengths', ['Convert 2 feet to inches.','Convert 3 yards to feet.','Add 6 + 4 + 6 + 4.','Draw a rectangle with sides 5 and 3 units; find its perimeter.','Find the missing addend: 7 + ? = 12.','Count the unit squares in a 4 by 3 rectangle.'], ['24 inches','9 feet','20','16 units','5','12']],
-    [/angle|geometry|polygon|shape|symmetr/, 'Identifying basic shapes and their attributes', ['Draw a triangle and count its sides.','Draw a rectangle and count its vertices.','Draw a right angle.','Draw two parallel lines.','Draw a square and one line of symmetry.','Name a polygon with five sides.'], ['3','4','90-degree angle','Lines that never meet','Any valid symmetry line','Pentagon']],
-    [/probab|data|graph|statistic/, 'Counting outcomes and interpreting simple data', ['A bag has 3 red and 2 blue counters. How many total?','Which color is more likely?','How many fewer blue than red?','A tally has 4 groups of five and 2 more. How many?','Find the total of 6, 8 and 4.','Find the difference between 8 and 4.'], ['5','Red','1','22','18','4']]
-  ];
-  const match = banks.find(b => b[0].test(focus));
-  const bank = match || [null,'General number sense (spiral review; specific prerequisite not identified)', ['Write 4,306 in expanded form.','Round 782 to the nearest ten.','7 × 6','48 ÷ 8','Compare 3/8 and 5/8.','Write 0.5 as a fraction with denominator 10.'], ['4,000 + 300 + 6','780','42','6','3/8 < 5/8','5/10']];
-  return '<div style="border:1px solid #aaa;padding:10px;border-radius:6px"><p><b>Prerequisite skill:</b> '+esc(bank[1])+'</p><p class="small">'+(match?'Suggested prerequisite based on the published lesson wording. Confirm students have practiced it.':'No matching topic was found; use this general review only if familiar.')+'</p><p><b>Paper practice:</b> Write or read these problems to students. Have them copy, solve independently and show their work.</p><ol>'+bank[2].map(q=>'<li>'+esc(q)+'</li>').join('')+'</ol><details><summary>Answer key (substitute only)</summary><ol>'+bank[3].map(a=>'<li>'+esc(a)+'</li>').join('')+'</ol></details></div>';
-}
-function literacyContingency(s, n) {
-  const history = /studies|history/.test(n);
-  const focus = [s.what,s.target].join(' ').toLowerCase();
-  const banks = history ? [
-    [/westward expansion|unit 0?6\b/, [['colonization','Establishing settlements and control in another territory.'],['imperialism','Extending a country’s power over other lands or peoples.'],['citizenship','Membership in a country, with rights and responsibilities.'],['Constitution','A written plan for government.'],['Bill of Rights','The first ten amendments to the U.S. Constitution.'],['convention','A formal meeting of delegates.'],['compromise','An agreement in which each side gives up something.'],['migrate','Move from one place to another.'],['ratify','Formally approve.'],['articles','Separate sections of a written document.'],['Cumberland Gap','A natural passage through the Appalachian Mountains.'],['amendment','A formal change or addition to a document.'],['veto','Reject a proposed law.'],['territory','An area of land.'],['cotton gin','A machine that separates cotton fibers from seeds.'],['mechanical reaper','A machine that cuts and harvests grain.'],['rebellion','Resistance against authority.'],['revolt','Rise up against authority.']]],
-    [/american revolution|unit 0?5\b/, [['Patriot','A colonist who supported independence.'],['Loyalist','A colonist who remained loyal to Britain.'],['neutral','Not supporting either side.'],['Parliament','Britain’s lawmaking body.'],['independence','Freedom from another government’s control.'],['treaty','A formal agreement between countries.']]]
-  ] : [
-    [/government|important information|integrat|review day/, [['main idea','The most important point of a text.'],['supporting detail','Information that explains or supports the main idea.'],['text evidence','Words or details from a text that support an answer.'],['summarize','Tell the most important information briefly.'],['integrate','Combine information from different sources.'],['citizen','A member of a country or community.'],['government','A system that makes and carries out laws.']]],
-    [/character|plot|fiction|theme/, [['character','A person or figure in a story.'],['plot','The events of a story.'],['setting','When and where a story happens.'],['theme','A message about life conveyed by a story.'],['inference','A conclusion based on clues and what you know.'],['text evidence','Details from a text that support an answer.']]],
-    [/context clue|vocab|word meaning/, [['context clues','Nearby words that help explain an unfamiliar word.'],['synonym','A word with a similar meaning.'],['antonym','A word with an opposite meaning.'],['prefix','A word part added to the beginning of a word.'],['suffix','A word part added to the end of a word.']]]
-  ];
-  const bank = banks.find(b=>b[0].test(focus));
-  const published = typeof s.vocab === 'string' && s.vocab.trim();
-  const suggested = bank ? '<dl>'+bank[1].map(([word,def])=>'<dt><b>'+esc(word)+'</b></dt><dd>'+esc(def)+'</dd>').join('')+'</dl>' : '';
-  return '<div style="border:1px solid #aaa;padding:10px;border-radius:6px"><h4>Vocabulary review</h4>'+
-    (published ? '<p><b>Published lesson vocabulary:</b></p><div class="pre">'+et(s.vocab)+'</div>' : '<p class="small">No vocabulary list was published for this lesson.</p>')+
-    (suggested ? '<details'+(published?'':' open')+'><summary>Suggested topic vocabulary and student-friendly definitions (supplemental)</summary>'+suggested+'</details>' : (!published ? '<p>Use five familiar terms from the current student notes or text; no verified topic list is available.</p>' : ''))+
-    '<p><b>Notebook task:</b> Choose five familiar words. Copy each word, explain its meaning in your own words, and write a sentence or draw a labeled example. Partners may quiz each other. Collect notebook responses.</p></div>';
-}
-function subContingenciesHTML() {
-  return `<details class="card sub-contingencies noprint" style="border-left:6px solid #b45309">
-    <summary style="cursor:pointer;font-weight:700;font-size:1.05rem">🛟 Sub Plan Contingencies — if the original plan cannot be followed</summary>
-    <p class="small muted">Use the regular lesson when possible. Choose a fallback only when needed; no extra printing or teacher preparation is expected.</p>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px">
-      <section><h3>Slides unavailable</h3><p>Use existing student notes, textbooks or magazines to review previously taught content. Have students respond on notebook paper. Skip slide-dependent new instruction.</p></section>
-      <section><h3>Copies unavailable</h3><p>Use existing printed emergency materials if available. Otherwise, students work in notebooks or on familiar assigned online activities.</p></section>
-      <section><h3>Technology unavailable</h3><p>Use independent reading, existing worksheets, guided notes and math notebook review. No device or projector is required.</p></section>
-      <section><h3>Class is split</h3><p>Send available assignments, computers, headphones and necessary materials with students. Follow the receiving classroom schedule. No additional lessons or copies are expected from receiving teachers.</p></section>
-    </div>
-    <h3>Curriculum-aligned fallback · ${esc(nice(cur))}</h3>
-    ${(() => {
-      const d = D.days[cur];
-      if (!d || d.closed || !(d.subs || []).length) return '<p>No instructional plans shared for this date. Select an instructional day to see its focus.</p>';
-      return '<div style="display:grid;gap:8px">' + d.subs.map(s => {
-        const subject = SUBJ[s.key] || {};
-        const name = subject.name || s.key;
-        const n = String(name).toLowerCase();
-        let task = 'Review previously taught material related to the focus using existing notes. Write a short explanation or example on notebook paper.';
-        if (/reading|english/.test(n)) task = 'Use the current magazine or an available passage. Identify important information, summarize it, and support answers with text evidence. If the assigned text is unavailable, use independent reading or Lexia Core5.';
-        else if (/math/.test(n)) task = 'Use the current unit notes and worked examples. Rework familiar problems and explain each step in the math notebook. If the target is new, review prerequisite skills instead. Use assigned IXL or SplashLearn practice if accessible.';
-        else if (/studies|history/.test(n)) task = 'Use the current Guided Notes Bundle or previously completed notes. Review relevant vocabulary, explain three terms or events, and write a short summary. Use VA Studies Weekly or SOLPass for the same topic if accessible.';
-        else if (/writing/.test(n)) task = 'Continue the current writing task in the writing notebook. Plan, draft or revise using existing notes and the learning target. If the prompt is unavailable, explain three things learned from the current reading or VA Studies topic.';
-        return `<section style="border:1px solid #aaa;border-left:4px solid ${esc(subject.c || '#64748b')};border-radius:6px;padding:10px"><h3 style="margin:0 0 5px">${esc(name)}</h3><p><b>Current focus:</b> ${et(s.what || 'Review previously taught content')}</p>${s.target ? `<p><b>Learning target:</b> ${et(s.target)}</p>` : ''}<p><b>Fallback:</b> ${esc(task)}</p>${/math/.test(n) ? mathContingency(s) : ''}${/reading|english|studies|history/.test(n) ? literacyContingency(s,n) : ''}<p class="small"><b>Collect:</b> Notebook response or completed practice, following classroom procedures.</p></section>`;
-      }).join('') + '</div>';
-    })()}
-    <p class="small muted">The focus and learning target follow the selected day, including in weekly view. Use only familiar skills; do not introduce new content without the required materials.</p>
-    <p><b>Classroom routines:</b> Follow the classroom's emergency substitute binder for behavior, transitions and dismissal. Collect completed work in the designated classroom location.</p>
-    <p class="small muted">If an activity is inaccessible, move to another available option. Do not assume a particular classroom has printed materials or account access.</p>
-    <button type="button" onclick="const w=window.open('','_blank');if(!w){alert('Allow pop-ups to print this guide.');return;}const copy=this.closest('details').cloneNode(true);copy.open=true;copy.querySelectorAll('details').forEach(d=>d.open=true);copy.querySelector('button').remove();w.document.title='Sub Plan Contingencies';w.document.body.style.cssText='font:12pt Arial;color:#000;margin:0.5in';w.document.body.appendChild(w.document.importNode(copy,true));w.print();">🖨 Print contingency guide</button>
-  </details>`;
-}
 function draw() {
   const main = document.getElementById('main');
   document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   document.getElementById('pick').value = cur;
   const shown = view === 'week' ? weekDays(cur) : [cur];
-  main.innerHTML = changesHTML() + subContingenciesHTML() + monthHTML() + (view === 'week' ? weekHTML(cur) : dayHTML(cur)) + requiredPrintHTML(view === 'week' && shown.includes(ymd(new Date())) ? ymd(new Date()) : cur) + printHTML(shown)
+  main.innerHTML = changesHTML() + monthHTML() + (view === 'week' ? weekHTML(cur) : dayHTML(cur)) + printHTML(shown)
     + `<p class="muted small noprint">👀 View only. Shared ${D.t ? esc(new Date(D.t).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : ''}.</p>`;
   document.body.classList.toggle('print-week', view === 'week');
 }
@@ -805,17 +653,6 @@ document.addEventListener('click', async e => {
   const o = t.closest('[data-open]');
   if (o) { const x = document.getElementById('tray')._list[+o.dataset.open], w = window.open('', '_blank');
     if (await openItem(x, w)) o.closest('li').classList.add('done'); return; }
-  const rp = t.closest('[data-required-print]');
-  if (rp) {
-    const x = requiredFiles[+rp.dataset.requiredPrint], msg = rp.closest('.must-print').querySelector('[role="status"]');
-    if (!x) return;
-    msg.hidden = true;
-    const w = window.open('', '_blank');
-    if (!w) { msg.textContent = 'Allow pop-ups for Team Plans, then try again.'; msg.hidden = false; return; }
-    w.opener = null;
-    await openItem(x, w);
-    return;
-  }
   if (t.closest('[data-print]')) {
     const page = document.querySelector('[data-pick="page"]').checked;
     const files = [...document.querySelectorAll('[data-pick]:checked')].filter(c => c.dataset.pick !== 'page').map(c => picks[+c.dataset.pick]);
