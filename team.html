@@ -34,6 +34,7 @@
   .changes ul { margin:0; padding-left:0; list-style:none; display:grid; gap:4px; }
   .changes li { padding:4px 0; border-bottom:1px dashed #fde68a; } .changes li:last-child { border:0; }
   .changes .when { color:var(--mut); font-size:.8rem; }
+  .changes li.isnew { font-weight:600; }
   .changes .go { border:0; background:none; color:var(--acc); text-decoration:underline; padding:0; }
   .muted { color:var(--mut); } .small { font-size:.85rem; }
   .dayhead { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:baseline; margin-bottom:10px; }
@@ -319,9 +320,21 @@ function start() {
 
 // ---------- drawing ----------
 const keepUntil = c => Math.max(c.at + 7 * 86400000, dt(c.day).getTime() + 86400000 - 1000);
+// 12-07 her ask: "New" only for a change this person is seeing for the FIRST time on this device. Seen changes are
+// remembered per device (localStorage tv-seen); they stay "New" for the rest of the visit they first showed up in.
+const SEEN_KEY = 'tv-seen', seenNow = new Set();
+const chgId = c => `${c.day}|${c.at}|${c.what}`;
+function seenMark(list) {
+  let s = {}; try { s = JSON.parse(localStorage.getItem(SEEN_KEY) || '{}') || {}; } catch (e) {}
+  list.forEach(c => { const id = chgId(c); if (!s[id]) { s[id] = Date.now(); seenNow.add(id); } });
+  const old = Date.now() - 21 * 86400000; Object.keys(s).forEach(k => { if (s[k] < old) delete s[k]; });   // forget after 3 weeks
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch (e) {}
+}
+const chgText = c => seenNow.has(chgId(c)) ? c.what : c.what.replace(/\bNew:\s*/, '');
 function changesHTML() {
   const live = (D.changes || []).filter(c => Date.now() < keepUntil(c)).sort((a, b) => b.at - a.at);
-  return `<section class="card changes"><h2>📣 What changed</h2>${live.length ? `<ul>${live.map(c => `<li><button type="button" class="go" data-day="${esc(c.day)}">${esc(nice(c.day, { weekday: 'short', month: 'short', day: 'numeric' }))}</button> · ${esc(c.what)}
+  seenMark(live);
+  return `<section class="card changes"><h2>📣 What changed</h2>${live.length ? `<ul>${live.map(c => `<li${seenNow.has(chgId(c)) ? ' class="isnew"' : ''}><button type="button" class="go" data-day="${esc(c.day)}">${esc(nice(c.day, { weekday: 'short', month: 'short', day: 'numeric' }))}</button> · ${esc(chgText(c))}
     <span class="when">(changed ${esc(new Date(c.at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))})</span></li>`).join('')}</ul>`
     : '<p class="muted small" style="margin:0">Nothing changed in the past week. 👍</p>'}</section>`;
 }
