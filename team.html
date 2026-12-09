@@ -458,6 +458,10 @@ function requiredPrintRows(d, date) {
         if (pages) previous.pages = pages;
         return;
       }
+      // 12-08 (Mimi: "why are there two"): the same handout from two places (e.g. a sealed print file + a Sub Plan link)
+      // shows once: same kind + same name = same copy
+      const twin = [...seen.values()].find(x => x.kind === kind && printWords(x.title) === printWords(label));
+      if (twin) { if (pages) twin.pages = pages; if (!twin.file && file) twin.file = file; return; }
       seen.set(id, { kind, title: label, file, pages, subject:t.name, ico:t.ico });
     };
     if (teamPrintFile?.date === date && teamPrintFile.subject === key && printAsset(teamPrintFile)) {
