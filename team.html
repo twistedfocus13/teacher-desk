@@ -248,6 +248,29 @@
     body.mo-print .moc-d { break-inside:avoid; font-size:9.5pt; min-height:0; }
     body:not(.mo-print) .moc { display:none !important; }
   }
+  /* 12-09 her ask: 🖨️ Print List (like her Teacher Page tile): the week's student copies by day */
+  .plb { position:fixed; inset:0; z-index:45; background:#0f172a99; display:grid; place-items:start center; overflow:auto; padding:24px 12px; }
+  .plb[hidden] { display:none; }
+  .plw { background:#fff; border-radius:16px; width:min(720px, 100%); box-shadow:0 20px 50px #0005; border:3px solid var(--acc); overflow:hidden; }
+  .plh { background:var(--acc); color:#fff; padding:12px 16px; display:flex; align-items:center; gap:10px; }
+  .plh h2 { margin:0; font-size:1.2rem; } .plh .x { margin-left:auto; border:0; background:#fff3; color:#fff; border-radius:8px; padding:2px 10px; font-size:1rem; }
+  .plbody { padding:12px 16px 18px; display:grid; gap:10px; }
+  .plnav { display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .plnav button { border:1px solid var(--line); background:#f1f5f9; border-radius:8px; padding:4px 10px; }
+  .plnav .sum { margin-left:auto; font-size:.9rem; }
+  .pld { border:1px solid var(--line); border-radius:12px; padding:8px 12px; } .pld.today { border:2px solid #f59e0b; background:#fffbeb; }
+  .pld h3 { margin:0 0 6px; font-size:1rem; display:flex; gap:8px; align-items:baseline; } .pld h3 small { color:var(--mut); font-weight:500; margin-left:auto; }
+  .pld .tag { background:#f59e0b; color:#fff; border-radius:999px; padding:0 8px; font-size:.75rem; }
+  .pll { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+  .pll li { display:flex; align-items:center; gap:10px; border-left:4px solid var(--sc); background:#f8fafc; border-radius:0 8px 8px 0; padding:6px 10px; }
+  .pll li.done { opacity:.55; } .pll li.done b { text-decoration:line-through; }
+  .pll li input { width:20px; height:20px; flex:none; } .pll li span { flex:1; } .pll li small { display:block; color:var(--mut); }
+  .pll li button { white-space:nowrap; } .pll .np { color:#92400e; font-size:.8rem; white-space:nowrap; }
+  @media print {
+    body.pl-print #app, body.pl-print #lock, body.pl-print #flow, body.pl-print .plh .x, body.pl-print .plnav button, body.pl-print .pll button { display:none !important; }
+    body.pl-print .plb { position:static; background:none; padding:0; display:block !important; overflow:visible; }
+    body.pl-print .plw { box-shadow:none; width:auto; border:0; } .pld { break-inside:avoid; }
+    body:not(.pl-print) .plb { display:none !important; }
+  }
   @media print {
     header, .changes, .pp, #tray, .noprint, .wsnow, .wlights, .wcorner, .wscene, .rd, .subj .hint { display:none !important; }
     body[data-winter] { background:#fff !important; } body[data-winter] .subj .sh::after, .fh::after { display:none !important; }
@@ -273,6 +296,7 @@
       <span class="seg" role="group" aria-label="Day or week"><button type="button" data-view="day">Day</button><button type="button" data-view="week">Week</button></span>
       <button type="button" data-go="-1" title="Back">◀</button><button type="button" data-go="0">Today</button><button type="button" data-go="1" title="Next">▶</button>
       <input type="date" id="pick" aria-label="Pick a day">
+      <button type="button" data-plist title="Everything to copy, day by day, for this week and next">🖨️ Print List</button>
       <button type="button" data-snow hidden title="Turn the falling snow on or off (this device remembers)">❄️ Snow: on</button>
       <button type="button" data-lock title="Forget the passcode on this device">🔒 Lock</button>
     </div></header>
@@ -280,6 +304,7 @@
 </div>
 <div id="tray" hidden></div>
 <div id="flow" class="fb" hidden></div>
+<div id="plist" class="plb" hidden></div>
 <script>
 (() => {
 const SYNC_URL = "https://teacher-desk-720bc-default-rtdb.firebaseio.com";
@@ -532,6 +557,50 @@ function requiredPrintHTML(k) {
     '<p role="status" class="mp-pending small" hidden></p></section>';
 }
 
+// ---------- 🖨️ Print List (12-09 her ask "put the print list button on our team plans") ----------
+// The same student copies as "Print today", for a whole week, day by day. ◀ ▶ = other weeks. The "printed" ticks are
+// remembered on this device only (localStorage tv-printed, 3 weeks), so each teacher keeps her own.
+let plFiles = [], plWeek = 0;
+const PL_KEY = 'tv-printed';
+const plDone = () => { try { return JSON.parse(localStorage.getItem(PL_KEY) || '{}') || {}; } catch (e) { return {}; } };
+const plId = (k, x) => k + '|' + x.kind + '|' + printWords(x.title);
+function plistHTML() {
+  plFiles = [];
+  const today = ymd(new Date()), base = dt(monday(today)); base.setDate(base.getDate() + 7 * plWeek);
+  const days = weekDays(ymd(base)), done = plDone(), fri = days[4];
+  let left = 0;
+  const blocks = days.map(k => {
+    const d = D.days[k], rows = requiredPrintRows(d, k), lbl = esc(nice(k, { weekday: 'long', month: 'short', day: 'numeric' }));
+    const tag = k === today ? ' <span class="tag">Today</span>' : '';
+    if (!d) return `<div class="pld"><h3>${lbl}${tag}<small>not shared</small></h3></div>`;
+    if (d.closed) return `<div class="pld"><h3>${lbl}${tag}<small>🚫 ${esc(d.closed)}</small></h3></div>`;
+    const items = rows.map(x => {
+      const f = x.file, ready = f && (f.url || f.ready), id = plId(k, x), ok = !!done[id];
+      if (!ok) left++;
+      const i = ready ? plFiles.push(f) - 1 : -1, sc = (Object.values(SUBJ).find(t => t.name === x.subject) || {}).c || 'var(--acc)';
+      const note = [x.kind === 'ticket' ? 'Exit ticket' : 'Student copy', x.pages ? 'print page ' + x.pages + ' only' : f?.page ? 'page ' + f.page + ' only' : ''].filter(Boolean).join(' · ');
+      return `<li class="${ok ? 'done' : ''}" style="--sc:${sc}"><input type="checkbox" data-pl-done="${esc(id)}" title="Printed"${ok ? ' checked' : ''}>
+        <span><b>${esc(x.ico)} ${esc(x.title)}</b><small>${esc(x.subject)} · ${esc(note)}</small></span>
+        ${ready ? `<button type="button" class="pbtn" data-pl-open="${i}">Open to print</button>` : `<span class="np">${f ? 'File not ready yet' : 'No file linked'}</span>`}</li>`; }).join('');
+    return `<div class="pld${k === today ? ' today' : ''}"><h3>${lbl}${tag}<small>${rows.length ? rows.length + ' to print' : 'nothing to print'}</small></h3>${items ? `<ul class="pll">${items}</ul>` : ''}</div>`;
+  }).join('');
+  const f = k => nice(k, { month: 'short', day: 'numeric' });
+  return `<div class="plw" role="dialog" aria-modal="true" aria-label="Print List"><div class="plh"><h2>🖨️ Print List</h2><button type="button" class="x" data-pl-x title="Close">✕</button></div>
+    <div class="plbody"><p class="muted small" style="margin:0">Student copies for each day, from the shared lesson plans. Tick ☐ when it's printed (this device remembers).</p>
+    <div class="plnav"><button type="button" data-pl-wk="-1" title="Week before">◀</button><b>${plWeek === 0 ? 'This week' : plWeek === 1 ? 'Next week' : 'Week of'} · ${esc(f(days[0]))}–${esc(f(fri))}</b><button type="button" data-pl-wk="1" title="Week after">▶</button>
+      <button type="button" data-pl-print title="Print this list">🖨 Print this list</button>
+      <span class="sum">${left ? `<b>${left}</b> still to print` : '✅ nothing left to print'}</span></div>
+    ${blocks}<p role="status" class="mp-pending small" hidden></p></div></div>`;
+}
+function plistOpen() { const b = document.getElementById('plist'); b.innerHTML = plistHTML(); b.hidden = false; }
+document.addEventListener('change', e => {
+  const c = e.target.closest && e.target.closest('[data-pl-done]'); if (!c) return;
+  const s = plDone(); if (c.checked) s[c.dataset.plDone] = 1; else delete s[c.dataset.plDone];
+  const old = ymd(new Date(Date.now() - 21 * 86400000)); Object.keys(s).forEach(x => { if (x.slice(0, 10) < old) delete s[x]; });
+  try { localStorage.setItem(PL_KEY, JSON.stringify(s)); } catch (err) {}
+  plistOpen();
+});
+
 // ---------- other print resources ----------
 let picks = [];
 function printHTML(daysShown) {
@@ -733,6 +802,7 @@ function flowOpen(k, key) { const b = document.getElementById('flow'), h = flowH
 function flowClose() { const b = document.getElementById('flow'); b.hidden = true; b.innerHTML = ''; }
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !document.getElementById('flow').hidden) { flowClose(); return; }
+  if (e.key === 'Escape' && !document.getElementById('plist').hidden) { document.getElementById('plist').hidden = true; return; }
   const c = e.target.closest && e.target.closest('.subj[data-flow]');
   if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); const [k, key] = c.dataset.flow.split('|'); flowOpen(k, key); }
 });
@@ -869,6 +939,16 @@ document.addEventListener('click', async e => {
     addEventListener('afterprint', done); window.print(); setTimeout(done, 1500); return; }
   const mw = t.closest('[data-mw]');
   if (mw) { if (D.morning && D.morning.url) window.open(D.morning.url, '_blank', 'noopener'); return; }
+  if (t.closest('[data-plist]')) { plWeek = new Date().getDay() % 6 ? 0 : 1; plistOpen(); return; }
+  if (t.closest('[data-pl-x]') || t.id === 'plist') { document.getElementById('plist').hidden = true; return; }
+  if (t.closest('[data-pl-wk]')) { plWeek = Math.max(-2, Math.min(5, plWeek + +t.closest('[data-pl-wk]').dataset.plWk)); plistOpen(); return; }
+  if (t.closest('[data-pl-print]')) { document.body.classList.add('pl-print'); const done = () => { document.body.classList.remove('pl-print'); removeEventListener('afterprint', done); };
+    addEventListener('afterprint', done); window.print(); setTimeout(done, 1500); return; }
+  const po = t.closest('[data-pl-open]');
+  if (po) { const x = plFiles[+po.dataset.plOpen], msg = document.querySelector('#plist [role="status"]'); if (!x) return;
+    msg.hidden = true; const w = window.open('', '_blank');
+    if (!w) { msg.textContent = 'Allow pop-ups for Team Plans, then try again.'; msg.hidden = false; return; }
+    w.opener = null; await openItem(x, w); return; }
   if (t.closest('[data-flow-x]') || t.id === 'flow') { flowClose(); return; }
   if (t.closest('[data-flow-print]')) { document.body.classList.add('flow-print'); const done = () => { document.body.classList.remove('flow-print'); removeEventListener('afterprint', done); };
     addEventListener('afterprint', done); window.print(); setTimeout(done, 1500); return; }
