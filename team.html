@@ -48,6 +48,11 @@
     .mid .glance-note { display:block; }
   }
   @media screen and (min-width: 1700px) { main.lay { grid-template-columns:330px minmax(0, 1fr) 360px; } }
+  /* 12-09 "where is the snowman!": the sidebars covered the December corners (tree left, snowman right). With the
+     scene on, each sidebar stops above it (--scn = the corner pictures' height, set in draw()) and scrolls inside. */
+  @media screen and (min-width: 1180px) {
+    body:has(.wscene) main.lay > .side { max-height:calc(100vh - var(--hh, 60px) - 26px - var(--scn, 0px)); }
+  }
   .glance-note { display:none; margin:0; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:14px; }
   .changes { border-left:6px solid #f59e0b; background:#fffbeb; }
@@ -839,6 +844,8 @@ function draw() {
   document.getElementById('pick').value = cur;
   const shown = view === 'week' ? weekDays(cur) : [cur];
   main.classList.add('lay'); const hd = document.querySelector('#app > header'); if (hd) document.documentElement.style.setProperty('--hh', hd.offsetHeight + 'px');
+  const scn = [...document.querySelectorAll('.wscene .tl, .wscene .tr')].reduce((m, e) => Math.max(m, e.getBoundingClientRect().height), 0);
+  document.documentElement.style.setProperty('--scn', scn ? Math.ceil(scn + 22) + 'px' : '0px');
   main.innerHTML = `<aside class="side side-l noprint">${changesHTML()}</aside>`
     + `<div class="mid">${monthHTML() + (view === 'week' ? weekHTML(cur) : dayHTML(cur)) + requiredPrintHTML(view === 'week' && shown.includes(ymd(new Date())) ? ymd(new Date()) : cur) + printHTML(shown) + subContingenciesHTML()
     + `<p class="muted small noprint">👀 View only. Shared ${D.t ? esc(new Date(D.t).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : ''}.</p>`}</div>`
