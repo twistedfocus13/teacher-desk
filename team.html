@@ -28,6 +28,27 @@
   .seg { display:inline-flex; background:#fff2; border-radius:9px; padding:2px; }
   .seg button { background:transparent; } .seg button.on { background:#fff; color:#1e3a8a; font-weight:700; }
   main { max-width:1200px; margin:0 auto; padding:14px 14px 60px; }
+  /* 12-09 her ask "maximize the space, What Changed + Today's schedule as global sidebars": 3 columns on wide screens
+     (changes left, plans middle, today right; both sides stick under the header and scroll on their own).
+     Narrower screens stack them: changes, plans, today. */
+  main.lay { max-width:none; display:grid; gap:14px; grid-template-columns:minmax(0, 1fr); grid-template-areas:"l" "m" "r"; }
+  main.lay > .side-l { grid-area:l; } main.lay > .mid { grid-area:m; min-width:0; } main.lay > .side-r { grid-area:r; }
+  .side > .card:last-child, .mid > :last-child { margin-bottom:0; }
+  .tday h2 { display:flex; flex-wrap:wrap; gap:6px; align-items:baseline; } .tday h2 small { font-weight:500; color:var(--mut); font-size:.85rem; }
+  .tday .glance td { padding:4px 6px; font-size:.9rem; } .tday .glance td.t { width:auto; font-size:.8rem; }
+  .tday .nxt { background:#e0e7ff; color:#3730a3; border-radius:999px; padding:0 8px; font-size:.75rem; font-weight:700; }
+  .tday .tgo { border:0; background:none; color:var(--acc); text-decoration:underline; padding:0; font-size:.85rem; }
+  @media screen and (min-width: 1180px) {
+    main.lay { grid-template-columns:290px minmax(0, 1fr) 320px; grid-template-areas:"l m r"; align-items:start; }
+    main.lay > .side { position:sticky; top:calc(var(--hh, 60px) + 12px); max-height:calc(100vh - var(--hh, 60px) - 26px); overflow:auto; scrollbar-width:thin; }
+    .side .chg-groups { grid-template-columns:1fr; }
+    .side .changes { padding:12px; }
+    .mid .glance.is-today, .mid .wk-today { display:none; }
+    .mid .subjs { grid-template-columns:repeat(2, minmax(0, 1fr)); }   /* today's schedule is already in the right sidebar */
+    .mid .glance-note { display:block; }
+  }
+  @media screen and (min-width: 1700px) { main.lay { grid-template-columns:330px minmax(0, 1fr) 360px; } }
+  .glance-note { display:none; margin:0; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:14px; }
   .changes { border-left:6px solid #f59e0b; background:#fffbeb; }
   .changes h2, .card h2 { margin:0 0 8px; font-size:1.05rem; }
@@ -433,12 +454,34 @@ function dayHTML(k) {
   const d = D.days[k];
   if (!d) return '<div class="card empty">No plans shared for this day.</div>';
   if (d.closed) return `<div class="card"><div class="dayhead"><h2>${esc(nice(k))}</h2></div><p class="empty">🚫 ${esc(d.closed)}</p></div>`;
-  const subs = Object.fromEntries(d.subs.map(s => [s.key, s]));
+  const isToday = k === sideDay().k; d._k = k;
   return `<div class="card"><div class="dayhead"><h2>${esc(nice(k))}</h2>${d.half ? `<span class="tag">⏰ ${esc(d.half)}</span>` : ''}</div>
-    <table class="glance">${d.rows.map(r => { const s = r.subj && subs[r.subj];
-      if (r.kind === 'specials' || /specials/i.test(r.name)) r = { ...r, name: 'Related Arts', note: /no related arts|no specials|e-day/i.test(r.note || '') ? 'No Related Arts today' : /^[A-D]-Day$/.test(r.note || '') ? r.note : '' }; return `<tr class="${r.extra ? 'x' : ''}${s ? ' s' : ''}"${s ? ` style="--sc:${SUBJ[r.subj].c}"` : ''}><td class="t">${esc(r.time)}</td>
-      <td>${esc(r.ico || '')} <b>${esc(r.name)}</b>${s ? ` <span class="gn">· ${et(s.what)}</span>` : r.note ? ` <span class="gn">· ${et(r.note)}</span>` : ''}${mwBtn(r)}</td></tr>`; }).join('')}</table>${wkBox(d)}</div>
+    ${glanceHTML(d, isToday ? 'is-today' : '')}${isToday ? '<p class="muted small glance-note">🕘 This day\'s schedule is in the right sidebar.</p>' : ''}${isToday ? `<div class="wk-today">${wkBox(d)}</div>` : wkBox(d)}</div>
     <div class="subjs">${d.subs.map(s => subjCard(s, k)).join('')}</div>`;
+}
+function glanceHTML(d, cls) {
+  const subs = Object.fromEntries(d.subs.map(s => [s.key, s]));
+  return `<table class="glance${cls ? ' ' + cls : ''}">${d.rows.map(r => { const s = r.subj && subs[r.subj];
+      if (r.kind === 'specials' || /specials/i.test(r.name)) r = { ...r, name: 'Related Arts', note: /no related arts|no specials|e-day/i.test(r.note || '') ? 'No Related Arts today' : /^[A-D]-Day$/.test(r.note || '') ? r.note : '' }; return `<tr class="${r.extra ? 'x' : ''}${s ? ' s' : ''}"${s ? ` style="--sc:${SUBJ[r.subj].c}"` : ''}${s ? ` data-flow="${esc(d._k || '')}|${r.subj}" title="Open the lesson flow"` : ''}><td class="t">${esc(r.time)}</td>
+      <td>${esc(r.ico || '')} <b>${esc(r.name)}</b>${s ? ` <span class="gn">· ${et(s.what)}</span>` : r.note ? ` <span class="gn">· ${et(r.note)}</span>` : ''}${mwBtn(r)}</td></tr>`; }).join('')}</table>`;
+}
+// The right sidebar's day: today, or (weekend / day off) the next school day that has plans
+function sideDay() {
+  const t = ymd(new Date()), d = D.days[t];
+  if (d && !d.closed) return { k: t, today: true };
+  const k = Object.keys(D.days).sort().find(x => x > t && !D.days[x].closed);
+  return { k: k || '', today: false, off: d && d.closed };
+}
+function todayHTML() {
+  const sd = sideDay(), d = sd.k && D.days[sd.k];
+  const head = sd.today ? `🕘 Today's schedule <small>${esc(nice(sd.k, { weekday: 'long', month: 'short', day: 'numeric' }))}</small>`
+    : `🕘 Next school day <small>${sd.k ? esc(nice(sd.k, { weekday: 'long', month: 'short', day: 'numeric' })) : ''}</small>`;
+  if (!d) return `<section class="card tday"><h2>${head}</h2><p class="muted small" style="margin:0">No plans shared yet.</p></section>`;
+  d._k = sd.k;
+  return `<section class="card tday"><h2>${head}${d.half ? ` <span class="nxt">⏰ ${esc(d.half)}</span>` : ''}</h2>
+    ${sd.off ? `<p class="muted small" style="margin:0 0 6px">🚫 No school today: ${esc(sd.off)}</p>` : ''}
+    ${glanceHTML(d)}${wkBox(d)}
+    <p class="small" style="margin:8px 0 0"><button type="button" class="tgo" data-day="${esc(sd.k)}">📋 Open the full day</button> <span class="muted">· tap a subject for its lesson</span></p></section>`;
 }
 function weekDays(k) { const m = dt(monday(k)); return [0, 1, 2, 3, 4].map(n => { const x = new Date(m); x.setDate(m.getDate() + n); return ymd(x); }); }
 function weekHTML(k) {
@@ -728,8 +771,11 @@ function draw() {
   document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   document.getElementById('pick').value = cur;
   const shown = view === 'week' ? weekDays(cur) : [cur];
-  main.innerHTML = changesHTML() + subContingenciesHTML() + monthHTML() + (view === 'week' ? weekHTML(cur) : dayHTML(cur)) + requiredPrintHTML(view === 'week' && shown.includes(ymd(new Date())) ? ymd(new Date()) : cur) + printHTML(shown)
-    + `<p class="muted small noprint">👀 View only. Shared ${D.t ? esc(new Date(D.t).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : ''}.</p>`;
+  main.classList.add('lay'); const hd = document.querySelector('#app > header'); if (hd) document.documentElement.style.setProperty('--hh', hd.offsetHeight + 'px');
+  main.innerHTML = `<aside class="side side-l noprint">${changesHTML()}</aside>`
+    + `<div class="mid">${monthHTML() + (view === 'week' ? weekHTML(cur) : dayHTML(cur)) + requiredPrintHTML(view === 'week' && shown.includes(ymd(new Date())) ? ymd(new Date()) : cur) + printHTML(shown) + subContingenciesHTML()
+    + `<p class="muted small noprint">👀 View only. Shared ${D.t ? esc(new Date(D.t).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : ''}.</p>`}</div>`
+    + `<aside class="side side-r noprint">${todayHTML()}</aside>`;
   document.body.classList.toggle('print-week', view === 'week');
 }
 function move(step) {
