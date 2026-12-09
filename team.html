@@ -421,7 +421,9 @@ const chgHot = c => !!(typeof D !== 'undefined' && D && D.hot || []).length && D
 const chgNew = c => seenNow.has(chgId(c)) || chgHot(c);
 const chgText = c => chgNew(c) ? c.what : c.what.replace(/\bNew:\s*/, '');
 function changesHTML() {
-  const live = (D.changes || []).filter(c => Date.now() < keepUntil(c)).sort((a, b) => b.at - a.at);
+  // 12-09 her ask "if the day has passed then move onto the next day": only today's and later lesson days show
+  const today0 = ymd(new Date());
+  const live = (D.changes || []).filter(c => c.day >= today0 && Date.now() < keepUntil(c)).sort((a, b) => b.at - a.at);
   seenMark(live);
   // 12-07 her ask "group things more methodically": one group per lesson day, in date order (newest change first inside)
   const days = {}; live.forEach(c => (days[c.day] = days[c.day] || []).push(c));
@@ -429,7 +431,7 @@ function changesHTML() {
   const groups = Object.keys(days).sort().map(d => `<div class="chg-day${d === today ? ' today' : ''}"><div class="chg-h"><button type="button" class="go" data-day="${esc(d)}">${esc(nice(d, { weekday: 'long', month: 'short', day: 'numeric' }))}</button>${d === today ? ' <span class="chg-tag">Today</span>' : ''} <span class="chg-n">${days[d].length} change${days[d].length > 1 ? 's' : ''}</span></div><ul>${days[d].map(c => `<li${chgNew(c) ? ' class="isnew"' : ''}>${chgNew(c) ? '<span class="newb">NEW</span>' : ''}${esc(chgText(c))}
     <span class="when">(changed ${esc(new Date(c.at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))})</span></li>`).join('')}</ul></div>`).join('');
   return `<section class="card changes"><h2>📣 What changed</h2>${live.length ? `<div class="chg-groups">${groups}</div>`
-    : '<p class="muted small" style="margin:0">Nothing changed in the past week. 👍</p>'}</section>`;
+    : '<p class="muted small" style="margin:0">No changes for today or the days ahead. 👍</p>'}</section>`;
 }
 // round 2: the team collects work their own way, so "blue tray" (her room) reads "collect / turn in" here
 const bt = s => String(s ?? '').replace(/\b(the\s+)?blue\s+tray\b/gi, 'collect / turn in');
