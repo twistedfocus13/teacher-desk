@@ -76,7 +76,12 @@
   .glance tr.x td { font-size:.88rem; color:#475569; } .glance tr.s td:first-child { border-left:5px solid var(--sc); }
   .gn { color:#475569; }
   .subjs { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:12px; }
-  .subj { border:2px solid var(--sc); border-radius:14px; overflow:hidden; background:#fff; }
+  .subj { border:2px solid var(--sc); border-radius:14px; overflow:hidden; background:#fff; position:relative; }
+  /* 12-09: pastel picture faded behind the card's words (bottom-right), never in the way of clicks or print */
+  .subj .wm { position:absolute; right:-4px; bottom:-2px; width:min(64%, 330px); height:auto; opacity:.4; pointer-events:none; z-index:0; }
+  .subj > .sh, .subj > .sb { position:relative; z-index:1; }
+  .subj .tgt { background:#f8fafccc; }
+  @media print { .subj .wm { display:none; } }
   .subj .sh { background:var(--sc); color:#fff; padding:8px 12px; display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; }
   .subj .sh b { font-size:1.05rem; } .subj .sh .tm { margin-left:auto; font-size:.85rem; opacity:.95; }
   .subj .sb { padding:10px 12px; display:grid; gap:8px; }
@@ -436,7 +441,67 @@ function changesHTML() {
 // round 2: the team collects work their own way, so "blue tray" (her room) reads "collect / turn in" here
 const bt = s => String(s ?? '').replace(/\b(the\s+)?blue\s+tray\b/gi, 'collect / turn in');
 const et = s => esc(bt(s));
-const subjCard = (s, k) => { const t = SUBJ[s.key]; return `<section class="subj" style="--sc:${t.c}" data-flow="${k}|${s.key}" tabindex="0" role="button" aria-label="${t.name}: open the lesson flow"><div class="sh"><b>${t.ico} ${t.name}</b>${s.time ? `<span class="tm">🕘 ${esc(s.time)}</span>` : ''}</div>
+// ---------- 12-09 her ask: cute pastel watermark behind each lesson card, matched to the unit / lesson ----------
+// WM_ART = hand-drawn pastel SVGs (viewBox 0 0 200 140). wmPick(s) matches the lesson's words (WM_RULES, first hit wins),
+// else the subject's own picture. New theme = add an art entry + a WM_RULES line.
+const WM_FACE = (x, y) => `<circle cx="${x - 5}" cy="${y}" r="1.8" fill="#6b5b7b"/><circle cx="${x + 5}" cy="${y}" r="1.8" fill="#6b5b7b"/><path d="M${x - 4} ${y + 4} q4 4 8 0" stroke="#6b5b7b" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+const WM_ART = {
+  // Camp Green Lake: smiling sun, sandy hills, dug holes, a shovel, a happy cactus and the camp sign
+  camp: `<circle cx="160" cy="30" r="17" fill="#fde68a"/>${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<rect x="158" y="3" width="4" height="9" rx="2" fill="#fde68a" transform="rotate(${a} 160 30)"/>`).join('')}${WM_FACE(160, 28)}
+    <path d="M0 105 Q40 85 85 100 T200 95 V140 H0Z" fill="#fcdcb8"/><path d="M0 120 Q60 105 120 118 T200 115 V140 H0Z" fill="#f9c99a"/>
+    <ellipse cx="45" cy="118" rx="14" ry="4.5" fill="#d9a77a"/><ellipse cx="95" cy="126" rx="13" ry="4" fill="#d9a77a"/><ellipse cx="150" cy="122" rx="12" ry="4" fill="#d9a77a"/>
+    <rect x="108" y="88" width="4" height="32" rx="2" fill="#c4a484" transform="rotate(12 110 104)"/><path d="M104 118 h14 l-2 10 h-10z" fill="#cbd5e1" transform="rotate(12 110 104)"/>
+    <rect x="166" y="72" width="12" height="40" rx="6" fill="#bbf7d0"/><rect x="156" y="82" width="8" height="18" rx="4" fill="#bbf7d0"/><rect x="180" y="78" width="8" height="16" rx="4" fill="#bbf7d0"/>${WM_FACE(172, 84)}<circle cx="172" cy="71" r="3" fill="#fbcfe8"/>
+    <rect x="18" y="62" width="4" height="40" fill="#c4a484"/><rect x="4" y="52" width="58" height="20" rx="5" fill="#fef3c7" stroke="#e9c58f" stroke-width="2"/>
+    <text x="33" y="65.5" font-size="8" font-family="Comic Sans MS, Segoe UI, sans-serif" font-weight="700" fill="#b08968" text-anchor="middle">Camp Green Lake</text>`,
+  // horse and carriage on a little road
+  carriage: `<path d="M0 118 Q100 108 200 118 V140 H0Z" fill="#dcfce7"/><rect x="0" y="116" width="200" height="6" rx="3" fill="#e7d5c0"/>
+    <rect x="96" y="58" width="74" height="40" rx="10" fill="#bfdbfe"/><path d="M92 58 Q133 30 174 58Z" fill="#c4b5fd"/><rect x="108" y="66" width="20" height="16" rx="4" fill="#eff6ff"/><rect x="138" y="66" width="20" height="16" rx="4" fill="#eff6ff"/>
+    ${[[112, 106, 13], [158, 104, 15]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fde68a" stroke="#f5c76b" stroke-width="3"/>${[0, 60, 120].map(a => `<rect x="${x - 1}" y="${y - r + 2}" width="2" height="${2 * r - 4}" fill="#f5c76b" transform="rotate(${a} ${x} ${y})"/>`).join('')}<circle cx="${x}" cy="${y}" r="3" fill="#f5c76b"/>`).join('')}
+    <rect x="70" y="84" width="30" height="3" rx="1.5" fill="#c4a484"/>
+    <ellipse cx="45" cy="84" rx="26" ry="14" fill="#f5d0b5"/>${[26, 36, 54, 64].map(x => `<rect x="${x}" y="90" width="6" height="24" rx="3" fill="#f5d0b5"/>`).join('')}
+    <path d="M58 78 L70 52 Q80 46 84 56 L76 80Z" fill="#f5d0b5"/><ellipse cx="79" cy="58" rx="9" ry="7" fill="#f5d0b5"/><circle cx="80" cy="55" r="1.8" fill="#6b5b7b"/><path d="M81 61 q3 2 5 0" stroke="#6b5b7b" stroke-width="1.4" fill="none"/>
+    <path d="M62 60 Q60 50 70 48 Q64 58 68 70Z" fill="#fbcfe8"/><path d="M18 78 Q8 86 14 100" stroke="#fbcfe8" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M73 48 l3 -7 l3 7z" fill="#f5d0b5"/>`,
+  // fraction pizza with one slice pulled out + fraction bubbles
+  pizza: `<circle cx="88" cy="78" r="48" fill="#fed7aa"/><circle cx="88" cy="78" r="41" fill="#fde68a"/>
+    ${[0, 45, 90, 135].map(a => `<rect x="87" y="37" width="2" height="82" fill="#fdba74" transform="rotate(${a} 88 78)"/>`).join('')}
+    ${[[72, 60], [104, 62], [70, 96], [106, 94], [88, 50]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5.5" fill="#fecaca"/>`).join('')}${WM_FACE(88, 78)}
+    <path d="M150 70 L190 58 A42 42 0 0 1 186 96Z" fill="#fde68a" stroke="#fed7aa" stroke-width="4"/><circle cx="176" cy="76" r="4.5" fill="#fecaca"/>
+    <g font-family="Comic Sans MS, Segoe UI, sans-serif" font-weight="700" text-anchor="middle"><circle cx="168" cy="26" r="17" fill="#ddd6fe"/><text x="168" y="31" font-size="13" fill="#7c6bb0">⅛</text>
+    <circle cx="24" cy="30" r="15" fill="#bbf7d0"/><text x="24" y="35" font-size="12" fill="#4d8a63">½</text><circle cx="30" cy="120" r="14" fill="#fbcfe8"/><text x="30" y="125" font-size="11" fill="#a3577f">¾</text></g>`,
+  // counting blocks + shapes
+  math: `<g font-family="Comic Sans MS, Segoe UI, sans-serif" font-weight="700" font-size="26" text-anchor="middle">
+    <rect x="20" y="78" width="44" height="44" rx="8" fill="#bfdbfe"/><text x="42" y="109" fill="#5a7fb5">1</text><rect x="68" y="78" width="44" height="44" rx="8" fill="#fbcfe8"/><text x="90" y="109" fill="#a3577f">2</text>
+    <rect x="44" y="30" width="44" height="44" rx="8" fill="#bbf7d0"/><text x="66" y="61" fill="#4d8a63">3</text></g>
+    <path d="M150 40 l30 52 h-60z" fill="#fde68a"/><circle cx="160" cy="110" r="16" fill="#ddd6fe"/><path d="M128 20 l5 10 11 1 -8 8 2 11 -10-5 -10 5 2-11 -8-8 11-1z" fill="#fed7aa"/>`,
+  // open storybook with stars + hearts
+  book: `<path d="M100 50 Q70 36 30 42 V118 Q70 112 100 126Z" fill="#ede9fe" stroke="#c4b5fd" stroke-width="3"/><path d="M100 50 Q130 36 170 42 V118 Q130 112 100 126Z" fill="#fdf2f8" stroke="#fbcfe8" stroke-width="3"/>
+    ${[60, 72, 84, 96].map(y => `<path d="M42 ${y} Q66 ${y - 4} 90 ${y + 2}" stroke="#d8ccf5" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M110 ${y + 2} Q134 ${y - 4} 158 ${y}" stroke="#f7cfe2" stroke-width="3" fill="none" stroke-linecap="round"/>`).join('')}
+    <path d="M60 14 l4 8 9 1 -7 6 2 9 -8-5 -8 5 2-9 -7-6 9-1z" fill="#fde68a"/><path d="M146 10 l3 6 7 1 -5 5 1 7 -6-4 -6 4 1-7 -5-5 7-1z" fill="#bfdbfe"/>
+    <path d="M102 26 c-6 -8 -16 0 0 10 c16 -10 6 -18 0 -10z" fill="#fecaca"/>`,
+  // big pencil + notebook with a heart
+  pencil: `<rect x="70" y="28" width="96" height="104" rx="8" fill="#fdf2f8" stroke="#fbcfe8" stroke-width="3"/>${[50, 66, 82, 98, 114].map(y => `<rect x="82" y="${y}" width="72" height="2.5" rx="1" fill="#f7cfe2"/>`).join('')}
+    ${[40, 56, 72, 88, 104, 120].map(y => `<circle cx="70" cy="${y}" r="3.5" fill="#ddd6fe"/>`).join('')}<path d="M126 38 c-5 -7 -14 0 0 9 c14 -9 5 -16 0 -9z" fill="#fecaca"/>
+    <g transform="rotate(-38 60 90)"><rect x="20" y="80" width="80" height="20" rx="4" fill="#fde68a"/><rect x="20" y="80" width="80" height="6" fill="#fcd34d" opacity=".5"/><rect x="8" y="80" width="14" height="20" rx="5" fill="#fbcfe8"/><rect x="20" y="80" width="6" height="20" fill="#cbd5e1"/>
+    <path d="M100 80 L122 90 L100 100Z" fill="#fed7aa"/><path d="M114 86.5 L122 90 L114 93.5Z" fill="#6b5b7b"/></g>`,
+  // Virginia capitol (pastel columns + dome)
+  capitol: `<path d="M0 124 Q100 112 200 124 V140 H0Z" fill="#dcfce7"/><rect x="40" y="62" width="120" height="58" rx="4" fill="#e0f2fe"/><path d="M32 64 L100 30 L168 64Z" fill="#c4b5fd"/>
+    ${[52, 72, 92, 112, 132].map(x => `<rect x="${x}" y="70" width="10" height="46" rx="3" fill="#fff"/>`).join('')}<rect x="34" y="116" width="132" height="8" rx="3" fill="#bfdbfe"/>
+    <path d="M168 22 v30 M168 24 h22 l-6 7 6 7 h-22" stroke="#c4a484" stroke-width="2.5" fill="#fecaca" stroke-linejoin="round"/>`,
+};
+const WM_RULES = [
+  [/stanley|camp green lake|\bholes\b|\bzero\b/i, 'camp'],
+  [/westward|carriage|wagon|stagecoach|washington|madison|constitution|declaration of rights|statute|new american nation/i, 'carriage'],
+  [/fraction|pizza|numerator|denominator/i, 'pizza'],
+];
+const WM_SUBJ = { reading: 'book', writing: 'pencil', math: 'math', va: 'capitol' };
+function wmPick(s) {
+  const txt = [s.what, s.target, ...(s.books || [])].join(' ');
+  const hit = WM_RULES.find(([re]) => re.test(txt));
+  return hit ? hit[1] : WM_SUBJ[s.key] || 'book';
+}
+const wmHTML = s => `<svg class="wm" data-wm="${wmPick(s)}" viewBox="0 0 200 140" aria-hidden="true" focusable="false">${WM_ART[wmPick(s)]}</svg>`;
+const subjCard = (s, k) => { const t = SUBJ[s.key]; return `<section class="subj" style="--sc:${t.c}" data-flow="${k}|${s.key}" tabindex="0" role="button" aria-label="${t.name}: open the lesson flow">${wmHTML(s)}<div class="sh"><b>${t.ico} ${t.name}</b>${s.time ? `<span class="tm">🕘 ${esc(s.time)}</span>` : ''}</div>
   <div class="sb"><div class="what">${et(s.what || '')}${s.edited ? '<span class="ed">updated</span>' : ''}</div>
   ${s.target ? `<div class="blk tgt"><h4>🎯 Learning target</h4>${et(s.target)}</div>` : ''}
   ${(s.std || []).length ? `<div class="blk"><h4>📏 Standard${s.std.length > 1 ? 's' : ''}</h4>${s.std.map(x => `<span class="stdc"${x.text ? ` title="${esc(x.code + ': ' + x.text)}"` : ''}>${esc(x.code)}</span>`).join(' · ')}</div>` : ''}
