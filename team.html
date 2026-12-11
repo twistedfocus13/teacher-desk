@@ -292,6 +292,8 @@
   .pld h3 { margin:0 0 6px; font-size:1rem; display:flex; gap:8px; align-items:baseline; } .pld h3 small { color:var(--mut); font-weight:500; margin-left:auto; }
   .pld .tag { background:#f59e0b; color:#fff; border-radius:999px; padding:0 8px; font-size:.75rem; }
   .pll { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+  .pbtn.tqbtn { background:#e11d48; white-space:nowrap; }
+  @media print { .tqbtn { display:none !important; } }
   .pll li { display:flex; align-items:center; gap:10px; border-left:4px solid var(--sc); background:#f8fafc; border-radius:0 8px 8px 0; padding:6px 10px; }
   .pll li.done { opacity:.55; } .pll li.done b { text-decoration:line-through; }
   .pll li input { width:20px; height:20px; flex:none; } .pll li span { flex:1; } .pll li small { display:block; color:var(--mut); }
@@ -576,6 +578,76 @@ const printAsset = x => x && Boolean(x.url ? /^https?:\/\//i.test(x.url) : x.f) 
 const teacherOnly = x => /\b(?:manual|teacher guide|anchor chart|answer key|slideshow|slide deck|slides|quiz review|test review|lesson plan|online|digital)\b/i.test(printName(x) + ' ' + (x.kind || ''));
 const studentActivity = x => !teacherOnly(x) && /\b(?:worksheet|handout|activity sheet|activity page|practice sheet|practice page|practice pages|recording sheet|student page|student pages|student activity|cut and paste|sort|four square|fraction strips|graphic organizer)\b/.test(printWords(printName(x)));
 const exitTicket = v => /\bexit ticket\b/.test(printWords(v));
+// ---------- 📝 Canvas quiz files (12-11 Mimi: "I want the file linked next to the print buttons on my page and the team
+// plans"). Her Teacher Page shares the quizzes she made (D.quizzes, with the answers); a print row whose name matches a
+// quiz's name gets "⬇️ Canvas quiz" = a QTI 2.1 .zip built right here (same files as her page's canvasquiz.js).
+const tqWords = s => (String(s || '').replace(/\.\w{2,5}$/, '').toLowerCase().match(/[a-z0-9]+/g) || []).filter(w => !/^[0-9a-f]{10,}$/.test(w)).join(' ');
+function tqFor(title) {
+  const n = tqWords(title); if (n.length < 7) return null;
+  return (D.quizzes || []).slice().reverse().find(q => { const a = tqWords(q.match); return a.length >= 7 && (a === n || n.includes(a) || a.includes(n)); }) || null;
+}
+const tqBtn = title => { const q = tqFor(title); return q ? '<button type="button" class="pbtn tqbtn" data-tq-get="' + esc(q.id) + '" title="Canvas quiz file (QTI 2.1 .zip) with the answers. In Canvas: Settings, Import Course Content, QTI .zip file">⬇️ Canvas quiz</button>' : ''; };
+const tqX = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+const tqHtml = s => String(s || '').split(/\n{2,}/).map(p => '<p>' + tqX(p).replace(/\n/g, '<br/>') + '</p>').join('');
+function tqFiles(q) {
+  const NS = 'xmlns="http://www.imsglobal.org/xsd/imsqti_v2p1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqti_v2p1 http://www.imsglobal.org/xsd/qti/qtiv2p1/imsqti_v2p1.xsd"';
+  const head = '<?xml version="1.0" encoding="UTF-8"?>\n', files = [], ids = [];
+  const ok = x => x.type === 'text' || x.type === 'essay' || (x.type === 'short' ? (x.answers || []).length : (x.choices || []).length >= 2 && (x.correct || []).length);
+  let num = 0;
+  (q.questions || []).filter(ok).forEach((x, i) => {
+    const id = 'item' + (i + 1), pts = +x.points || 0, title = x.type === 'text' ? 'Read this' : 'Question ' + (++num);
+    const score = '<outcomeDeclaration identifier="SCORE" cardinality="single" baseType="float"><defaultValue><value>0</value></defaultValue></outcomeDeclaration>' +
+      '<outcomeDeclaration identifier="MAXSCORE" cardinality="single" baseType="float"><defaultValue><value>' + pts + '</value></defaultValue></outcomeDeclaration>';
+    let decl = '', body = '<div>' + tqHtml(x.text) + '</div>', rp = '';
+    if (x.choices) {
+      const multi = x.type === 'multi', cid = ci => id + '_c' + (ci + 1);
+      decl = '<responseDeclaration identifier="RESPONSE" cardinality="' + (multi ? 'multiple' : 'single') + '" baseType="identifier"><correctResponse>' + x.correct.map(ci => '<value>' + cid(ci) + '</value>').join('') + '</correctResponse></responseDeclaration>' + score;
+      body += '<choiceInteraction responseIdentifier="RESPONSE" shuffle="false" maxChoices="' + (multi ? 0 : 1) + '">' + x.choices.map((c, ci) => '<simpleChoice identifier="' + cid(ci) + '">' + tqX(c) + '</simpleChoice>').join('') + '</choiceInteraction>';
+      rp = '<responseProcessing><responseCondition><responseIf><match><variable identifier="RESPONSE"/><correct identifier="RESPONSE"/></match><setOutcomeValue identifier="SCORE"><baseValue baseType="float">' + pts + '</baseValue></setOutcomeValue></responseIf><responseElse><setOutcomeValue identifier="SCORE"><baseValue baseType="float">0</baseValue></setOutcomeValue></responseElse></responseCondition></responseProcessing>';
+    } else if (x.type === 'short') {
+      decl = '<responseDeclaration identifier="RESPONSE" cardinality="single" baseType="string"><correctResponse><value>' + tqX(x.answers[0]) + '</value></correctResponse><mapping defaultValue="0">' + x.answers.map(a => '<mapEntry mapKey="' + tqX(a) + '" mappedValue="' + pts + '" caseSensitive="false"/>').join('') + '</mapping></responseDeclaration>' + score;
+      body += '<p><textEntryInteraction responseIdentifier="RESPONSE" expectedLength="20"/></p>';
+      rp = '<responseProcessing template="http://www.imsglobal.org/question/qti_v2p1/rptemplates/map_response"/>';
+    } else if (x.type === 'essay') {
+      decl = '<responseDeclaration identifier="RESPONSE" cardinality="single" baseType="string"/>' + score;
+      body += '<extendedTextInteraction responseIdentifier="RESPONSE" expectedLines="6"/>';
+    }
+    files.push(['items/' + id + '.xml', head + '<assessmentItem ' + NS + ' identifier="' + id + '" title="' + tqX(title) + '" adaptive="false" timeDependent="false">' + decl + '<itemBody>' + body + '</itemBody>' + rp + '</assessmentItem>\n']);
+    ids.push(id);
+  });
+  const tid = 'quiz_' + String(q.id).replace(/[^A-Za-z0-9]/g, '');
+  files.unshift([tid + '.xml', head + '<assessmentTest ' + NS + ' identifier="' + tid + '" title="' + tqX(q.title) + '"><testPart identifier="part1" navigationMode="nonlinear" submissionMode="simultaneous"><assessmentSection identifier="section1" title="' + tqX(q.title) + '" visible="true">' +
+    ids.map(id => '<assessmentItemRef identifier="' + id + '" href="items/' + id + '.xml"/>').join('') + '</assessmentSection></testPart></assessmentTest>\n']);
+  files.unshift(['imsmanifest.xml', head + '<manifest xmlns="http://www.imsglobal.org/xsd/imscp_v1p1" xmlns:imsmd="http://www.imsglobal.org/xsd/imsmd_v1p2" identifier="MANIFEST_' + tid + '"><metadata><schema>QTIv2.1 Package</schema><schemaversion>1.0.0</schemaversion><imsmd:lom><imsmd:general><imsmd:title><imsmd:langstring xml:lang="en">' + tqX(q.title) + '</imsmd:langstring></imsmd:title></imsmd:general></imsmd:lom></metadata><organizations/><resources>' +
+    '<resource identifier="RES_' + tid + '" type="imsqti_test_xmlv2p1" href="' + tid + '.xml"><file href="' + tid + '.xml"/>' + ids.map(id => '<dependency identifierref="RES_' + id + '"/>').join('') + '</resource>' +
+    ids.map(id => '<resource identifier="RES_' + id + '" type="imsqti_item_xmlv2p1" href="items/' + id + '.xml"><file href="items/' + id + '.xml"/></resource>').join('') + '</resources></manifest>\n']);
+  return files;
+}
+const TQ_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function tqZip(files) {   // plain "stored" zip (no compression needed for a few small XML files)
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  const u16 = n => [n & 255, (n >> 8) & 255], u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+  const crc = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = TQ_CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  for (const [name, str] of files) {
+    const nb = enc.encode(name), db = enc.encode(str);
+    const head = [...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc(db)), ...u32(db.length), ...u32(db.length), ...u16(nb.length), ...u16(0)];
+    parts.push(new Uint8Array([0x50, 0x4B, 3, 4, ...head]), nb, db);
+    central.push(new Uint8Array([0x50, 0x4B, 1, 2, ...u16(20), ...head, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nb);
+    off += 30 + nb.length + db.length;
+  }
+  const csize = central.reduce((a, b) => a + b.length, 0);
+  return new Blob([...parts, ...central, new Uint8Array([0x50, 0x4B, 5, 6, 0, 0, 0, 0, ...u16(files.length), ...u16(files.length), ...u32(csize), ...u32(off), 0, 0])], { type: 'application/zip' });
+}
+function tqDownload(id) {
+  const q = (D.quizzes || []).find(x => x.id === id); if (!q) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(tqZip(tqFiles(q)));
+  a.download = (q.title || 'quiz').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_').slice(0, 60) + '_QTI2.1.zip';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-tq-get]'); if (b) { e.preventDefault(); tqDownload(b.dataset.tqGet); } });
+
 function requiredPrintRows(d, date) {
   if (!d || d.closed) return [];
   const rows = [];
@@ -662,7 +734,7 @@ function requiredPrintHTML(k) {
         (x.pages ? ' · Print page ' + esc(x.pages) + ' only (student copy; skip the answer key)' :
           f?.page ? ' · In print settings, select page ' + esc(String(f.page)) + ' only' : '') +
         '</span></div>' + (ready ? '<button type="button" class="pbtn" data-required-print="' + i + '" aria-label="' + esc('Open ' + x.title + ' to print') +
-        '">Open to print</button>' : '<span class="mp-pending small">' + (f ? 'File not ready yet' : 'Copy needed · no file linked') + '</span>') + '</li>';
+        '">Open to print</button>' : '<span class="mp-pending small">' + (f ? 'File not ready yet' : 'Copy needed · no file linked') + '</span>') + tqBtn(x.title) + '</li>';
     }).join('') + '</ul></div>';
   }).join('');
   return '<section class="card must-print noprint" aria-labelledby="must-print-title"><h2 id="must-print-title">🖨️ ' + (today ? 'Print today' : 'Print for this day') +
@@ -696,7 +768,7 @@ function plistHTML() {
       const note = [x.kind === 'ticket' ? 'Exit ticket' : 'Student copy', x.pages ? 'print page ' + x.pages + ' only' : f?.page ? 'page ' + f.page + ' only' : ''].filter(Boolean).join(' · ');
       return `<li class="${ok ? 'done' : ''}" style="--sc:${sc}"><input type="checkbox" data-pl-done="${esc(id)}" title="Printed"${ok ? ' checked' : ''}>
         <span><b>${esc(x.ico)} ${esc(x.title)}</b><small>${esc(x.subject)} · ${esc(note)}</small></span>
-        ${ready ? `<button type="button" class="pbtn" data-pl-open="${i}">Open to print</button>` : `<span class="np">${f ? 'File not ready yet' : 'No file linked'}</span>`}</li>`; }).join('');
+        ${ready ? `<button type="button" class="pbtn" data-pl-open="${i}">Open to print</button>` : `<span class="np">${f ? 'File not ready yet' : 'No file linked'}</span>`}${tqBtn(x.title)}</li>`; }).join('');
     return `<div class="pld${k === today ? ' today' : ''}"><h3>${lbl}${tag}<small>${rows.length ? rows.length + ' to print' : 'nothing to print'}</small></h3>${items ? `<ul class="pll">${items}</ul>` : ''}</div>`;
   }).join('');
   const f = k => nice(k, { month: 'short', day: 'numeric' });
