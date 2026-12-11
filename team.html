@@ -293,7 +293,8 @@
   .pld .tag { background:#f59e0b; color:#fff; border-radius:999px; padding:0 8px; font-size:.75rem; }
   .pll { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
   .pbtn.tqbtn { background:#e11d48; white-space:nowrap; }
-  @media print { .tqbtn { display:none !important; } }
+  .pbtn.tqmake { background:#fff; color:#be123c; border:2px dashed #e11d48; white-space:nowrap; text-decoration:none; display:inline-block; }
+  @media print { .tqbtn, .tqmake { display:none !important; } }
   .pll li { display:flex; align-items:center; gap:10px; border-left:4px solid var(--sc); background:#f8fafc; border-radius:0 8px 8px 0; padding:6px 10px; }
   .pll li.done { opacity:.55; } .pll li.done b { text-decoration:line-through; }
   .pll li input { width:20px; height:20px; flex:none; } .pll li span { flex:1; } .pll li small { display:block; color:var(--mut); }
@@ -586,7 +587,17 @@ function tqFor(title) {
   const n = tqWords(title); if (n.length < 7) return null;
   return (D.quizzes || []).slice().reverse().find(q => { const a = tqWords(q.match); return a.length >= 7 && (a === n || n.includes(a) || a.includes(n)); }) || null;
 }
-const tqBtn = title => { const q = tqFor(title); return q ? '<button type="button" class="pbtn tqbtn" data-tq-get="' + esc(q.id) + '" title="Canvas quiz file (QTI 2.1 .zip) with the answers. In Canvas: Settings, Import Course Content, QTI .zip file">⬇️ Canvas quiz</button>' : ''; };
+// 12-11 Mimi ("need one here where the document asked is the one on the row"): no quiz yet + this is HER device (her
+// Teacher Page key is here) = "📝 Make Canvas quiz", which opens her Teacher Page with that row's file picked
+// (canvasquiz.js cqFromHash). Teammates never see it.
+const tqMine = () => { try { return !!localStorage.getItem('td-key'); } catch (e) { return false; } };
+const tqBtn = (title, file) => {
+  const q = tqFor(title);
+  if (q) return '<button type="button" class="pbtn tqbtn" data-tq-get="' + esc(q.id) + '" title="Canvas quiz file (QTI 2.1 .zip) with the answers. In Canvas: Settings, Import Course Content, QTI .zip file">⬇️ Canvas quiz</button>';
+  if (!tqMine() || tqWords(title).length < 7) return '';
+  const p = new URLSearchParams({ cq: title }); if (file?.f) p.set('k', file.f); if (file?.url) p.set('u', file.url);
+  return '<a class="pbtn tqmake" href="./#' + esc(p.toString()) + '" target="_blank" rel="noopener" title="Open your Teacher Page with this worksheet picked, to turn it into a Canvas quiz with the answers">📝 Make Canvas quiz</a>';
+};
 const tqX = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
 const tqHtml = s => String(s || '').split(/\n{2,}/).map(p => '<p>' + tqX(p).replace(/\n/g, '<br/>') + '</p>').join('');
 function tqFiles(q) {
@@ -734,7 +745,7 @@ function requiredPrintHTML(k) {
         (x.pages ? ' · Print page ' + esc(x.pages) + ' only (student copy; skip the answer key)' :
           f?.page ? ' · In print settings, select page ' + esc(String(f.page)) + ' only' : '') +
         '</span></div>' + (ready ? '<button type="button" class="pbtn" data-required-print="' + i + '" aria-label="' + esc('Open ' + x.title + ' to print') +
-        '">Open to print</button>' : '<span class="mp-pending small">' + (f ? 'File not ready yet' : 'Copy needed · no file linked') + '</span>') + tqBtn(x.title) + '</li>';
+        '">Open to print</button>' : '<span class="mp-pending small">' + (f ? 'File not ready yet' : 'Copy needed · no file linked') + '</span>') + tqBtn(x.title, x.file) + '</li>';
     }).join('') + '</ul></div>';
   }).join('');
   return '<section class="card must-print noprint" aria-labelledby="must-print-title"><h2 id="must-print-title">🖨️ ' + (today ? 'Print today' : 'Print for this day') +
@@ -768,7 +779,7 @@ function plistHTML() {
       const note = [x.kind === 'ticket' ? 'Exit ticket' : 'Student copy', x.pages ? 'print page ' + x.pages + ' only' : f?.page ? 'page ' + f.page + ' only' : ''].filter(Boolean).join(' · ');
       return `<li class="${ok ? 'done' : ''}" style="--sc:${sc}"><input type="checkbox" data-pl-done="${esc(id)}" title="Printed"${ok ? ' checked' : ''}>
         <span><b>${esc(x.ico)} ${esc(x.title)}</b><small>${esc(x.subject)} · ${esc(note)}</small></span>
-        ${ready ? `<button type="button" class="pbtn" data-pl-open="${i}">Open to print</button>` : `<span class="np">${f ? 'File not ready yet' : 'No file linked'}</span>`}${tqBtn(x.title)}</li>`; }).join('');
+        ${ready ? `<button type="button" class="pbtn" data-pl-open="${i}">Open to print</button>` : `<span class="np">${f ? 'File not ready yet' : 'No file linked'}</span>`}${tqBtn(x.title, x.file)}</li>`; }).join('');
     return `<div class="pld${k === today ? ' today' : ''}"><h3>${lbl}${tag}<small>${rows.length ? rows.length + ' to print' : 'nothing to print'}</small></h3>${items ? `<ul class="pll">${items}</ul>` : ''}</div>`;
   }).join('');
   const f = k => nice(k, { month: 'short', day: 'numeric' });
