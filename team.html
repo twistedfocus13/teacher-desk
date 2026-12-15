@@ -661,6 +661,16 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 
 function requiredPrintRows(d, date) {
   if (!d || d.closed) return [];
+  // 12-15 Mimi: "what's to print on my page and the team view don't align, make them the same": her page now sends the
+  // finished list (d.print, built by the same rules below over the same plan), so both show exactly the same rows.
+  // Tech's sealed print file for that date still joins (once).
+  if (Array.isArray(d.print)) {
+    const out = d.print.filter(x => SUBJ[x.s]).map(x => ({ kind: x.kind, title: x.title, file: x.file || null, pages: x.pages || '', subject: SUBJ[x.s].name, ico: SUBJ[x.s].ico }));
+    const tf = teamPrintFile;
+    if (tf?.date === date && SUBJ[tf.subject] && printAsset(tf) && !out.some(x => printWords(x.title) === printWords(tf.title)))
+      out.unshift({ kind: 'activity', title: tf.title || printName(tf), file: tf, pages: '', subject: SUBJ[tf.subject].name, ico: SUBJ[tf.subject].ico });
+    return out;
+  }
   const rows = [];
   for (const sub of d.subs || []) {
     const key = sub.key, t = SUBJ[key], g = GROUP[key];
