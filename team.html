@@ -406,6 +406,19 @@ f.onsubmit = async e => {
   if (saved) { try { const k = await useKey(unb64(saved)); D = await load(k); K = k; start(); return; } catch (x) { if (x.message === 'nothing' || x.name === 'OperationError') localStorage.removeItem(REM); } }
   document.getElementById('pw').focus();
 })();
+let teamPrintTimer = null, teamPrintLoading = false;
+async function refreshTeamPrintPlan() {
+  if (document.visibilityState !== 'visible' || !K || teamPrintLoading) return;
+  const session = K;
+  teamPrintLoading = true;
+  try {
+    const next = await load(session);
+    if (session !== K || JSON.stringify(next) === JSON.stringify(D)) return;
+    D = next; draw();
+    const p = document.getElementById('plist');
+    if (p && !p.hidden) plistOpen();
+  } catch (_) {} finally { teamPrintLoading = false; }
+}
 function start() {
   document.getElementById('lock').hidden = true; document.getElementById('app').hidden = false;
   const days = Object.keys(D.days).sort(), today = ymd(new Date());
@@ -413,7 +426,8 @@ function start() {
   const p = document.getElementById('pick'); p.min = days[0]; p.max = days[days.length - 1];
   draw();
   // pick up her newest changes when the tab comes back (one small download; never while hidden)
-  document.addEventListener('visibilitychange', async () => { if (document.visibilityState !== 'visible' || !K) return; try { D = await load(K); draw(); } catch (e) {} });
+  document.addEventListener('visibilitychange', refreshTeamPrintPlan);
+  if (!teamPrintTimer) teamPrintTimer = setInterval(refreshTeamPrintPlan, 45000);
 }
 
 // ---------- drawing ----------
@@ -669,7 +683,7 @@ function requiredPrintRows(d, date) {
     const tf = teamPrintFile;
     if (tf?.date === date && SUBJ[tf.subject] && printAsset(tf) && !out.some(x => printWords(x.title) === printWords(tf.title)))
       out.unshift({ kind: 'activity', title: tf.title || printName(tf), file: tf, pages: '', subject: SUBJ[tf.subject].name, ico: SUBJ[tf.subject].ico });
-    return out;
+    return orderedTeamPrintRows(out);
   }
   const rows = [];
   for (const sub of d.subs || []) {
@@ -739,8 +753,9 @@ function requiredPrintRows(d, date) {
     if (explicitTicket && ![...seen.values()].some(x => x.kind === 'ticket')) add('ticket', 'Exit ticket', null);
     rows.push(...seen.values());
   }
-  return rows;
+  return orderedTeamPrintRows(rows);
 }
+const orderedTeamPrintRows = rows => rows.filter(x => x.kind === 'activity').concat(rows.filter(x => x.kind === 'ticket'));
 function requiredPrintHTML(k) {
   requiredFiles = [];
   const d = D.days[k], today = k === ymd(new Date());
@@ -1152,7 +1167,7 @@ document.addEventListener('click', async e => {
     addEventListener('afterprint', done); window.print(); setTimeout(done, 1500); return; }
   const mw = t.closest('[data-mw]');
   if (mw) { if (D.morning && D.morning.url) window.open(D.morning.url, '_blank', 'noopener'); return; }
-  if (t.closest('[data-plist]')) { plWeek = new Date().getDay() % 6 ? 0 : 1; plistOpen(); return; }
+  if (t.closest('[data-plist]')) { plWeek = new Date().getDay() % 6 ? 0 : 1; plistOpen(); refreshTeamPrintPlan(); return; }
   if (t.closest('[data-pl-x]') || t.id === 'plist') { document.getElementById('plist').hidden = true; return; }
   if (t.closest('[data-pl-wk]')) { plWeek = Math.max(-2, Math.min(5, plWeek + +t.closest('[data-pl-wk]').dataset.plWk)); plistOpen(); return; }
   if (t.closest('[data-pl-print]')) { document.body.classList.add('pl-print'); const done = () => { document.body.classList.remove('pl-print'); removeEventListener('afterprint', done); };
