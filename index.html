@@ -15,6 +15,7 @@
 </style></head><body>
 <form id="f" hidden><h1>🔒 My Teacher Dashboard</h1><p>Type your passcode. Each device only asks once.</p>
 <input id="pw" type="password" autocomplete="current-password" placeholder="Passcode" autofocus><button>Open</button><p id="err"></p></form>
+<script src="td-recovery-patch.js?v=20261216-1"></script>
 <script>
 (() => {
 // Your sync storage address (Firebase Realtime Database URL). Leave "" for no syncing.
@@ -25,7 +26,8 @@ const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));
 async function unlock(raw) {
   const all = unb64(BLOB), k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
-  const html = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, k, all.slice(12)));
+  let html = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, k, all.slice(12)));
+  try { if (typeof tdPatchTeacherDesk !== 'function') throw new Error('Recovery patch not loaded'); html = tdPatchTeacherDesk(html); } catch (e) { console.error(e); html = html.replace('</body>', '<div role="alert" style="position:fixed;bottom:10px;left:10px;max-width:380px;background:#fff4d6;color:#542c00;padding:12px;z-index:999999;border:2px solid #e0a800;border-radius:8px">Unit-plan recovery protection is unavailable. Please refresh before editing plans.</div></body>'); }
   // A device that remembers the passcode gets here while this lock page is still loading. document.open() then does
   // nothing and the dashboard lands on top of the lock box, so wait until the lock page has finished loading.
   if (document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true }));
