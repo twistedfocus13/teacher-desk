@@ -166,12 +166,45 @@ function installClassNewsletter() {
   const range=(a,b)=>a===b?long(a):long(a)+' – '+long(b);
   const closed=k=>events.some(e=>e[3]&&e[0]<=k&&e[1]>=k);
   const distinct=a=>[...new Set(a.filter(Boolean))];
-  const assessment=/\b(?:unit assessment|assessment|quiz|test|checkpoint)\b/i;
-  const excluded=/\b(?:review|practice|prep|make.up|staff|MTSS|VTSS)\b/i;
-  const testText=t=>assessment.test(t)&&!excluded.test(t);
+  const assessment=/\b(?:assessments?|quizzes?|quiz|tests?|checkpoint)\b/i;
+  const excluded=/\b(?:review|practice|prep|make.up|staff|MTSS|VTSS|pre[- ]?test|exit ticket)\b/i;
+  const testText=t=>assessment.test(t)&&!excluded.test(t)&&!/\b(?:no (?:math |va studies |virginia studies )?(?:test|quiz|assessment)|cancell?ed|postponed)\b/i.test(t);
+  const subjectOf=t=>/\b(?:va\.?\s*studies|virginia studies|social studies|vstudies|vs\.\d+)\b/i.test(t)?'va':/\bmath(?:ematics)?\b/i.test(t)?'math':/\breading\b/i.test(t)?'reading':/\bwriting\b/i.test(t)?'writing':'';
+  const unitOf=t=>t.match(/\bunit\s+(\d+)\b/i)?.[1];
+  const isTest=t=>/\b(?:tests?|assessments?)\b/i.test(t)&&!/\b(?:quiz|quizzes|checkpoint|formative|quick check)\b/i.test(t);
+  function dayAssessments(d){
+    const results=[];
+    const add=(key,title)=>{title=clean(title);if(testText(title))results.push({key:SUB[key]?key:subjectOf(title),title});};
+    for(const sub of daysOf(d.subs))add(sub.key,sub.what);
+    for(const row of daysOf(d.rows)){
+      const title=clean(row.name);
+      const note=clean(row.note);
+      if(testText(title))add(row.subj,title);
+      else if(note.length<=125&&testText(note)&&!/\b(?:tomorrow|next week|study|prepare|upcoming)\b/i.test(note))add(row.subj,note);
+    }
+    for(const row of daysOf(d.wk)){
+      const title=clean(row.t);
+      if(row.ico==='💯'||subjectOf(title))add('',title);
+    }
+    // Prefer subject-tagged lesson/schedule data to an unlabeled duplicate in the weekly badges.
+    const seen=[];
+    for(const a of results){
+      const sig=t=>t.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+      const matches=seen.filter(b=>{
+        if(a.key&&b.key&&a.key!==b.key)return false;
+        if(isTest(a.title)!==isTest(b.title))return false;
+        const x=sig(a.title),y=sig(b.title);
+        return x===y||x.includes(y)||y.includes(x)||(unitOf(a.title)&&unitOf(a.title)===unitOf(b.title)&&isTest(a.title));
+      });
+      if(matches.length===1){if(!matches[0].key&&a.key)matches[0].key=a.key;continue;}
+      if(matches.length>1&&!a.key)continue;
+      seen.push(a);
+    }
+    return seen;
+  }
   function make(start,plan,star) {
     const dates=Array.from({length:5},(_,i)=>add(start,i)), end=dates[4];
-    const tests=[], lunches=[], warning=[], groups={}, home=[], sources=[];
+    const tests=[], lunches=[], warning=[], groups={}, home=[], sources=[], assessments=[];
     let seen=0,school=0;
     for(const k of dates){
       const d=plan?.days?.[k];
@@ -181,15 +214,11 @@ function installClassNewsletter() {
       seen++;
       const lunch=distinct(daysOf(d.lunch).map(clean));
       if(lunch.length) lunches.push(short(k)+': '+lunch.join(', ')+'.');
-      const titles=[];
-      for(const row of daysOf(d.wk)){const t=clean(row.t);if(row.ico==='💯'&&testText(t))titles.push(t);}
+      for(const a of dayAssessments(d))assessments.push({...a,day:k});
       for(const s of daysOf(d.subs)){
         const topic=clean(s.what);
         if(!SUB[s.key])continue;
-        if(testText(topic)){
-          if(!titles.some(t=>t.toLowerCase()===topic.toLowerCase()||t.toLowerCase().startsWith(topic.toLowerCase())||topic.toLowerCase().includes(t.toLowerCase())))titles.push(SUB[s.key]+': '+topic);
-          continue;
-        }
+        if(testText(topic))continue;
         const key=s.key, target=clean(s.target).replace(/^(?:I (?:will be able to|can)|Today (?:I|we) will)\s+/i,'');
         const standards=daysOf(s.std).map(x=>clean(x?.code));
         const bits=topic.split('·').map(clean).filter(x=>x&&!/^(?:Unit \d+|Week \d+|Day \d+)(?: \(.*\)| of \d+)?$/i.test(x));
@@ -202,7 +231,24 @@ function installClassNewsletter() {
         else if(key==='reading'||key==='writing')o.targets.push(...detail.filter(x=>x.length<155));
         o.signals.push(signal);
       }
-      if(titles.length)tests.push(short(k)+': '+distinct(titles).join('; ')+'.');
+    }
+    for(const [key,index,label] of [['math',3,'Math'],['va',4,'VA Studies']]){
+      const k=dates[index],d=plan?.days?.[k];
+      if(closed(k)||d?.closed||assessments.some(a=>a.key===key&&(isTest(a.title)||/quiz/i.test(a.title))))continue;
+      // Don't publish a guess if a test is listed without an identifiable subject.
+      const unknown=assessments.some(a=>!a.key&&isTest(a.title));
+      if(unknown){
+        if(school)warning.push('Confirm the '+label+' quiz: a listed test has no subject.');
+        continue;
+      }
+      if(school&&(!d||seen<school))warning.push('Check the '+label+' quiz before posting: some lesson plans are missing.');
+      assessments.push({key,day:k,title:label+' quiz'});
+    }
+    assessments.sort((a,b)=>a.day.localeCompare(b.day));
+    for(const a of assessments){
+      const label=a.key==='va'?'VA Studies':SUB[a.key];
+      const title=a.title.replace(/\.$/,'');
+      tests.push(short(a.day)+': '+(label&&subjectOf(title)!==a.key?label+' • ':'')+title+'.');
     }
     if(school&&!seen)warning.push('No shared daily plans for this week. Add missing details before posting.');
     else if(seen<school)warning.push('Some school days have no shared plans; confirm tests and skills.');
@@ -219,12 +265,10 @@ function installClassNewsletter() {
       return h.length||t.length?g.label+': '+[h.join('; '),t.join('; ')].filter(Boolean).join('. ').replace(/\.$/,'')+'.':'';
     }).filter(Boolean);
     const sections=[
+      ['📚 Learning',school?[...skills,...(home.length?['Try it at home',...home]:[])]:[]],
+      ['📝 Tests & quizzes',school?(tests.length?tests:['No tests or quizzes are listed in the plan yet.']):['No tests or quizzes this week.']],
       ['⭐ Star Jar',star?[star]:[]],
-      ['🗓 Important dates',upcoming],
-      ['📝 Tests & quizzes',school?(tests.length?tests:['No tests are listed in the plan yet.']):['No tests this week; students are on break.']],
-      ['🍎 School lunch',school?[...lunches,...(lunches.length<school?['See the NNPS school menu: '+MENU]:[])]:['No school lunch this week.']],
-      ['📚 What we’re learning',school?skills:[]],
-      ['🏡 Try it at home',home],
+      ['🗓 School notes',[...(upcoming.length?['Important dates',...upcoming]:[]),'School lunch',...(school?[...lunches,...(lunches.length<school?['See the NNPS school menu: '+MENU]:[])]:['No school lunch this week.'])]],
     ];
     const out=['Ms. Saunders’s Fourth Grade Newsletter','Week of '+range(start,end),'','Hi families!'];
     if(!school)out.push('','There is no school this week. The return date is listed below.');
@@ -259,7 +303,7 @@ function installClassNewsletter() {
   }
 
 function classroomNewsletterPDF(draft, fallbackDate) {
-  const W=612,H=792,L=44,R=568, BODY=11.1, LH=15.5, G=13;
+  const W=612,H=792,L=44,R=568, BODY=10.6, LH=13.2, G=11;
   const colors={paper:'#FCFBF8',white:'#FFFFFF',ink:'#192A2D',body:'#293D41',muted:'#516765',accent:'#28645F',border:'#DCE7E2',wash:'#EAF4EF',soft:'#F2EEE6',small:'#DEEDE8'};
   const fonts=[[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,350,556,350,222,556,333,1000,556,556,333,1000,667,333,1000,350,611,350,350,222,222,333,333,350,556,1000,333,1000,500,333,944,350,500,667,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,333,400,584,333,333,333,556,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,584,611,556,556,556,556,500,556,500],[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,350,556,350,278,556,500,1000,556,556,333,1000,667,333,1000,350,611,350,350,278,278,500,500,350,556,1000,333,1000,556,333,944,350,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,333,333,333,611,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556]];
   const pages=[];
@@ -285,12 +329,18 @@ function classroomNewsletterPDF(draft, fallbackDate) {
   }
   const visible=s=>s.replace(/^[^\p{L}\p{N}]+/u,'').trim();
   const normalized=s=>visible(s).toLowerCase().replace(/[.:]+$/,'');
-  const map={
-    'star jar':'Star Jar','important dates':'Important dates','tests & quizzes':'Tests & quizzes','school lunch':'School lunch',
-    'what we’re learning':'Skills we’re learning','what we\'re learning':'Skills we’re learning','skills we’re learning':'Skills we’re learning',
-    'try it at home':'Try it at home'
+  const sections=[
+    {title:'Learning',rows:[],tone:'#E8F0FA'},
+    {title:'Tests & quizzes',rows:[],tone:'#F9EFE3'},
+    {title:'Star Jar',rows:[],tone:'#F8F2DA'},
+    {title:'School notes',rows:[],tone:'#EAF3EB'},
+  ];
+  const aliases={
+    'learning':[0],'what we’re learning':[0],'what we\'re learning':[0],'skills we’re learning':[0],'try it at home':[0,'Try it at home'],
+    'tests & quizzes':[1],'tests and quizzes':[1],'star jar':[2],
+    'school notes':[3],'important dates':[3,'Important dates'],'school lunch':[3,'School lunch']
   };
-  let title="Ms. Saunders’s Fourth Grade Newsletter",date=fallbackDate||'',intro=[],sections=[],sign=[];
+  let title="Ms. Saunders’s Fourth Grade Newsletter",date=fallbackDate||'',intro=[],sign=[];
   const source=String(draft).replace(/\r/g,'').split('\n');
   if(source[0]?.trim())title=visible(source.shift());
   if(/^week of\b/i.test(source[0]??''))date=source.shift().trim();
@@ -299,64 +349,80 @@ function classroomNewsletterPDF(draft, fallbackDate) {
     const t=raw.trim();if(!t)continue;
     if(/^Prepared with help from ChatGPT\.?$/i.test(t))continue;
     if(/^thank you,?$/i.test(t)){current=sign;current.push(t);continue;}
-    if(map[normalized(t)]){
-      const s={title:map[normalized(t)],rows:[]};sections.push(s);current=s.rows;
-    }else current.push(t);
+    const key=normalized(t),hit=Object.hasOwn(aliases,key)?aliases[key]:null;
+    if(hit){current=sections[hit[0]].rows;if(hit[1])current.push({sub:hit[1]});}
+    else current.push(t);
   }
   function begin(){
     P={ops:[],links:[]};pages.push(P);rect(0,0,W,H,colors.paper);
     rect(0,0,W,10,colors.accent);
     if(pages.length===1){
       text('HIDENWOOD ELEMENTARY  /  GRADE 4',L,47,10,true,colors.accent);
-      let ty=88;for(const s of wrap(title,R-L,29,true)){text(s,L,ty,29,true,colors.ink);ty+=32;}
+      let ty=82;for(const s of wrap(title,R-L,27,true)){text(s,L,ty,27,true,colors.ink);ty+=29;}
       const bands=wrap(date,R-L-28,12,true);
       rect(L,ty-17,R-L,Math.max(30,bands.length*16+14),colors.wash);
       bands.forEach((s,i)=>text(s,L+14,ty+3+i*16,12,true,colors.accent));
-      y=ty+Math.max(21,bands.length*16+5)+11;
+      y=ty+Math.max(18,bands.length*16+4)+8;
     }else{
       text('HIDENWOOD ELEMENTARY  /  CLASS NEWSLETTER',L,44,10,true,colors.accent);
       for(const [i,s] of wrap(date,R-L,11,true).entries())text(s,L,63+i*14,11,true,colors.ink);
       line(L,79,R,colors.border);y=95;
     }
   }
-  const bottom=728;
+  const bottom=733;
   function link(label,url,x,baseline){text(label,x,baseline,BODY,true,colors.accent);P.links.push({url,x,baseline,w:width(label,BODY,true)});}
   function para(s){
     const rows=wrap(s,R-L);
     for(const row of rows){if(y+LH>bottom)begin();text(row,L,y+LH-3);y+=LH;}
     y+=5;
   }
-  function rows(s,w){return s.rows.flatMap((str,i)=>{
+  function rows(s,w){return (s.rows.length?s.rows:[s.title==='Star Jar'?'No Star Jar update this week.':'No update this week.']).flatMap((item,i)=>{
+    if(typeof item==='object'&&item?.sub)return [{v:item.sub,bold:true,gap:i?7:0}];
+    const str=String(item);
     const m=str.match(/^(?:see the nnps school menu:\s*)?(https:\/\/www\.nn\.k12\.va\.us\/cns\/menus\/?)[.]?$/i);
     return m?[{v:'View the NNPS lunch menu',url:m[1],gap:i?4:0}]:wrap(str,w).map((x,j)=>({v:x,gap:i&&j===0?4:0}));
   });}
-  const cardH=rr=>42+rr.reduce((n,l)=>n+LH+l.gap,0);
+  const cardH=rr=>36+rr.reduce((n,l)=>n+LH+l.gap,0);
   function drawCard(s,rr,x,top,ww,h,cont=false){
     rect(x,top,ww,h,colors.white,colors.border);
-    rect(x+1,top+1,ww-2,28,s.title==='Star Jar'?colors.soft:colors.wash);
-    text(s.title+(cont?' (continued)':''),x+13,top+19,12,true,colors.ink);
-    let b=top+42;
-    for(const r of rr){b+=r.gap;if(r.url)link(r.v,r.url,x+13,b);else text(r.v,x+13,b);b+=LH;}
+    rect(x+1,top+1,ww-2,25,s.tone);
+    text(s.title+(cont?' (continued)':''),x+13,top+17,12,true,colors.ink);
+    let b=top+36;
+    for(const r of rr){b+=r.gap;if(r.url)link(r.v,r.url,x+13,b);else text(r.v,x+13,b,BODY,!!r.bold,r.bold?colors.ink:colors.body);b+=LH;}
   }
   begin();intro.forEach(para);if(intro.length)y+=4;
-  const ww=(R-L-G)/2;
-  for(let i=0;i<sections.length;i++){
-    const s=sections[i], next=sections[i+1];
-    if(s.rows.length===0)continue;
-    if(s.title!=='Star Jar'&&next?.rows.length){
-      const a=rows(s,ww-26),b=rows(next,ww-26),h=Math.max(cardH(a),cardH(b));
-      if(h<=133&&y+h<=bottom){drawCard(s,a,L,y,ww,h);drawCard(next,b,L+ww+G,y,ww,h);y+=h+G;i++;continue;}
+  // Four boxes, with more room for learning on the left and school details on the right.
+  const left=294,right=R-L-G-left;
+  if(bottom-y<160){begin();}
+  const rem=sections.map((section,i)=>rows(section,(i%2?right:left)-26));
+  const gap=G, usable=bottom-y-gap-(sign.length?34:0);
+  const ideal=[Math.max(cardH(rem[0]),cardH(rem[1])),Math.max(cardH(rem[2]),cardH(rem[3]))];
+  let caps=ideal;
+  if(ideal[0]+ideal[1]>usable){
+    const a=Math.min(ideal[0],Math.max(88,usable-Math.min(ideal[1],Math.round(usable*.38))));
+    caps=[a,Math.max(75,usable-a)];
+  }
+  const take=(list,max)=>{
+    let h=36,n=0;
+    for(const r of list){const step=LH+r.gap;if(n&&h+step>max)break;if(!n&&h+step>max)return [];h+=step;n++;}
+    // Keep a subheading with the first line of its text.
+    if(n>1&&list[n-1]?.bold&&list[n])n--;
+    return list.splice(0,n);
+  };
+  for(let row=0;row<2;row++){
+    const i=row*2,a=take(rem[i],caps[row]),b=take(rem[i+1],caps[row]),h=Math.max(cardH(a),cardH(b));
+    drawCard(sections[i],a,L,y,left,h);
+    drawCard(sections[i+1],b,L+left+gap,y,right,h);
+    y+=h+gap;
+  }
+  for(let i=0;i<rem.length;i++){
+    const x=i%2?L+left+gap:L,w=i%2?right:left;
+    while(rem[i].length){
+      if(bottom-y<95)begin();
+      const a=take(rem[i],bottom-y);
+      drawCard(sections[i],a,x,y,w,cardH(a),true);
+      y+=cardH(a)+gap;
     }
-    const rr=rows(s,R-L-26);let chunk=[],used=42,cont=false;
-    for(const r of rr){
-      const step=LH+r.gap;
-      if(y+used+step>bottom){
-        if(chunk.length){drawCard(s,chunk,L,y,R-L,used,cont);cont=true;}
-        begin();chunk=[];used=42;
-      }
-      chunk.push(r);used+=step;
-    }
-    if(chunk.length){drawCard(s,chunk,L,y,R-L,used,cont);y+=used+G;}
   }
   sign.forEach(para);
   const O=[''];
