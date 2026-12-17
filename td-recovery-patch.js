@@ -364,8 +364,10 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     if(hit){current=sections[hit[0]].rows;if(hit[1])current.push({sub:hit[1]});}
     else current.push(t);
   }
-  if(payload.quarter&&!sections[3].rows.some(r=>typeof r==='string'&&/^Quarter\s+[1-4]\s+end/i.test(r)||r?.sub==='Quarter update')){
-    sections[3].rows.unshift({sub:'Quarter update'},payload.quarter);
+  if(payload.quarter&&!sections[3].rows.some(r=>typeof r==='string'&&(/^Quarter\s+[1-4]\s+end/i.test(r)||r===payload.quarter))){
+    const i=sections[3].rows.findIndex(r=>r?.sub==='Quarter update');
+    if(i>=0)sections[3].rows.splice(i+1,0,payload.quarter);
+    else sections[3].rows.unshift({sub:'Quarter update'},payload.quarter);
   }
   const jar=payload.jar?.hex&&/^[0-9A-F]+$/i.test(payload.jar.hex)?payload.jar:null;
   if(jar)sections[2].rows.unshift({graphic:true});
@@ -582,9 +584,9 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)],{type:'image/svg+xml;charset=utf-8'}));
     try{return imageData(await fromImageURL(url));}finally{URL.revokeObjectURL(url);}
   }
-  function noticeJar(){
+  function noticeJar(refresh=false){
     const node=locateJar();
-    if(!node||node===jarNode)return pendingJar;
+    if(!node||(node===jarNode&&!refresh))return pendingJar;
     jarNode=node;
     pendingJar=captureJar(node).then(v=>{if(node===jarNode)jarImage=v;return v;}).catch(()=>null);
     return pendingJar;
@@ -665,7 +667,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
           if(!draft.value.trim()){status.textContent='Generate a newsletter first.';return;}
           if(!week.value||!week.reportValidity())return;
           try{
-            const live=noticeJar();
+            const live=noticeJar(true);
             const graphic=chosenJar||(live&&await live)||jarImage;
             const file=classroomNewsletterPDF(draft.value,'Week of '+range(week.value,add(week.value,4)),{quarter:quarterLine(week.value),jar:graphic});
             const url=URL.createObjectURL(new Blob([file],{type:'application/pdf'}));
