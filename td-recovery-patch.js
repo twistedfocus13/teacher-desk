@@ -107,7 +107,7 @@ function patchPage(html){
     s=replace(s,'title="Remove this"','title="Archive (recoverable)"');
     return s;
   });
-  if (html.includes('</body>')) html=html.replace('</body>','<script>('+installClassNewsletter.toString()+')();</'+'script></body>');
+  if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+installClassNewsletter.toString()+')();</'+'script></body>');
   return html;
 }
 // Runs only inside the unlocked Teacher Desk view. Does not send or publish drafts.
@@ -221,7 +221,7 @@ function installClassNewsletter() {
     const sections=[
       ['⭐ Star Jar',star?[star]:[]],
       ['🗓 Important dates',upcoming],
-      ['📝 Tests & quizzes',school?tests:['No tests this week; students are on break.']],
+      ['📝 Tests & quizzes',school?(tests.length?tests:['No tests are listed in the plan yet.']):['No tests this week; students are on break.']],
       ['🍎 School lunch',school?[...lunches,...(lunches.length<school?['See the NNPS school menu: '+MENU]:[])]:['No school lunch this week.']],
       ['📚 What we’re learning',school?skills:[]],
       ['🏡 Try it at home',home],
@@ -268,13 +268,17 @@ function installClassNewsletter() {
     return '';
   }
   function mount(){
-    if(document.querySelector('#td-newsletter-tile'))return;
-    const get=t=>Array.from(document.querySelectorAll('button,a,[role=button]')).find(e=>clean(e.innerText||e.textContent).includes(t));
-    const inbox=get('Updates Inbox'), behavior=get('Behavior'), notes=get('Notes');
-    if(!inbox||!behavior||!notes)return;
+    if(!document?.documentElement||document.querySelector('#td-newsletter-tile'))return;
+    const sel='button,a,[role=button]';
+    const label=(node,t)=>clean(node.innerText||node.textContent).includes(t);
+    const inbox=Array.from(document.querySelectorAll(sel)).find(e=>label(e,'Updates Inbox'));
+    if(!inbox)return;
     let grid=inbox.parentElement;
-    for(let i=0;i<3&&grid&&(!grid.contains(behavior)||!grid.contains(notes));i++)grid=grid.parentElement;
-    if(!grid||grid===document.body||!grid.contains(behavior)||!grid.contains(notes))return;
+    for(let i=0;i<4&&grid&&grid!==document.body;i++,grid=grid.parentElement){
+      const tiles=Array.from(grid.querySelectorAll(sel));
+      if(tiles.some(e=>label(e,'Behavior'))&&tiles.some(e=>label(e,'Notes')))break;
+    }
+    if(!grid||grid===document.body||!Array.from(grid.querySelectorAll(sel)).some(e=>label(e,'About')))return;
     const tile=document.createElement('button');
     tile.type='button';tile.id='td-newsletter-tile';tile.className=inbox.className;
     tile.style.cssText='min-height:86px; min-width:0; color:#2f2442; background:#eee5fa; border:1px solid #d9c8ec; border-radius:14px; padding:12px; font:inherit; font-weight:750;';
