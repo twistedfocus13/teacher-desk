@@ -91,6 +91,10 @@ html[data-theme="dark"],html[data-theme="night"] {background-color:#14243c}
 #kvDockPop.win .kv-dock-box iframe {max-height:calc(100dvh - var(--td-ticker-edge) - 95px)}
 #kvDockPop .td-fit-window {white-space:nowrap}
 #kvDockPop.full .td-fit-window {display:none}
+
+#kidView .kv-nav > .td-meeting-launch{display:inline-flex;align-items:center;justify-content:center;gap:.5em;align-self:stretch;flex:0 0 auto;background:linear-gradient(145deg,#fff4b8,#ffcc72);color:#3a260c;border:2px solid #a36415;border-radius:12px;box-shadow:0 2px 0 #85511d;padding-inline:.85em;transform:none}
+#kidView .kv-nav > .td-meeting-launch:hover,#kidView .kv-nav > .td-meeting-launch:focus-visible{background:#ffdc88;outline:2px solid #683b13;outline-offset:1px}
+#kidView .kv-nav > .td-meeting-launch .td-meeting-mark{font-size:1.05em;font-weight:900;border:1px solid #99642e;border-radius:.3em;display:grid;place-items:center;width:1.25em;height:1.25em;line-height:1}
 #mmView {background-color:#e1e9f4}
 #mmView .td-board-layout {font:inherit;font-size:clamp(12px,.8em,18px);color:#152744;background:#f4f7ff;border:1px solid #9bafd5;border-radius:8px;padding:4px;max-width:100%}
 #td-update-notice {position:fixed;right:clamp(9px,2vw,24px);bottom:55px;z-index:9000;background:#eaf1ff;color:#182e52;border:1px solid #a9beda;border-radius:9px;padding:8px 11px;font:600 12px/1.2 system-ui;box-shadow:0 4px 16px #13264722;cursor:pointer}
@@ -180,6 +184,17 @@ function tdDisplayTools(){
       b.addEventListener('click',fitWindow);
       const x=tools.querySelector('.kv-dock-x');if(x)tools.insertBefore(b,x);else tools.append(b);
       const full=tools.querySelector('[data-kv-look=full]');if(full){full.textContent='Fill pane';full.title='Fill this pane below the ticker';}
+    }
+    // Keep the date tabs together and style the presentation launcher as a separate control.
+    const dayTabs=document.querySelector('#kidView .kv-nav .kv-g-day');
+    const meeting=dayTabs?.querySelector('button[data-kv-tab="meeting"]');
+    if(meeting){
+      meeting.classList.add('td-meeting-launch');
+      meeting.setAttribute('aria-controls','mmView');
+      meeting.title='Open the Morning Meeting board';
+      const mark=document.createElement('span');
+      mark.className='td-meeting-mark';mark.setAttribute('aria-hidden','true');mark.textContent='↗';
+      meeting.append(mark);dayTabs.after(meeting);
     }
     const mm=document.querySelector('#mmView .mm-banner');
     if(mm&&!mm.querySelector('.td-board-layout')){
