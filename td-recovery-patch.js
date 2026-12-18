@@ -273,6 +273,36 @@ function tdClassroomTools(){
       if(active&&!badge){const b=document.createElement('span');b.className='mm-now';b.textContent='NOW!';row.append(b);}
       else if(!active&&badge)badge.remove();
     }
+    const subs=root.querySelector('#mmView:not([hidden]) .ex-subs');
+    if(subs){
+      const want=focusSubj(t);
+      if(subs.dataset.tdFocus!==want){
+        subs.dataset.tdFocus=want;subs.classList.toggle('td-focus',!!want);
+        for(const sec of subs.children){
+          const go=sec.querySelector('[data-mm-go]');
+          sec.classList.toggle('td-focus-big',!!want&&!!go&&go.dataset.mmGo===want);
+        }
+        if(typeof exFit==='function')try{exFit();}catch(_){}
+      }
+    }
+  }
+  // 12-17 her ask: during a subject's class time (SCHEDULE) its Exit Ticket card is big and the other three stack small
+  // beside it; any other time = 4 equal boxes. ?tdtime=9:40 pretends it's that time (for this layout only).
+  function fakeMin(){
+    const v=new URLSearchParams(location.search).get('tdtime');if(!v)return null;
+    const m=/^(\d{1,2}):?(\d{2})\s*(am|pm)?$/i.exec(v.trim());if(!m)return null;
+    let h=+m[1];const ap=(m[3]||'').toLowerCase();
+    if(ap==='pm'&&h<12)h+=12;if(ap==='am'&&h===12)h=0;if(!ap&&h>=1&&h<=6)h+=12;
+    return h*60+(+m[2]);
+  }
+  function focusSubj(t){
+    if(typeof SCHEDULE==='undefined')return '';
+    const fake=fakeMin();let min=t.min;
+    if(fake!==null)min=fake;else if(!t.live||t.dow===0||t.dow===6)return '';
+    const mins=x=>{const n=String(x||'').split(':').map(Number);return n[0]*60+n[1];};
+    const row=SCHEDULE.find(s=>s.end&&min>=mins(s.start)&&min<mins(s.end));
+    if(!row)return '';
+    return row.reading?'reading':row.writing?'writing':row.math?'math':/VA Studies/i.test(row.name||'')?'va':'';
   }
   function queue(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;tick();});}
   async function calibrate(force=false){
@@ -321,6 +351,13 @@ function tdClassroomCss(){
 @keyframes tdArrowBlink{0%{background:#123a25;box-shadow:inset 0 0 0 .1em #000,0 0 0 .16em #fff,0 0 .9em .3em #65ffa0}50%{background:#30374b;box-shadow:inset 0 0 0 .14em #000,0 0 0 .14em #77839b}}
 @keyframes tdArrowGlyph{0%{fill:#65ffa0}50%{fill:#41524a}}
 html.tab-hidden #kidView .ex-tl .ex-lamp.ex-arrow,html.tab-hidden #kidView .ex-tl .ex-arr{animation-play-state:paused!important}
+#kidView .ex-subs.td-focus{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)!important;grid-template-rows:repeat(3,minmax(0,1fr))!important}
+#kidView .ex-subs.td-focus>.td-focus-big{grid-column:1;grid-row:1/span 3;order:-1;box-shadow:0 0 0 .2em #fff,0 0 0 .38em #f5c518,0 .4em 1.2em #0005}
+#kidView .ex-subs.td-focus>.td-focus-big>*{font-size:1.3em}
+#kidView .ex-subs.td-focus>:not(.td-focus-big){grid-column:2;overflow:hidden}
+#kidView .ex-subs.td-focus>:not(.td-focus-big)>*{font-size:.8em}
+#kidView .ex-subs.td-focus>.td-focus-big .mm-th>b::after{content:'NOW';display:inline-block;margin-inline-start:.5em;padding:.1em .5em;border-radius:99px;background:#e11d48;color:#fff;font-size:.62em;letter-spacing:.06em;vertical-align:middle}
+@media (max-width:700px) and (orientation:portrait){#kidView .ex-subs.td-focus>.ex-subj>*{font-size:1em}}
 `;
 }
 
