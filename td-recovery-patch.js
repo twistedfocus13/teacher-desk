@@ -641,17 +641,22 @@ function tdPetStageTools(){
   }
   const short=['Reading','Lexia','IXL','Typing','Writing','VA Studies','Canvas','Vocabulary'];
   const palette=[['#f9e8ca','#966247'],['#dcf2ee','#397b73'],['#eee5fb','#72529b'],['#e2edfc','#436699'],['#fbe4e8','#a4516c'],['#fff1cc','#99723b'],['#e7effc','#4d6195'],['#e7f4d9','#527d49']];
-  const reduced=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  // 12-17 her "they're just showing up, no walk": the classroom board has Windows' reduce-motion on, which skipped every
+  // walk. The walking pets ARE the point of this stage (her choice), so it ignores that setting, like the traffic light.
+  const reduced=()=>false;
   const cycle=(n,count)=>((n%count)+count)%count;
   // 12-17 her ask: bigger choice emoji above the seated pet + a small label naming the early-finisher choice.
-  function workShow(work,n){
+  function workShow(work,n,who){
     work.replaceChildren();
     const em=document.createElement('span');em.className='td-lib-em';em.textContent=props[n%8];
     const tag=document.createElement('small');tag.className='td-lib-tag';tag.textContent=short[n%8];
     work.append(em,tag);work.classList.add('td-lib-picked');
+    // 12-17 her ask "make these nameplates nametags on the desk": the pet's name sits on the desk's front edge.
+    work.parentNode?.querySelector('.td-lib-nametag')?.remove();
+    if(who){const nt=document.createElement('span');nt.className='td-lib-nametag td-lib-picked';nt.textContent=who;work.parentNode?.append(nt);}
   }
   // 12-17 her "one emoji isn't showing up": the ▤ placeholder on empty tables looked like a broken emoji -> blank table.
-  function workClear(work){work.classList.remove('td-lib-picked');work.textContent='';}
+  function workClear(work){work.classList.remove('td-lib-picked');work.textContent='';work.parentNode?.querySelector('.td-lib-nametag')?.remove();}
   // 12-17 her "move just like they move on the main screen": face the way they walk (roampets --face: right = -1).
   function faceTo(sprite,dx){if(Math.abs(dx)>12)sprite.style.setProperty('--td-face',dx>0?-1:1);}
   function stop(){clearTimeout(timer);clearTimeout(revealTimer);speechTimers.forEach(clearTimeout);speechTimers=[];timer=revealTimer=0;}
@@ -730,8 +735,8 @@ function tdPetStageTools(){
       seat.style.setProperty('--td-library-walk-y',Number(table.t.dataset.table)<=2?'590%':'390%');
       // 12-17 her ask "see them walk into and out of their chair": they come up beside the chair (aisle side), slide in, sit.
       seat.style.setProperty('--td-library-side',sign*62+'%');
-      if(walkIn){speechTimers.push(setTimeout(()=>{seat.classList.remove('td-library-arriving');seat.classList.add('td-library-seated');workShow(table.work,n);},3150+i*160));}
-      else {seat.classList.add('td-library-seated');workShow(table.work,n);}
+      if(walkIn){speechTimers.push(setTimeout(()=>{seat.classList.remove('td-library-arriving');seat.classList.add('td-library-seated');workShow(table.work,n,p.name);},3150+i*160));}
+      else {seat.classList.add('td-library-seated');workShow(table.work,n,p.name);}
       picked.push({n,play});
       seat.append(traveler,name,play);table.t.append(seat);foot.append(bubble);
       const sideX=sign*.62*(seat.offsetWidth||60);let walkDx=null;
@@ -859,7 +864,7 @@ function tdPetStageCss(){
 #kidView .td-library-top{position:absolute;z-index:1;top:8%;left:10%;right:10%;height:49%;display:grid;place-items:center;color:#583823;background:linear-gradient(125deg,#f7dcae,#c98b58);border:1px solid #875532;border-radius:.36em;box-shadow:inset 0 1px 0 #fff5da,0 .15em .11em #8758378a}
 #kidView .td-library-table-number{position:absolute;left:.18em;top:.1em;font:850 .52em system-ui;color:#613c29}
 #kidView .td-library-activity{font-size:.93em;line-height:1}
-#kidView .td-library-entry{align-self:center;margin:.08em 0 0;text-align:center;font:780 .55em/1.1 system-ui;padding:.16em .3em;border:1px solid #7a7471;border-top:0;border-radius:0 0 .18em .18em;background:#daebec;color:#364c58;white-space:nowrap}
+#kidView .td-library-entry{visibility:hidden;align-self:center;margin:.08em 0 0;text-align:center;font:780 .55em/1.1 system-ui;padding:.16em .3em;border:1px solid #7a7471;border-top:0;border-radius:0 0 .18em .18em;background:#daebec;color:#364c58;white-space:nowrap}
 #kidView .td-stage-seat{position:absolute;z-index:2;top:36%;left:10%;right:10%;display:flex;flex-direction:column;align-items:center;min-width:0;text-align:center;gap:0;font:700 .6em/1.02 system-ui;color:#243644}
 #kidView .td-stage-seat.td-library-arriving{animation:tdLibraryEnter 3.1s linear both;animation-delay:var(--td-entrance,0s);z-index:5}
 #kidView .td-stage-seat.td-library-leaving{animation:tdLibraryLeave 3.2s linear both;z-index:5}
@@ -867,7 +872,10 @@ function tdPetStageCss(){
 #kidView .td-library-table .td-stage-pet{transform:scaleX(var(--td-face,1));transform-origin:50% 90%}
 #kidView .td-library-table .td-stage-pose{animation:tdPetBreathe 3.2s ease-in-out infinite}
 #kidView .td-library-arriving .td-stage-pose,#kidView .td-library-leaving .td-stage-pose{animation:tdPetBob .34s ease-in-out infinite!important;animation-delay:0s}
-#kidView .td-library-table .td-stage-seat strong{position:relative;z-index:1;margin-top:.45em;background:#fffaf0e6;border-radius:.6em;padding:0 .35em;box-shadow:0 .05em .1em #5a3a2240}
+#kidView .td-library-table .td-stage-seat strong{display:none}
+#kidView .td-library-top .td-library-activity{margin-bottom:1.05em}
+#kidView .td-lib-nametag{position:absolute;left:0;right:0;margin-inline:auto;width:max-content;bottom:.22em;max-width:88%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:850 .56em/1.15 system-ui;color:#1f3550;background:#fff;border:1px solid #6b7f99;border-top:.32em solid #d9534f;border-radius:.3em;padding:.05em .5em .1em;box-shadow:0 .1em .12em #5a3a2255}
+#kidView .td-library-table .td-stage-seat strong.td-unused{position:relative;z-index:1;margin-top:.45em;background:#fffaf0e6;border-radius:.6em;padding:0 .35em;box-shadow:0 .05em .1em #5a3a2240}
 #kidView .td-library-activity{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.06em}
 #kidView .td-lib-em{font-size:1.6em;line-height:1;filter:drop-shadow(0 .06em .04em #5a3a2280)}
 #kidView .td-lib-tag{font:850 .47em/1.05 system-ui;color:#4a2f1d;background:#fffaf0;border:1px solid #9a6a45;border-radius:.6em;padding:.06em .38em;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
@@ -926,7 +934,17 @@ function tdPetStageCss(){
 @keyframes tdBookmarkEntrance{0%{transform:translateX(-1.3em) translateY(.25em);opacity:0}58%{opacity:1;transform:translateX(-.23em) translateY(-.22em)}100%{opacity:1;transform:none}}
 @keyframes tdBookmarkPick{0%,100%{transform:none}50%{transform:translateY(-.09em)}}
 @media(min-height:700px){#kidView .td-stage-bookmark-paper{min-height:5em}}
-@media(prefers-reduced-motion:reduce){#kidView .td-stage-card{transition:none}#kidView .td-stage-pet,#kidView .td-stage-do,#kidView .td-stage-traveler,#kidView .td-stage-pose,#kidView .td-stage-seat,#kidView .td-lib-picked{animation:none!important}#kidView .td-library-seated .td-stage-traveler{transform:translateY(.08em) scaleY(.93)}}
+/* 12-17: Class View's reduce-motion rule (#kidView * {animation:none!important}) froze the pets on the board; these
+   !important copies (more specific) keep the stage moving, same as the traffic light. */
+#kidView .td-pet-stage .td-stage-seat.td-library-arriving{animation:tdLibraryEnter 3.1s linear both!important;animation-delay:var(--td-entrance,0s)!important}
+#kidView .td-pet-stage .td-stage-seat.td-library-leaving{animation:tdLibraryLeave 3.2s linear both!important}
+#kidView .td-pet-stage .td-library-seated .td-stage-traveler{animation:tdLibrarySit .55s ease-out both!important}
+#kidView .td-pet-stage .td-library-leaving .td-stage-traveler{animation:tdLibraryStand .45s ease-out both!important}
+#kidView .td-pet-stage .td-library-table .td-stage-pose{animation:tdPetBreathe 3.2s ease-in-out infinite!important}
+#kidView .td-pet-stage .td-library-table .td-stage-pose.td-stage-hop{animation:tdStageHop .46s ease-out both!important}
+#kidView .td-pet-stage .td-library-arriving .td-stage-pose,#kidView .td-pet-stage .td-library-leaving .td-stage-pose{animation:tdPetBob .34s ease-in-out infinite!important}
+#kidView .td-pet-stage .td-lib-picked{animation:tdLibPick .5s ease-out both!important}
+html.tab-hidden #kidView .td-pet-stage *{animation-play-state:paused!important}
 `;
 }
 function patchPage(html){
