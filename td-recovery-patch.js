@@ -103,6 +103,18 @@ body > .hk-cam .hk-dog{z-index:1}
  body > .hk-cam .hk-dog svg{width:min(65dvh,82vw);max-height:calc(75dvh - var(--td-ticker-edge,0px))}
  body > .hk-cam .hk-cam-say{font-size:clamp(21px,min(4.4vw,8dvh),40px);padding:.35em .6em}
 }
+
+#td-drill-bar{display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:4px;min-width:0;padding:3px 6px;background:#182649;color:#fff;border-left:1px solid #53638a}
+#kidView > #td-drill-bar{position:sticky;top:0;z-index:66;box-sizing:border-box;min-height:40px}
+#td-drill-bar button{display:grid;place-items:center;box-sizing:border-box;flex:none;width:clamp(29px,4vw,36px);height:32px;padding:0;border:1px solid #6d7da3;border-radius:8px;background:#293d65;color:#fff;font:inherit;font-size:18px;line-height:1;cursor:pointer}
+#td-drill-bar button:hover{background:#3e5380} #td-drill-bar button:focus-visible{outline:2px solid #ffd975;outline-offset:-2px}
+@media(max-width:480px){#td-drill-bar{gap:2px;padding-inline:4px}#td-drill-bar button{font-size:16px}#kidView #kvTicker .vt-nowtag{display:none}}
+#kidView #kvDrill:not([hidden]){top:var(--td-ticker-edge,0px);padding:clamp(6px,1.6vmin,16px);box-sizing:border-box}
+#kvDrill .kv-drill{width:min(690px,100%);max-height:100%;min-height:0;box-sizing:border-box;padding:clamp(10px,2vmin,22px);border-width:5px;border-radius:18px}
+#kvDrill .kv-drill h2{font-size:clamp(1.25em,3vw,1.7em);line-height:1.1;padding-inline-end:47px}
+#kvDrill .td-drill-guide{margin-block:.8em 0;line-height:1.25}
+#kvDrill .td-drill-guide summary{cursor:pointer;font-weight:700}
+#kvDrill .kv-drill-ref{border-top:0;margin-top:.4em;padding-top:.15em}
 #mmView {background-color:#e1e9f4}
 #mmView .td-board-layout {font:inherit;font-size:clamp(12px,.8em,18px);color:#152744;background:#f4f7ff;border:1px solid #9bafd5;border-radius:8px;padding:4px;max-width:100%}
 #td-update-notice {position:fixed;right:clamp(9px,2vw,24px);bottom:55px;z-index:9000;background:#eaf1ff;color:#182e52;border:1px solid #a9beda;border-radius:9px;padding:8px 11px;font:600 12px/1.2 system-ui;box-shadow:0 4px 16px #13264722;cursor:pointer}
@@ -123,7 +135,7 @@ function tdDisplayTools(){
   'use strict';
   const root=document.documentElement;
   function measure(){
-    const t=document.getElementById('kvTicker');
+    const t=document.getElementById('kvTicker')||document.querySelector('#kidView:not([hidden]) > #td-drill-bar');
     const r=t?.getBoundingClientRect();
     const edge=r&&r.width>0&&r.height>0?Math.max(0,Math.round(r.bottom)):0;
     const width=Math.max(1,Math.floor(window.visualViewport?.width||innerWidth));
@@ -176,11 +188,32 @@ function tdDisplayTools(){
   let trackedBox=null,trackedTicker=null,frame=0;
   const queue=()=>{
     if(frame)return;
-    frame=requestAnimationFrame(()=>{frame=0;place();mount();});
+    frame=requestAnimationFrame(()=>{frame=0;mount();place();});
   };
   const rr=typeof ResizeObserver==='function'?new ResizeObserver(queue):null;
+  let drillBar=null;
+  function mountDrillBar(){
+    const kid=document.querySelector('#kidView:not([hidden])');
+    if(!kid||typeof DRILLS==='undefined'||typeof drillShow!=='function')return;
+    if(!drillBar){
+      drillBar=document.createElement('div');drillBar.id='td-drill-bar';
+      drillBar.setAttribute('role','group');drillBar.setAttribute('aria-label','Drill reflections');
+      for(const [id,kind] of Object.entries(DRILLS)){
+        const btn=document.createElement('button');btn.type='button';btn.dataset.drill=id;
+        btn.title=kind.name+' reflection';btn.setAttribute('aria-label',btn.title);
+        btn.setAttribute('aria-haspopup','dialog');btn.setAttribute('aria-controls','kvDrill');
+        btn.textContent=kind.icon;drillBar.append(btn);
+      }
+    }
+    const ticker=kid.querySelector('#kvTicker');
+    if(drillBar.parentElement!==(ticker||kid)){
+      if(ticker)ticker.append(drillBar);else kid.prepend(drillBar);
+      if(typeof vtFitMeeting==='function')vtFitMeeting();
+    }
+  }
   function mount(){
-    const box=currentBox(),ticker=document.getElementById('kvTicker');
+    mountDrillBar();
+    const box=currentBox(),ticker=document.getElementById('kvTicker')||document.querySelector('#kidView > #td-drill-bar');
     if(rr&&(box!==trackedBox||ticker!==trackedTicker)){
       rr.disconnect();trackedBox=box;trackedTicker=ticker;
       if(box)rr.observe(box);
@@ -1411,6 +1444,39 @@ function patchPage(html){
   const article=s.match(/<section class="kv-card kv-c-lemon kv-span2"><h2>[^<]*Morning Work<\/h2>[\s\S]*?<\/section>/);
   return article?s.replace("${dayNo ? `"+article[0]+"` : ''}",""):s;
 });
+  optional('board.js',s=>s.replace(", .kv-drill'",", #kvDrill:not([hidden])'"));
+  optional('drills.js',(s)=>{
+ const helper=`let tdDrillInvoker=null;
+function tdRestoreDrillFocus(){
+  if(tdDrillInvoker?.isConnected)tdDrillInvoker.focus();
+  tdDrillInvoker=null;
+}
+document.addEventListener('keydown',e=>{
+  const box=document.querySelector('#kvDrill:not([hidden])');
+  if(!box)return;
+  if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();box.querySelector('[data-drill-close]')?.click();return;}
+  if(e.key!=='Tab')return;
+  const controls=[...box.querySelectorAll('button,textarea,summary')].filter(x=>!x.disabled&&x.getClientRects().length);
+  if(!controls.length)return;
+  const first=controls[0],last=controls[controls.length-1];
+  if(!box.contains(document.activeElement)||(e.shiftKey?document.activeElement===first:document.activeElement===last)){
+    e.preventDefault();(e.shiftKey?last:first).focus();
+  }
+},true);\n`;
+ return helper+s
+  .replace("  drillOpen = id; const d = DRILLS[id], k = ymd(new Date());","  if(!DRILLS[id])return;\n  drillOpen = id; const d = DRILLS[id], k = tdClassroom.read(undefined,null).k;")
+  .replace('<div class="kv-drill" style="--dc:${d.color}">','<div class="kv-drill" role="dialog" aria-modal="true" aria-labelledby="td-drill-heading" style="--dc:${d.color}">')
+  .replace('class="kv-drill-x" data-drill-close','class="kv-drill-x" type="button" aria-label="Close drill reflection" data-drill-close'.replace(' type="button"',''))
+  .replace(/<h2>\$\{d\.icon\} \$\{esc\(d\.name\)\}<\/h2><p class="kv-drill-say">[\s\S]*?<\/ol>\s*<form/, '<h2 id="td-drill-heading">${d.icon} ${esc(d.name)} reflection</h2>\n    <form')
+  .replace('</button></form></div>`;', '</button></form>\n    <details class="td-drill-guide"><summary>Review the drill steps</summary><p class="kv-drill-say">${esc(d.say)}</p><ol class="kv-drill-steps">${d.steps.map(s => `<li>${esc(s)}</li>`).join(\'\')}</ol></details></div>`;')
+  .replace('  box.hidden = false;', '  box.hidden = false; box.dataset.tdDrillDate=k;\n  box.querySelector("[data-drill-close]")?.focus();')
+  .replace("if (b) { drillShow(b.dataset.drill); return; }","if (b) { const open=document.querySelector('#kvDrill:not([hidden])');if(open){open.querySelector('[data-drill-close]')?.focus();return;}tdDrillInvoker=b;drillShow(b.dataset.drill);return; }")
+  .replace("if (box) box.hidden = true; drillOpen = null;","if (box) box.hidden = true; drillOpen = null; tdRestoreDrillFocus();")
+  .replace("const f = e.target, k = ymd(new Date());","const f = e.target, k = document.getElementById('kvDrill').dataset.tdDrillDate || tdClassroom.read(undefined,null).k;")
+  .replace("drillOpen = null; renderKidView();","drillOpen = null; tdRestoreDrillFocus(); renderKidView();");
+});
+  optional('kidview.js',s=>s.replace("${typeof drillsCard === 'function' ? drillsCard(k) : ''}",""));
+  optional('vocabticker.js',s=>s.replace("if (mm) mm.style.top = t ? Math.round(t.getBoundingClientRect().height) + 'px' : '';","const bar=t||document.querySelector('#kidView:not([hidden]) > #td-drill-bar');\n  if(mm)mm.style.top=bar?Math.round(bar.getBoundingClientRect().height)+'px':'';"));
   const displayInit='<style>html{background:#e1e9f4}</style><script>const tdJarMotionTools='+tdJarMotionTools.toString()+';const tdClassroom=('+tdClassroomTools.toString()+')();const tdDisplay=('+tdDisplayTools.toString()+')();const tdAnchor=('+tdAnchorWindows.toString()+')();const tdExitScene=('+tdExitSceneTools.toString()+')();const tdPetStage=('+tdPetStageTools.toString()+')();</'+'script>';
   if (/<\/head>/i.test(html)) html=html.replace(/<\/head>/i,()=>'<style>'+tdDisplayCss()+tdClassroomCss()+tdAnchorCss()+tdExitSceneCss()+tdLexiaCss()+tdPetStageCss()+'</style></head>');
   if(/<head[^>]*>/i.test(html)) html=html.replace(/<head[^>]*>/i,a=>a+displayInit);
