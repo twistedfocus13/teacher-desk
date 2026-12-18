@@ -380,12 +380,19 @@ function tdClassroomCss(){
 #mmView .td-mm-morning .kv-morn > li{margin:0 0 .3em}
 #mmView .td-mm-morning .kv-morn ol li+li{margin-top:.14em}
 #mmView .td-mm-morning .kv-mshow{font-size:.94em;margin:0;line-height:1.16;vertical-align:baseline}
+
+#mmView .td-mm-meeting .td-mm-lunch {border:1px solid #edbe9e;border-radius:.88em;background:linear-gradient(#f8eee5,#fafbfc 49%,#fff);box-shadow:none;gap:.28em;padding:.55em .65em;color:#192d4f;min-height:0;min-width:0}
+#mmView .td-mm-lunch h2{margin:0;color:#182f53;font-size:1.04em;font-weight:850;line-height:1.16;letter-spacing:normal;text-transform:none;white-space:normal}
+#mmView .td-mm-lunch .mm-tb{min-height:0;display:flex;flex-direction:column;justify-content:flex-start;gap:.14em}
+#mmView .td-mm-lunch .lunch-holiday{color:#a85400;border:1px solid #f59e0b;background:#fff5d2;border-radius:2em;padding:.12em .55em;white-space:normal;line-height:1.15}
+#mmView .td-mm-lunch .kv-lunch{flex:1;min-height:0;margin:0;color:#7c2d12;font-size:1.08em;gap:0 .55em;grid-auto-rows:minmax(min-content,1fr)}
+#mmView .td-mm-lunch .kv-lunch li{display:flex;align-items:center;padding:.15em 0;border:0;border-bottom:1px solid #d6dfed;line-height:1.1;overflow-wrap:break-word}
 #mmView .td-mm-jar .mm-tb{display:flex;flex:1;min-height:0}
 #mmView .td-mm-jar-open{font:inherit;border:0;background:transparent;color:#352567;cursor:pointer;padding:0;width:100%;height:100%;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;align-items:center}
 #mmView .td-mm-jar-open svg.kv-jarsvg{height:100%;width:100%;min-height:0;max-width:8em;max-height:10em;margin:0;pointer-events:none}
 #mmView .td-mm-jar-open b{line-height:1}
 html.mm-tall #mmView .td-mm-meeting .mm-grid{grid-template-rows:minmax(0,2.15fr) auto repeat(4,minmax(0,1fr))}
-html.mm-tall #mmView .td-mm-meeting:has(.td-mm-before) .mm-grid{grid-template-rows:minmax(0,2.65fr) auto repeat(4,minmax(0,1fr))}
+html.mm-tall #mmView .td-mm-meeting:has(.td-mm-before) .mm-grid{grid-template-rows:minmax(0,2.85fr) auto repeat(4,minmax(0,1fr))}
 
 #kidView .td-school-clock{display:inline-block;background:#18243d;color:#fff;text-shadow:none;border:1px solid #9fafca;border-radius:.45em;padding:.12em .4em;margin-inline-start:.45em;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
 #mmView .mm-date{white-space:normal}
@@ -1189,17 +1196,23 @@ function patchPage(html){
     }
     s=s.replace(/const html = `<div class="mm">(?=[^\n]*class="mm-grid")/,'const html = `<div class="mm td-mm-meeting">')
        .replace(/\$\{mmTile\('mm-lemon',[^\n]*'Morning Work',[^\n]*\)\}/,()=>"${mmTile('mm-lemon td-mm-jar', '⭐', 'Star Jar', tdMeetingJar(stars))}")
+       .replace("$"+"{lunch ? mmTile('mm-orange',", "$"+"{lunch ? tdMeetingLunch(k) || mmTile('mm-orange',")
        .replace("    box.innerHTML = html; box._html = html;\n    if (typeof kidWeather", "    box.classList.add('td-mm-fit'); box.innerHTML = html; box._html = html;\n    if (typeof kidWeather")
        .replace("  if (!school) {\n    mmScale();","  if (!school) {\n    box.classList.remove('td-mm-fit'); mmScale();")
        .replace("  if (kvTab === 'work') {", "  if (kvTab === 'work') {\n    box.classList.remove('td-mm-fit');")
        .replace('if (W / H < 0.8) {','if (W / H < 0.8 && !(box.classList.contains("td-mm-fit") && W >= 520)) {');
+    function tdMeetingLunch(k){
+      const card=typeof kidLunchCard==='function'?kidLunchCard(k):'';
+      if(!card.includes('<section class="kv-card kv-c-lunch">'))return '';
+      return card.replace('<section class="kv-card kv-c-lunch">','<section class="mm-tile mm-orange td-mm-lunch kv-card kv-c-lunch">').replace('</h2>','</h2><div class="mm-tb">').replace('</section>','</div></section>');
+    }
     function tdFitMorning(el){
       el.style.fontSize='';
       const base=parseFloat(getComputedStyle(el).fontSize);
       if(!Number.isFinite(base))return;
-      for(let size=base;size>base*.50&&(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1);size-=.5)el.style.fontSize=(size-.5)+'px';
+      for(let size=base;size>base*.42&&(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1);size-=.5)el.style.fontSize=(size-.5)+'px';
     }
-    return tdMeetingJar.toString()+'\n'+tdFitMorning.toString()+'\n'+s;
+    return tdMeetingJar.toString()+'\n'+tdMeetingLunch.toString()+'\n'+tdFitMorning.toString()+'\n'+s;
   })(html,s));
   optional('meeting.js',s=>s
     .replace('<div class="mm-date">${esc(date)}','<div class="mm-date">${esc(date)}<time class="td-school-clock" data-td-class-clock title="Newport News local time"></time>')
