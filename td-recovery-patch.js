@@ -766,6 +766,9 @@ function tdPetStageTools(){
       speechTimers.push(setTimeout(()=>{
         if(!seat.isConnected||stage.hidden||document.hidden)return;
         for(const other of foot.querySelectorAll('.td-stage-bubble'))other.hidden=other!==bubble;
+        // 12-17 her ask: the back row's bubble sits right above THAT table (it used to stay at the top of the stage).
+        bubble.style.top='';const op=bubble.offsetParent;
+        if(op){const tr=table.t.getBoundingClientRect(),orr=op.getBoundingClientRect(),y=tr.top-orr.top-bubble.offsetHeight-7;if(y>bubble.offsetTop+4)bubble.style.top=y+'px';}
         if(!reduced()){pose.classList.add('td-stage-hop');speechTimers.push(setTimeout(()=>pose.classList.remove('td-stage-hop'),500));}
       },3350+i*3400));
       speechTimers.push(setTimeout(()=>{bubble.hidden=true;},6450+i*3400));
