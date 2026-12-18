@@ -250,6 +250,124 @@ function tdDisplayTools(){
   queue();
   return {bounds,measure,place,stacked,updateAvailable,heartbeat,stampClass};
 }
+function tdJarMotionTools(){
+  const ns='http://www.w3.org/2000/svg', active=new Map();
+  const reduced=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
+  let serial=0, frame=0, previous=0;
+  const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+  function walls(a){
+    const r=18+3*a.z;
+    const tuck=a.y<99?(99-a.y)*.34:a.y>211?(a.y-211)*.27:0;
+    const lo=28+r+tuck, hi=200-r-tuck, top=58+r, bot=250-r;
+    if(a.x<=lo){a.x=lo;a.vx=Math.abs(a.vx);}
+    if(a.x>=hi){a.x=hi;a.vx=-Math.abs(a.vx);}
+    if(a.y<=top){a.y=top;a.vy=Math.abs(a.vy);}
+    if(a.y>=bot){a.y=bot;a.vy=-Math.abs(a.vy);}
+  }
+  function step(stars,dt){
+    for(const a of stars){
+      a.x+=a.vx*dt;a.y+=a.vy*dt;a.z+=a.vz*dt;
+      if(a.z<0||a.z>1){a.z=clamp(a.z,0,1);a.vz=a.z===0?Math.abs(a.vz):-Math.abs(a.vz);}
+      walls(a);
+    }
+    for(let i=0;i<stars.length;i++)for(let j=i+1;j<stars.length;j++){
+      const a=stars[i],b=stars[j];
+      if(Math.abs(a.z-b.z)>.22)continue; // Different depths can pass in front or behind.
+      const dx=b.x-a.x,dy=b.y-a.y,min=29+4*(a.z+b.z),dist=Math.hypot(dx,dy);
+      if(dist>=min)continue;
+      const nx=dist>.001?dx/dist:1,ny=dist>.001?dy/dist:0, push=(min-dist)*.5;
+      a.x-=nx*push;a.y-=ny*push;b.x+=nx*push;b.y+=ny*push;
+      const rel=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
+      if(rel<0){const jolt=-rel*.94;a.vx-=jolt*nx;a.vy-=jolt*ny;b.vx+=jolt*nx;b.vy+=jolt*ny;}
+    }
+    for(const a of stars){
+      walls(a);
+      const speed=Math.hypot(a.vx,a.vy);
+      if(speed<7&&speed>.001){a.vx*=7/speed;a.vy*=7/speed;}
+      else if(speed<=.001){a.vx=7;a.vy=5;}
+      else if(speed>29){a.vx*=29/speed;a.vy*=29/speed;}
+    }
+  }
+  function el(tag,props={}){
+    const x=document.createElementNS(ns,tag);
+    for(const [k,v] of Object.entries(props))x.setAttribute(k,v);
+    return x;
+  }
+  function mount(svg){
+    const gems=[...svg.children].filter(e=>e.hasAttribute('data-si')||e.hasAttribute('data-td-jar-star'));
+    if(!gems.length)return null;
+    const id='td-jar-glass-clip-'+(++serial);
+    const defs=svg.querySelector('defs')||svg.insertBefore(el('defs'),svg.firstChild);
+    const cut=el('clipPath',{id});
+    cut.append(el('path',{d:'M71 50 Q31 58 28 101 L28 226 Q28 256 62 256 L166 256 Q200 256 200 226 L200 101 Q197 58 157 50 Z'}));
+    defs.append(cut);
+    const layer=el('g',{'clip-path':'url(#'+id+')','data-td-float-layer':''});
+    gems[0].before(layer);
+    const stars=gems.map((g,i)=>{
+      const old=g.getAttribute('transform')||'';
+      const coords=/translate\(\s*([\d.]+)[,\s]+([\d.]+)\)/.exec(old);
+      const angle=i*2.399+1.17;
+      layer.append(g);
+      return {g,i,x:coords?+coords[1]:72+i%3*41,y:coords?+coords[2]:113+i%4*28,z:((i*.381966+.17)%1),
+        vx:20*Math.cos(angle),vy:21*Math.sin(angle),vz:(i%2?1:-1)*(.05+(i%3)*.012),
+        tilt:i%2?1:-1,base:(i*37)%30-15};
+    });
+    const glint=el('path',{d:'M0 -8 L1.7 -1.7 L8 0 L1.7 1.7 L0 8 L-1.7 1.7 L-8 0 L-1.7 -1.7 Z',fill:'#fff9ce',stroke:'#f2a424','stroke-width':'.7','aria-hidden':'true','pointer-events':'none',opacity:'0'});
+    layer.append(glint);
+    return {stars,layer,glint,time:0,next:2.4,flash:-1,target:0,order:''};
+  }
+  function paint(state,dt){
+    state.time+=dt;
+    const {stars,layer,glint}=state;
+    step(stars,dt);
+    const order=[...stars].sort((a,b)=>a.z-b.z).map(s=>s.i);
+    if(order.join(',')!==state.order){
+      order.forEach(i=>layer.insertBefore(stars[i].g,glint));
+      state.order=order.join(',');
+    }
+    for(const a of stars){
+      const s=.8+.19*a.z, r=a.base+Math.sin(state.time*1.24+a.i)*8*a.tilt;
+      a.g.setAttribute('transform','translate('+a.x.toFixed(2)+' '+a.y.toFixed(2)+') rotate('+r.toFixed(2)+') scale('+s.toFixed(3)+')');
+    }
+    if(state.time>=state.next){
+      state.flash=state.time;
+      state.target=(state.target+3)%stars.length;
+      state.next=state.time+4.6+Math.random()*3;
+    }
+    const age=state.time-state.flash, visible=state.flash>=0&&age<.74;
+    if(visible){
+      const a=stars[state.target], scale=.55+age*1.1;
+      glint.setAttribute('transform','translate('+(a.x+13).toFixed(1)+' '+(a.y-15).toFixed(1)+') scale('+scale.toFixed(2)+')');
+      glint.setAttribute('opacity',Math.sin(age/.74*Math.PI).toFixed(2));
+    }else if(glint.getAttribute('opacity')!=='0')glint.setAttribute('opacity','0');
+  }
+  const states=new WeakMap();
+  function sync(root){
+    const wanted=root&&!document.hidden&&!reduced?.matches?[...root.querySelectorAll('#mmView:not([hidden]) .td-mm-jar svg.kv-jarsvg, #kvDockPop:not([hidden]) svg.kv-jarsvg')].filter(x=>x.getClientRects().length):[];
+    for(const svg of active.keys())if(!wanted.includes(svg))active.delete(svg);
+    for(const svg of wanted)if(!active.has(svg)){
+      let state=states.get(svg);
+      if(!state){state=mount(svg);if(state)states.set(svg,state);}
+      if(state)active.set(svg,state);
+    }
+    if(!active.size){
+      if(frame)cancelAnimationFrame(frame);
+      frame=0;previous=0;
+    }else if(!frame)frame=requestAnimationFrame(run);
+  }
+  function run(now){
+    if(!active.size||document.hidden||reduced?.matches){frame=0;previous=0;return;}
+    if(!previous)previous=now;
+    const elapsed=now-previous;
+    if(elapsed>=31){
+      previous=now;
+      const dt=Math.min(.065,elapsed/1000);
+      for(const [svg,state] of active)if(svg.isConnected)paint(state,dt);
+    }
+    frame=requestAnimationFrame(run);
+  }
+  return {sync,step};
+}
 function tdClassroomTools(){
   const zone='America/New_York', locale='en-US', TZ={timeZone:zone};
   const parts=new Intl.DateTimeFormat(locale,{...TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
@@ -286,13 +404,15 @@ function tdClassroomTools(){
       if(jar.dataset.tdJarCount!==String(n))jar.outerHTML=tdMeetingJar(n);
     }
   }
+  const jarMotion=tdJarMotionTools();
   let signalStart=null, frame=0;
   function phase(ms,start){return Math.floor(Math.max(0,ms-start)/4000)%4;}
   function tick(){
     const root=document.querySelector('#kidView:not([hidden])');
-    if(!root||document.hidden){signalStart=null;return;}
+    if(!root||document.hidden){signalStart=null;jarMotion.sync(null);return;}
     const t=read();
     syncMorning(root,t);
+    jarMotion.sync(root);
     for(const clock of root.querySelectorAll('[data-td-class-clock]')){
       if(clock.textContent!==t.time){clock.textContent=t.time;clock.dateTime=t.iso;}
     }
@@ -1187,7 +1307,7 @@ function patchPage(html){
       const n=Math.floor(Math.max(0,Math.min(10,Number(count)||0)));
       const svg=typeof jarSVG==='function'?jarSVG(n,-1)
         .replace(/kvGlass|kvStarG/g,x=>'tdMeeting'+x)
-        .replace(/ data-si="\d+"/g,''):'';
+        .replace(/ data-si="(\d+)"/g,' data-td-jar-star="$1"'):'';
       return '<button class="td-mm-jar-open" type="button" data-kv-dock="jar" data-td-jar-count="'+n+'" aria-label="Open Star Jar: '+n+' out of 10 stars">'+svg+'<b>'+n+'/10</b></button>';
     }
     if(routine){
@@ -1233,7 +1353,7 @@ function patchPage(html){
   const article=s.match(/<section class="kv-card kv-c-lemon kv-span2"><h2>[^<]*Morning Work<\/h2>[\s\S]*?<\/section>/);
   return article?s.replace("${dayNo ? `"+article[0]+"` : ''}",""):s;
 });
-  const displayInit='<style>html{background:#e1e9f4}</style><script>const tdClassroom=('+tdClassroomTools.toString()+')();const tdDisplay=('+tdDisplayTools.toString()+')();const tdAnchor=('+tdAnchorWindows.toString()+')();const tdExitScene=('+tdExitSceneTools.toString()+')();const tdPetStage=('+tdPetStageTools.toString()+')();</'+'script>';
+  const displayInit='<style>html{background:#e1e9f4}</style><script>const tdJarMotionTools='+tdJarMotionTools.toString()+';const tdClassroom=('+tdClassroomTools.toString()+')();const tdDisplay=('+tdDisplayTools.toString()+')();const tdAnchor=('+tdAnchorWindows.toString()+')();const tdExitScene=('+tdExitSceneTools.toString()+')();const tdPetStage=('+tdPetStageTools.toString()+')();</'+'script>';
   if (/<\/head>/i.test(html)) html=html.replace(/<\/head>/i,()=>'<style>'+tdDisplayCss()+tdClassroomCss()+tdAnchorCss()+tdExitSceneCss()+tdLexiaCss()+tdPetStageCss()+'</style></head>');
   if(/<head[^>]*>/i.test(html)) html=html.replace(/<head[^>]*>/i,a=>a+displayInit);
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+installClassNewsletter.toString()+')(() => typeof data === "undefined" ? null : data);</'+'script></body>');
