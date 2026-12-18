@@ -212,9 +212,9 @@ function tdDisplayTools(){
   let lastFrame='';
   function classSignature(){
     if(typeof ymd!=='function'||typeof SCHEDULE==='undefined'||typeof extrasFor!=='function')return '';
-    const now=new Date(), y=ymd(now), t=now.getHours()*60+now.getMinutes();
+    const now=tdClassroom.read(), y=now.k, t=now.live?now.min:-1;
     const mins=x=>{const n=String(x||'').split(':').map(Number);return n.length===2?n[0]*60+n[1]:NaN;};
-    const sign=[y,now.getHours()<12?0:now.getHours()<17?1:2,
+    const sign=[y,now.hr<12?0:now.hr<17?1:2,
       ...[...SCHEDULE,...extrasFor(y).filter(s=>KID_KEEP_EXTRAS.includes(s.name))].map(s=>{
         const a=mins(s.start), b=s.end?mins(s.end):a+10;return t<a?'before':t<b?'now':'done';
       })].join('|');
@@ -234,6 +234,91 @@ function tdDisplayTools(){
   queue();
   return {bounds,measure,place,stacked,updateAvailable,heartbeat,stampClass};
 }
+function tdClassroomTools(){
+  const zone='America/New_York', locale='en-US', TZ={timeZone:zone};
+  const parts=new Intl.DateTimeFormat(locale,{...TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const label=new Intl.DateTimeFormat(locale,{...TZ,hour:'numeric',minute:'2-digit',hour12:true});
+  const dayLabel=new Intl.DateTimeFormat(locale,{...TZ,weekday:'long',month:'long',day:'numeric'});
+  const previewLabel=new Intl.DateTimeFormat(locale,{timeZone:'UTC',weekday:'long',month:'long',day:'numeric'});
+  let offset=0, checked=0, pending=false;
+  function read(ms=Date.now()+offset, preview=window.VIEW_DAY){
+    const real=new Date(ms), p={};
+    parts.formatToParts(real).forEach(v=>{p[v.type]=v.value;});
+    const actual=p.year+'-'+p.month+'-'+p.day, hr=Number(p.hour)%24, min=hr*60+Number(p.minute);
+    const k=preview||actual, live=!preview||preview===actual;
+    const date=live?dayLabel.format(real):previewLabel.format(new Date(k+'T12:00:00Z'))+' (preview)';
+    return {k,hr,min,dow:new Date(k+'T12:00:00Z').getUTCDay(),live,date,time:label.format(real)+' ET',iso:real.toISOString()};
+  }
+  let signalStart=null, frame=0;
+  function phase(ms,start){return Math.floor(Math.max(0,ms-start)/4000)%4;}
+  function tick(){
+    const root=document.querySelector('#kidView:not([hidden])');
+    if(!root||document.hidden){signalStart=null;return;}
+    const t=read();
+    for(const clock of root.querySelectorAll('[data-td-class-clock]')){
+      if(clock.textContent!==t.time){clock.textContent=t.time;clock.dateTime=t.iso;}
+    }
+    const light=root.querySelector('#mmView:not([hidden]) .ex-tl');
+    if(light){
+      const n=Date.now();
+      if(signalStart===null||signalStart>n)signalStart=n;
+      const phaseNow=phase(n,signalStart);
+      for(let i=0;i<light.children.length;i++)light.children[i].classList.toggle('td-lamp-on',i===phaseNow);
+    }else signalStart=null;
+    const mm=root.querySelector('#mmView:not([hidden]) .mm-sched');
+    if(mm)for(const row of mm.querySelectorAll('[data-td-start]')){
+      const active=t.live&&t.min>=+row.dataset.tdStart&&t.min<+row.dataset.tdEnd;
+      row.classList.toggle('now',active);row.classList.toggle('done',t.live&&t.min>=+row.dataset.tdEnd);
+      const badge=row.querySelector('.mm-now');
+      if(active&&!badge){const b=document.createElement('span');b.className='mm-now';b.textContent='NOW!';row.append(b);}
+      else if(!active&&badge)badge.remove();
+    }
+  }
+  function queue(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;tick();});}
+  async function calibrate(force=false){
+    if(pending||document.hidden||location.protocol!=='https:'||(!force&&Math.abs(Date.now()-checked)<120000))return;
+    pending=true;const start=Date.now();checked=start;
+    try{
+      const u=new URL('manifest.json',location.href);
+      u.searchParams.set('clock',String(start)+'-'+Math.random().toString(36).slice(2,9));
+      const r=await fetch(u.href,{method:'HEAD',cache:'no-store',credentials:'omit'});
+      const end=Date.now(), header=Date.parse(r.headers.get('Date')||''), age=Number(r.headers.get('Age')||0);
+      if(r.ok&&Number.isFinite(header)&&header>=Date.UTC(2025,0,1)&&age===0&&end>=start&&end-start<=4000){
+        offset=header+500-(start+end)/2;queue();
+      }
+    }catch(_){}finally{pending=false;}
+  }
+  document.addEventListener('DOMContentLoaded',()=>{
+    const kv=document.getElementById('kidView');
+    if(kv)new MutationObserver(queue).observe(kv,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+    queue();calibrate();
+  },{once:true});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){queue();calibrate();}});
+  window.addEventListener('pageshow',()=>{queue();calibrate();});
+  window.addEventListener('online',()=>calibrate(true));
+  setInterval(tick,250);setInterval(calibrate,300000);
+  return {read,phase};
+}
+function tdClassroomCss(){
+  return `
+#kidView .td-school-clock{display:inline-block;background:#18243d;color:#fff;text-shadow:none;border:1px solid #9fafca;border-radius:.45em;padding:.12em .4em;margin-inline-start:.45em;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+#mmView .mm-date{white-space:normal}
+#kidView .ex-tl .ex-lamp,#kidView .ex-tl .ex-lw,#kidView .ex-tl .ex-arr,#kidView .ex-tl .ex-words{animation:none!important}
+#kidView .ex-tl .ex-lamp{background:#30374b;box-shadow:inset 0 0 0 .14em #000,0 0 0 .14em #77839b}
+#kidView .ex-tl .ex-lw{color:#eef3ff}
+#kidView .ex-tl .ex-arr{fill:#819d8d}
+#kidView .ex-tl .td-lamp-on .ex-lamp{box-shadow:inset 0 0 0 .1em #000,0 0 0 .16em #fff,0 0 .7em .2em #fff}
+#kidView .ex-tl .td-lamp-on:nth-child(1) .ex-lamp{background:#b82032}
+#kidView .ex-tl .td-lamp-on:nth-child(2) .ex-lamp{background:#ffcb43}
+#kidView .ex-tl .td-lamp-on:nth-child(3) .ex-lamp{background:#41ee81}
+#kidView .ex-tl .td-lamp-on .ex-lamp.ex-arrow{background:#123a25}
+#kidView .ex-tl .td-lamp-on .ex-arr{fill:#65ffa0}
+#kidView .ex-tl .td-lamp-on:nth-child(2) .ex-lw,#kidView .ex-tl .td-lamp-on:nth-child(3) .ex-lw{color:#141b2b}
+#kidView .ex-tl .td-lamp-on .ex-words{color:#fff}
+#kidView .ex-tl .td-lamp-on .ex-words b{text-decoration:underline}
+`;
+}
+
 function patchPage(html){
   const replace=(s,a,b)=>{if(!s.includes(a))throw new Error('Teacher Desk recovery source mismatch: '+a.slice(0,70));return s.replace(a,b);};
   const patchScript=(s,name,fn)=>{
@@ -280,16 +365,26 @@ function patchPage(html){
   optional('sync.js',s=>s.replace('} catch (e) { location.reload(); }','} catch (e) { console.warn("Teacher Desk could not redraw after sync; the current tab was kept open."); }'));
   optional('kidview.js',s=>s
     .replace("function renderKidView() {","function renderKidView() {\n  tdDisplay.stampClass();")
+    .replace("const now = new Date(), k = ymd(now), info = CAL[k], school = info && info.kind !== 'closed';",
+      "const now = tdClassroom.read(), k = now.k, info = CAL[k], school = info && info.kind !== 'closed';")
+    .replace("const hr = now.getHours(), hello", "const hr = now.hr, hello")
+    .replace("const date = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });","const date = now.date;")
+    .replace("const nowMin = hr * 60 + now.getMinutes();","const nowMin = now.live ? now.min : -1;")
+    .replace("const sb = SKILL_BUILDER[now.getDay()];","const sb = SKILL_BUILDER[now.dow];")
+    .replace("const t = ymd(now), pd =","const t = k, pd =")
+    .replace('<p class="kv-date">${date}', '<p class="kv-date">${date}<time class="td-school-clock" data-td-class-clock title="Newport News local time"></time>')
     .replace("const x = Math.max(0, Math.min(window.innerWidth - 120, e.clientX - drag.dx)), y = Math.max(0, Math.min(window.innerHeight - 60, e.clientY - drag.dy));",
       "const r = drag.box.getBoundingClientRect(); const {x,y}=tdDisplay.bounds(e.clientX-drag.dx,e.clientY-drag.dy,r.width,r.height);")
     .replace("if (r && !r.hidden && !kvDock && !(typeof kvSpinning", "if (r && !r.hidden && !document.documentElement.classList.contains('mm-on') && !kvDock && !(typeof kvSpinning")
     .replace(")) renderKidView(); }, 60000);", ")) tdDisplay.heartbeat(renderKidView); }, 15000);"));
   optional('meeting.js',s=>s
+    .replace('<div class="mm-date">${esc(date)}','<div class="mm-date">${esc(date)}<time class="td-school-clock" data-td-class-clock title="Newport News local time"></time>')
+    .replace('"><span class="mm-t">','" data-td-start="${mins(s.start)}" data-td-end="${end}"><span class="mm-t">')
     .replace("const W = innerWidth, H = Math.max(1, innerHeight - top);","const W = Math.max(1,box.clientWidth||innerWidth), H = Math.max(1,box.clientHeight||innerHeight-top);")
     .replace("const tall = W / H < 1.25; r.classList.toggle('mm-tall', tall);","const tall=tdDisplay.stacked(W,H); r.classList.toggle('mm-tall',tall);"));
   optional('vocabticker.js',s=>s.replace("if (on) { t.style.zoom = (innerWidth / (innerWidth / innerHeight < 1.25 ? 1000 : 1920)).toFixed(3); t._mmz = true; } else if (t._mmz) { t.style.zoom = ''; t._mmz = false; }","if (t._mmz) { t.style.zoom = ''; t._mmz = false; }"));
-  const displayInit='<style>html{background:#e1e9f4}</style><script>const tdDisplay=('+tdDisplayTools.toString()+')();</'+'script>';
-  if (/<\/head>/i.test(html)) html=html.replace(/<\/head>/i,()=>'<style>'+tdDisplayCss()+'</style></head>');
+  const displayInit='<style>html{background:#e1e9f4}</style><script>const tdClassroom=('+tdClassroomTools.toString()+')();const tdDisplay=('+tdDisplayTools.toString()+')();</'+'script>';
+  if (/<\/head>/i.test(html)) html=html.replace(/<\/head>/i,()=>'<style>'+tdDisplayCss()+tdClassroomCss()+'</style></head>');
   if(/<head[^>]*>/i.test(html)) html=html.replace(/<head[^>]*>/i,a=>a+displayInit);
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+installClassNewsletter.toString()+')(() => typeof data === "undefined" ? null : data);</'+'script></body>');
   return html;
