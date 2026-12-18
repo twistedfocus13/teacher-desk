@@ -117,6 +117,8 @@ function installClassNewsletter() {
   const MENU='https://www.nn.k12.va.us/cns/menus/';
   const KEY='td-class-newsletter-v1';
   const FOOT='Prepared with help from ChatGPT.';
+  const DOJO='Please check ClassDojo daily for class updates.';
+  const isDojoReminder=s=>/class\s*dojo/i.test(s)&&/\b(?:daily|every day|each day)\b/i.test(s)&&/\b(?:check|look|open|read)\b/i.test(s);
   const SUB={reading:'Reading',writing:'Writing',va:'Virginia Studies',math:'Math'};
   const events=[
     ['2026-12-21','2027-01-01','Winter Break: no school',true],
@@ -294,7 +296,7 @@ function installClassNewsletter() {
       ['📚 Learning',school?[...skills,...(home.length?['Try it at home',...home]:[])]:[]],
       ['📝 Tests & quizzes',school?(tests.length?tests:['No tests or quizzes are listed in the plan yet.']):['No tests or quizzes this week.']],
       ['⭐ Classroom spotlight',[...(star?['Star Jar',star]:[]),...(celebrations.length?['Class celebrations',...celebrations]:[])]],
-      ['🗓 School notes',['Quarter update',quarterLine(start),...(upcoming.length?['Important dates',...upcoming]:[]),'School lunch',...(school?[...lunches,...(lunches.length<school?['See the NNPS school menu: '+MENU]:[])]:['No school lunch this week.'])]],
+      ['🗓 School notes',['Quarter update',quarterLine(start),DOJO,...(upcoming.length?['Important dates',...upcoming]:[]),'School lunch',...(school?[...lunches,...(lunches.length<school?['See the NNPS school menu: '+MENU]:[])]:['No school lunch this week.'])]],
     ];
     const out=['Ms. Saunders’s Fourth Grade Newsletter','Week of '+range(start,end),'','Hi families!'];
     if(!school)out.push('','There is no school this week. The return date is listed below.');
@@ -390,6 +392,13 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     if(i>=0)sections[3].rows.splice(i+1,0,payload.quarter);
     else sections[3].rows.unshift({sub:'Quarter update'},payload.quarter);
   }
+  // Keep a standing reminder even when printing a saved draft from before it was added.
+  const noteRows=sections[3].rows;
+  if(!noteRows.some(r=>typeof r==='string'&&isDojoReminder(r))){
+    const i=noteRows.findIndex(r=>r?.sub==='Quarter update');
+    const at=i<0?0:Math.min(noteRows.length,i+1+(typeof noteRows[i+1]==='string'?1:0));
+    noteRows.splice(at,0,DOJO);
+  }
   const jar=payload.jar?.hex&&/^[0-9A-F]+$/i.test(payload.jar.hex)?payload.jar:null;
   const isTally=s=>/^Our class Star Jar has \d+ of \d+ stars?\.?$/i.test(s)||/^Star Jar (?:total|tally)\s*:/i.test(s);
   const celebrationIndex=sections[2].rows.findIndex(r=>r?.sub==='Class celebrations');
@@ -443,34 +452,73 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     poly([[x,y-10],[x+8,y-8],[x,y-7]],'#E67A42');
     circle(x,y+6,1.25,colors.ink);circle(x,y+11,1.25,colors.ink);
   }
+  function paw(x,y,s,c,tilt=1){
+    circle(x-6*s*tilt,y-2*s,2.05*s,c);
+    circle(x-2.6*s*tilt,y-5.3*s,2.45*s,c);
+    circle(x+2.1*s*tilt,y-5.7*s,2.35*s,c);
+    circle(x+6*s*tilt,y-3.3*s,2.05*s,c);
+    circle(x-2.2*s*tilt,y+2.8*s,3.25*s,c);
+    circle(x+2.1*s*tilt,y+2.4*s,3.35*s,c);
+    circle(x,y+4.3*s,3.25*s,c);
+  }
+  function supplies(x,y,kind,s,c){
+    const xy=(a,b)=>[x+a*s,y+b*s],stroke=(a,b,d,e)=>segment(...xy(a,b),...xy(d,e),c,1*s);
+    if(kind==='pencil'){
+      poly([xy(-5,7),xy(-5,3),xy(3,-7),xy(6,-4),xy(-2,6)],c);
+      stroke(-4,5,4,-5);
+      circle(...xy(4.4,-6),1.7*s,c);
+    }else if(kind==='book'){
+      rounded(...xy(-6,-7),12*s,14*s,2*s,c);
+      const q='#FFF8E9';
+      segment(...xy(-3,-5),...xy(-3,4),q,.75*s);
+      segment(...xy(-1,-3),...xy(4,-3),q,.8*s);
+      segment(...xy(-1,0),...xy(3,0),q,.8*s);
+    }else{
+      poly([xy(-6,-5),xy(-3,-7),xy(6,5),xy(3,7)],c);
+      for(const [a,b] of [[-3,-4],[-1,-1],[1,2],[3,5]])
+        segment(...xy(a,b),...xy(a+1,b-1),'#FFF8E9',.65*s);
+    }
+  }
+  function borderArt(){
+    // All silhouettes are kept in the gutter, outside the reading columns.
+    const lc='#EADDCF',rc='#DFE6E4',warm='#F0DECC',cool='#DCE5EA';
+    segment(27,23,27,769,'#E9DECF',.8);segment(585,23,585,769,'#E9DECF',.8);
+    for(const [x,ys,pal] of [[15,[69,152,242,332,426,520,612,706],lc],[597,[99,187,279,371,464,552,646,736],rc]]){
+      for(const [i,y] of ys.entries()){
+        if(i%2===0)paw(x-((i%4===0)?1:-1),y,.9,pal,x<100?1:-1);
+        else supplies(x,y,['pencil','book','ruler'][Math.floor(i/2)%3],1,x<100?warm:cool);
+      }
+    }
+    paw(17,29,.62,cool);paw(594,765,.62,warm,-1);
+  }
   function begin(){
-    P={ops:[],links:[]};pages.push(P);rect(0,0,W,H,colors.paper);
+    P={ops:[],links:[]};pages.push(P);rect(0,0,W,H,colors.paper);borderArt();
     if(pages.length===1){
       text('HIDENWOOD ELEMENTARY',L,36,9,true,colors.ink);
       const kicker='MS. SAUNDERS  /  4TH GRADE';
       text(kicker,R-width(kicker,9,true),36,9,true,colors.ink);
       const base='Ms. Saunders’s Fourth Grade Newsletter';
       const heads=title===base?['The Fourth Grade','Winter Herald']:wrap(title,390,28,true);
-      const hh=21+heads.length*34;
-      rect(L,47,R-L,hh,'#F7BD54');
+      const hh=13+heads.length*32;
+      rounded(L,47,R-L,hh,9,'#F7BD54');
       sparkle(L+28,47+hh/2,13,colors.ink);
       sparkle(R-27,47+hh/2,12,colors.ink);
       flake(L+62,66,7,'#FFF4CC');flake(R-60,65,7,'#FFF4CC');
       flake(L+59,47+hh-19,4,'#FFF4CC');flake(R-59,47+hh-20,5,'#FFF4CC');
-      for(let i=0;i<heads.length;i++)display(heads[i],(W-heads[i].length*19.2)/2,83+i*34,32);
-      const start=47+hh+10,bands=wrap(date,R-L-90,14.2,true),bh=Math.max(32,bands.length*17+12);
+      for(let i=0;i<heads.length;i++)display(heads[i],(W-heads[i].length*19.2)/2,78+i*32,32);
+      const start=47+hh+9,bands=wrap(date,R-L-90,14.2,true),bh=Math.max(32,bands.length*17+12);
       rounded(L,start,R-L,bh,16,'#A9D5F5');
       bands.forEach((v,i)=>text(v,(W-width(v,14.2,true))/2,start+21+i*17,14.2,true,colors.ink));
       flake(L+19,start+bh/2,6,'#245E89');flake(R-19,start+bh/2,6,'#245E89');
-      y=start+bh+14;
+      y=start+bh+11;
     }else{
-      rect(L,26,R-L,30,'#F7BD54');
+      rounded(L,26,R-L,30,8,'#F7BD54');
       display('The Fourth Grade Winter Herald',L+12,46,15);
       for(const [i,v] of wrap(date,R-L,11,true).entries())text(v,L,75+i*14,11,true,colors.ink);
       line(L,84,R,colors.border);y=99;
     }
   }
-  const bottom=739;
+  const bottom=741;
   function link(label,url,x,baseline){ruled(label,x,baseline,BODY,colors.accent);P.links.push({url,x,baseline,w:width(label,BODY,true)});}
   function para(s){
     const rows=wrap(s,R-L);
@@ -499,7 +547,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
       const rows=[...c.lesson.flatMap(t=>wrap(t,w-12,11.2).map(v=>({v}))),...c.practice.flatMap(t=>wrap('At home: '+t,w-12,11.2,true).map((v,i)=>({v,home:i===0})))];
       for(let k=0;k<rows.length;k+=8){
         const lines=rows.slice(k,k+8);
-        content.push({subject:c.label+(k?' (cont.)':''),lines,h:23+lines.length*13.6,gap:3,palette});
+        content.push({subject:c.label+(k?' (cont.)':''),lines,h:23+lines.length*13.6,gap:2,palette});
       }
     }
     for(const t of misc)for(const v of wrap(t,w))content.push({v,gap:3});
@@ -512,13 +560,17 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
   function rows(s,w){
     if(s===sections[0])return learningRows(s.rows,w);
     return (s.rows.length?s.rows:['No update this week.']).flatMap((item,i)=>{
-    if(item?.graphic)return [{graphic:true,h:68,gap:1}];
+    if(item?.graphic)return [{graphic:true,h:63,gap:1}];
     if(item?.bubble){
       const split=wrap(item.bubble,w-34,BODY,true);
       return split.reduce((out,v,i)=>{if(i%3===0)out.push({bubble:[],h:9,gap:4});const b=out.at(-1);b.bubble.push(v);b.h+=LH;return out;},[]);
     }
     if(item?.celebrate)return wrap(item.celebrate,w-16).map((v,j)=>({v,confetti:j===0,gap:j===0?3:0,indent:14}));
     if(typeof item==='object'&&item?.sub)return [{v:item.sub,bold:true,chip:s===sections[3],gap:i?5:0}];
+    if(s===sections[3]&&typeof item==='string'&&isDojoReminder(item)){
+      // A compact, readable callout rather than another card style or footer.
+      return wrap(item,w-19,BODY,true).reduce((out,v,i)=>{if(i%4===0)out.push({dojo:[],h:7,gap:4});const r=out.at(-1);r.dojo.push(v);r.h+=LH;return out;},[]);
+    }
     if(s===sections[1]&&typeof item==='string'){
       const m=item.match(/^([^:]{3,33}):\s*(.+)$/);
       if(m){
@@ -535,9 +587,9 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     return wrap(str,w,BODY,isQuarter||isTally||!!dateLead).map((x,j)=>({v:x,quarter:isQuarter||isTally,dateLead:j===0?dateLead:'',gap:i&&j===0?4:0}));
 
   });}
-  const cardH=rr=>55+rr.reduce((n,l)=>n+(l.h||LH)+l.gap,0);
+  const cardH=rr=>53+rr.reduce((n,l)=>n+(l.h||LH)+l.gap,0);
   function drawCard(s,rr,x,top,ww,h,cont=false){
-    rounded(x,top,ww,h,6,s.tone);
+    rounded(x,top,ww,h,9,s.tone);
     rounded(x+11,top+9,ww-22,16,8,s.badge);
     text(s.label,x+18,top+20,9,true,s.accent);
     if(s.title==='Learning')snowFriend(x+ww-31,top+38);
@@ -553,7 +605,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
       rect(x+ww-38,top+43,16,3,'#FFFFFF');
       flake(x+ww-30,top+37,4,'#713D61');
     }
-    let b=top+59;
+    let b=top+58;
     let j=0;
     for(const r of rr){
       b+=r.gap;
@@ -570,6 +622,10 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
             text(v.slice(lead.length),x+18+width(lead,11.2,true),at,11.2,false,colors.body);
           }else text(v,x+18,at,11.2,false,colors.body);
         });
+      }else if(r.dojo){
+        rounded(x+12,b-10,ww-24,r.h-2,8,'#F7FCEE');
+        paw(x+23,b-3,.65,'#548967');
+        r.dojo.forEach((v,k)=>text(v,x+34,b+1+k*LH,BODY,true,s.accent));
       }else if(r.sticker){
         const odd=j++%2!==0,c=odd?'#FBDCED':'#FFF9DD';
         rounded(x+12,b-11,ww-24,r.h-3,odd?14:5,c);
@@ -582,9 +638,9 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
         r.lines.forEach((v,k)=>text(v,x+36,b+22+14*k,12,true,colors.ink));
       }else if(r.graphic){
         const gx=x+ww/2;
-        rounded(x+14,b-9,ww-28,60,18,'#FFF2F6');
+        rounded(x+14,b-9,ww-28,55,16,'#FFF2F6');
         if(jar){
-          const k=Math.min((ww-72)/jar.w,54/jar.h),rw=jar.w*k,rh=jar.h*k;
+          const k=Math.min((ww-72)/jar.w,49/jar.h),rw=jar.w*k,rh=jar.h*k;
           P.ops.push('q '+num(rw)+' 0 0 '+num(rh)+' '+num(gx-rw/2)+' '+num(H-(b-6)-rh)+' cm /Jar Do Q');
           P.hasJar=true;
         }else{
@@ -625,7 +681,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
   const layout=[[2,0],[1,3]];
   if(bottom-y<275)begin();
   const rem=sections.map((section,i)=>rows(section,([2,1].includes(i)?left:right)-26));
-  const gap=G, usable=bottom-y-gap-(sign.length?20:0);
+  const gap=G, usable=bottom-y-gap-(sign.length?26:0);
   const ideal=layout.map(([a,b])=>Math.max(cardH(rem[a]),cardH(rem[b])));
   let caps=ideal;
   if(ideal[0]+ideal[1]>usable){
@@ -634,7 +690,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     caps=[first,Math.max(90,usable-first)];
   }
   const take=(list,max)=>{
-    let h=55,n=0;
+    let h=53,n=0;
     for(const r of list){const step=(r.h||LH)+r.gap;if(h+step>max)break;h+=step;n++;}
     // Avoid stranding a subheading without its text.
     if(n>1&&list[n-1]?.bold&&list[n])n--;
@@ -644,7 +700,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     const [i,j]=layout[row],a=take(rem[i],caps[row]),b=take(rem[j],caps[row]),h=Math.max(cardH(a),cardH(b));
     drawCard(sections[i],a,L,y,left,h);
     drawCard(sections[j],b,L+left+gap,y,right,h);
-    y+=h+gap;
+    y+=h+(row===0?gap:5);
   }
   for(const i of layout.flat()){
     const leftColumn=[2,1].includes(i),x=leftColumn?L:L+left+gap,w=leftColumn?left:right;
@@ -656,7 +712,25 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
       y+=cardH(a)+gap;
     }
   }
-  if(sign.length)para(sign.join(' '));
+  function signOff(parts){
+    if(!parts.length)return;
+    const name=parts.at(-1);
+    if(!/^Ms\.?\s+Saunders$/i.test(name)){para(parts.join(' '));return;}
+    if(y+23>bottom)begin();
+    const lead=parts.slice(0,-1).join(' '), base=y+16;
+    if(lead)text(lead,L,base,11.15,false,colors.body);
+    const x=L+(lead?width(lead,11.15)+10:0), c='#314D75';
+    // Dancing Script letter outlines, copyright 2016 The Dancing Script Project Authors.
+    // The output uses only the outlines for this short sign-off, not a signature image.
+    const lettering="-0.21 -2.18 m -0.12 -1.93 0.14 -1.35 0.55 -0.43 c 0.97 0.49 1.53 1.71 2.24 3.23 c 2.94 4.75 3.76 6.53 4.69 8.57 c 5.63 10.61 6.67 12.88 7.79 15.36 c 7.85 15.49 7.91 15.64 7.95 15.8 c 8.0 15.96 8.02 16.11 8.02 16.24 c 8.02 16.41 7.97 16.55 7.87 16.66 c 7.77 16.77 7.57 16.82 7.26 16.82 c 6.56 16.82 5.99 16.6 5.54 16.16 c 5.1 15.72 4.77 15.18 4.56 14.55 c 4.34 13.91 4.24 13.28 4.24 12.65 c 4.24 12.5 4.24 12.33 4.26 12.15 c 4.27 11.98 4.29 11.78 4.32 11.57 c 3.95 11.57 3.64 11.69 3.4 11.92 c 3.16 12.16 2.98 12.45 2.85 12.8 c 2.73 13.15 2.67 13.48 2.67 13.78 c 2.67 14.32 2.82 14.84 3.13 15.34 c 3.44 15.84 3.84 16.29 4.33 16.7 c 4.82 17.1 5.37 17.42 5.97 17.65 c 6.57 17.88 7.16 18.0 7.75 18.0 c 8.34 18.0 8.85 17.83 9.27 17.5 c 9.69 17.17 10.01 16.57 10.23 15.7 c 10.45 14.84 10.56 13.59 10.56 11.96 c 10.56 10.89 10.52 9.8 10.45 8.67 c 10.37 7.55 10.3 6.48 10.21 5.47 c 10.13 4.46 10.08 3.57 10.07 2.82 c 10.39 3.82 10.79 4.87 11.28 5.99 c 11.78 7.11 12.31 8.22 12.88 9.33 c 13.45 10.43 14.02 11.47 14.58 12.45 c 15.14 13.43 15.64 14.28 16.09 15.0 c 16.54 15.73 16.88 16.27 17.11 16.61 c 17.34 16.97 17.55 17.24 17.73 17.42 c 17.9 17.6 18.15 17.69 18.45 17.69 c 18.68 17.69 19.02 17.61 19.47 17.45 c 19.33 17.13 19.15 16.64 18.95 15.98 c 18.75 15.32 18.53 14.53 18.31 13.64 c 18.05 12.63 17.8 11.52 17.54 10.3 c 17.29 9.08 17.06 7.85 16.85 6.6 c 16.64 5.35 16.48 4.17 16.35 3.06 c 16.22 1.94 16.16 0.97 16.16 0.15 c 16.16 -0.27 16.18 -0.59 16.22 -0.83 c 16.26 -1.07 16.31 -1.28 16.38 -1.46 c 16.45 -1.64 16.53 -1.88 16.62 -2.18 c 15.95 -2.18 15.43 -2.07 15.08 -1.86 c 14.72 -1.66 14.49 -1.32 14.37 -0.87 c 14.25 -0.41 14.19 0.2 14.19 0.95 c 14.19 2.84 14.42 4.83 14.86 6.94 c 15.31 9.04 15.83 11.22 16.42 13.46 c 15.95 12.81 15.46 12.02 14.95 11.1 c 14.44 10.17 13.94 9.19 13.45 8.16 c 12.95 7.12 12.49 6.09 12.04 5.07 c 11.6 4.05 11.2 3.11 10.86 2.25 c 10.52 1.38 10.25 0.66 10.06 0.08 c 9.93 0.03 9.83 -0.0 9.78 -0.02 c 9.73 -0.03 9.66 -0.04 9.58 -0.04 c 9.03 -0.04 8.68 0.29 8.53 0.95 c 8.38 1.61 8.3 2.52 8.3 3.68 c 8.3 4.34 8.31 5.07 8.33 5.86 c 8.36 6.66 8.39 7.48 8.43 8.31 c 8.46 9.15 8.49 9.97 8.52 10.78 c 8.54 11.59 8.55 12.34 8.55 13.03 c 8.55 13.3 8.55 13.56 8.54 13.8 c 8.53 14.04 8.53 14.27 8.52 14.49 c 7.24 11.5 6.15 8.94 5.27 6.82 c 4.39 4.7 3.64 2.98 3.03 1.66 c 2.41 0.33 1.85 -0.64 1.35 -1.25 c 0.85 -1.87 0.33 -2.18 -0.21 -2.18 c h 22.69 -1.28 m 21.87 -1.28 21.22 -1.1 20.72 -0.76 c 20.23 -0.42 19.87 0.01 19.66 0.53 c 19.45 1.05 19.35 1.57 19.35 2.11 c 19.35 2.6 19.42 2.97 19.55 3.24 c 19.68 3.51 19.85 3.7 20.05 3.83 c 20.24 3.96 20.43 4.06 20.61 4.12 c 20.78 4.19 20.91 4.26 20.99 4.34 c 21.43 4.81 21.86 5.33 22.3 5.91 c 22.73 6.49 23.11 7.13 23.43 7.82 c 23.43 8.08 l 23.43 8.74 23.54 9.2 23.76 9.47 c 23.98 9.74 24.23 9.88 24.51 9.88 c 24.69 9.88 24.82 9.83 24.91 9.74 c 24.99 9.65 25.04 9.54 25.05 9.42 c 25.05 9.33 25.03 9.21 24.99 9.06 c 24.94 8.91 24.92 8.72 24.92 8.47 c 24.92 7.95 25.04 7.38 25.28 6.74 c 25.51 6.09 25.75 5.42 25.98 4.7 c 26.21 3.99 26.33 3.25 26.33 2.5 c 26.33 2.29 26.32 2.1 26.3 1.92 c 26.28 1.75 26.26 1.58 26.22 1.42 c 26.75 1.54 27.27 1.82 27.78 2.26 c 28.28 2.7 28.76 3.36 29.22 4.24 c 29.5 4.01 l 29.19 3.07 28.72 2.33 28.11 1.78 c 27.5 1.23 26.81 0.89 26.02 0.76 c 25.75 0.07 25.32 -0.44 24.72 -0.78 c 24.12 -1.11 23.45 -1.28 22.69 -1.28 c h 22.58 -0.24 m 22.88 -0.24 23.17 -0.16 23.47 0.0 c 23.77 0.16 24.0 0.43 24.17 0.81 c 23.48 0.95 22.87 1.22 22.32 1.61 c 21.77 2.01 21.35 2.4 21.06 2.81 c 20.79 2.77 20.66 2.52 20.66 2.08 c 20.66 1.52 20.82 0.99 21.15 0.5 c 21.48 0.01 21.95 -0.24 22.58 -0.24 c h 24.35 1.46 m 24.39 1.59 24.41 1.74 24.42 1.9 c 24.43 2.07 24.43 2.22 24.43 2.35 c 24.42 3.1 24.32 3.86 24.14 4.6 c 23.95 5.35 23.77 6.09 23.6 6.83 c 23.28 6.29 22.92 5.71 22.51 5.12 c 22.1 4.53 21.72 4.05 21.36 3.68 c 21.62 3.2 22.01 2.76 22.53 2.34 c 23.05 1.92 23.66 1.63 24.35 1.46 c h 30.16 -0.25 m 29.81 -0.25 29.55 -0.16 29.39 0.02 c 29.22 0.2 29.14 0.4 29.14 0.63 c 29.14 0.81 29.22 1.0 29.38 1.19 c 29.54 1.39 29.75 1.55 29.99 1.68 c 30.23 1.8 30.46 1.87 30.68 1.87 c 30.87 1.87 31.04 1.82 31.21 1.72 c 31.37 1.61 31.46 1.42 31.46 1.14 c 31.46 1.0 31.4 0.82 31.3 0.6 c 31.19 0.37 31.04 0.18 30.85 0.01 c 30.65 -0.16 30.42 -0.25 30.16 -0.25 c h 46.55 -2.18 m 45.6 -2.18 44.7 -2.01 43.84 -1.68 c 42.99 -1.35 42.29 -0.84 41.76 -0.17 c 41.22 0.51 40.96 1.36 40.96 2.37 c 40.96 3.27 41.15 3.97 41.53 4.46 c 41.92 4.96 42.4 5.31 42.97 5.51 c 43.54 5.71 44.1 5.81 44.63 5.81 c 44.12 5.27 43.73 4.7 43.47 4.1 c 43.21 3.51 43.07 2.93 43.07 2.38 c 43.07 1.8 43.22 1.25 43.5 0.75 c 43.79 0.24 44.22 -0.16 44.8 -0.48 c 45.38 -0.79 46.1 -0.95 46.97 -0.95 c 47.71 -0.95 48.45 -0.82 49.16 -0.56 c 49.87 -0.3 50.46 0.09 50.92 0.59 c 51.37 1.1 51.6 1.74 51.6 2.51 c 51.6 3.2 51.41 3.8 51.03 4.29 c 50.64 4.79 50.15 5.24 49.54 5.63 c 48.93 6.02 48.3 6.4 47.62 6.76 c 46.95 7.12 46.31 7.51 45.7 7.93 c 45.1 8.34 44.6 8.82 44.22 9.36 c 43.83 9.91 43.64 10.56 43.64 11.33 c 43.64 12.01 43.81 12.74 44.15 13.52 c 44.49 14.29 44.97 15.02 45.6 15.7 c 46.23 16.38 47.0 16.94 47.89 17.36 c 48.78 17.79 49.78 18.0 50.87 18.0 c 51.98 18.0 52.75 17.76 53.2 17.28 c 53.64 16.8 53.86 16.17 53.86 15.41 c 53.86 14.8 53.76 14.15 53.54 13.45 c 53.33 12.75 53.07 12.08 52.76 11.45 c 52.45 10.82 52.16 10.28 51.88 9.84 c 51.53 9.92 51.28 10.06 51.11 10.26 c 50.94 10.46 50.86 10.73 50.86 11.06 c 50.86 11.41 50.93 11.8 51.08 12.24 c 51.22 12.68 51.39 13.13 51.58 13.6 c 51.76 14.07 51.93 14.53 52.08 14.98 c 52.22 15.42 52.3 15.82 52.3 16.16 c 52.3 16.47 52.2 16.71 52.02 16.89 c 51.84 17.06 51.48 17.15 50.94 17.15 c 50.15 17.15 49.42 16.97 48.76 16.61 c 48.09 16.26 47.51 15.81 47.02 15.26 c 46.53 14.72 46.15 14.14 45.87 13.54 c 45.6 12.94 45.47 12.39 45.47 11.9 c 45.47 11.3 45.66 10.78 46.03 10.35 c 46.41 9.92 46.9 9.52 47.49 9.17 c 48.09 8.82 48.72 8.47 49.39 8.12 c 50.05 7.77 50.69 7.37 51.28 6.94 c 51.88 6.5 52.36 5.98 52.74 5.39 c 53.12 4.79 53.31 4.07 53.31 3.21 c 53.31 2.34 53.11 1.57 52.72 0.91 c 52.33 0.24 51.81 -0.32 51.15 -0.77 c 50.49 -1.23 49.76 -1.58 48.96 -1.82 c 48.17 -2.06 47.36 -2.18 46.55 -2.18 c h 56.25 -1.18 m 55.7 -1.18 55.24 -1.0 54.84 -0.64 c 54.45 -0.28 54.25 0.27 54.25 0.99 c 54.25 1.58 54.38 2.22 54.65 2.9 c 54.92 3.59 55.28 4.26 55.75 4.93 c 56.22 5.6 56.75 6.21 57.35 6.76 c 57.94 7.3 58.58 7.74 59.26 8.08 c 59.93 8.41 60.61 8.58 61.28 8.58 c 61.98 8.58 62.57 8.4 63.05 8.04 c 63.54 7.68 63.78 7.2 63.78 6.61 c 63.78 6.17 63.63 5.85 63.34 5.67 c 63.05 5.48 62.69 5.42 62.28 5.48 c 62.31 5.62 62.34 5.77 62.37 5.93 c 62.39 6.08 62.4 6.23 62.4 6.39 c 62.4 6.74 62.33 7.05 62.18 7.31 c 62.04 7.58 61.74 7.72 61.31 7.72 c 60.84 7.72 60.37 7.56 59.88 7.24 c 59.4 6.92 58.94 6.5 58.49 5.99 c 58.05 5.47 57.65 4.9 57.3 4.29 c 56.95 3.67 56.68 3.07 56.48 2.48 c 56.28 1.88 56.18 1.35 56.18 0.88 c 56.18 0.31 56.38 0.03 56.78 0.03 c 57.16 0.03 57.58 0.22 58.05 0.59 c 58.51 0.96 58.98 1.43 59.45 1.99 c 59.93 2.55 60.38 3.13 60.81 3.73 c 61.25 4.32 61.62 4.84 61.95 5.28 c 62.0 5.37 62.06 5.41 62.13 5.41 c 62.2 5.39 62.33 5.36 62.51 5.3 c 62.7 5.24 62.86 5.16 63.02 5.05 c 63.17 4.95 63.25 4.81 63.25 4.64 c 63.25 4.48 63.17 4.27 63.03 4.01 c 62.89 3.75 62.72 3.46 62.53 3.15 c 62.34 2.83 62.17 2.52 62.03 2.2 c 61.89 1.88 61.81 1.58 61.81 1.29 c 61.81 1.07 61.87 0.85 62.0 0.64 c 62.12 0.44 62.32 0.34 62.59 0.34 c 63.0 0.34 63.58 0.64 64.3 1.25 c 65.03 1.86 65.77 2.86 66.52 4.25 c 66.93 3.84 l 66.55 2.94 66.07 2.14 65.52 1.45 c 64.96 0.76 64.37 0.22 63.76 -0.17 c 63.14 -0.56 62.52 -0.75 61.89 -0.75 c 61.23 -0.75 60.73 -0.54 60.41 -0.13 c 60.09 0.29 59.92 0.74 59.89 1.22 c 59.89 1.27 59.89 1.32 59.9 1.36 c 59.9 1.41 59.91 1.46 59.91 1.51 c 59.23 0.66 58.61 0.0 58.04 -0.47 c 57.47 -0.94 56.87 -1.18 56.25 -1.18 c h 67.84 -0.75 m 67.28 -0.75 66.82 -0.49 66.46 0.03 c 66.11 0.55 65.93 1.15 65.93 1.83 c 65.93 2.3 66.01 2.85 66.16 3.49 c 66.31 4.12 66.51 4.74 66.75 5.34 c 66.99 5.95 67.23 6.45 67.49 6.85 c 67.75 7.25 67.98 7.45 68.19 7.45 c 68.29 7.45 68.46 7.39 68.69 7.28 c 68.92 7.16 69.12 7.02 69.29 6.84 c 69.11 6.57 68.89 6.15 68.63 5.6 c 68.37 5.04 68.14 4.44 67.94 3.79 c 67.74 3.15 67.64 2.56 67.64 2.03 c 67.64 1.95 67.65 1.78 67.68 1.52 c 67.7 1.26 67.77 1.03 67.88 0.81 c 67.99 0.59 68.17 0.49 68.43 0.49 c 68.72 0.49 69.03 0.64 69.36 0.96 c 69.68 1.27 70.02 1.67 70.36 2.17 c 70.7 2.67 71.03 3.21 71.36 3.78 c 71.68 4.36 71.97 4.92 72.24 5.45 c 72.5 5.99 72.72 6.44 72.89 6.81 c 73.02 6.79 73.21 6.76 73.43 6.69 c 73.66 6.63 73.86 6.55 74.04 6.45 c 74.22 6.35 74.3 6.2 74.3 6.02 c 74.3 5.96 74.22 5.75 74.06 5.39 c 73.9 5.03 73.72 4.59 73.5 4.08 c 73.29 3.57 73.1 3.05 72.94 2.51 c 72.78 1.98 72.7 1.51 72.7 1.11 c 72.7 0.86 72.75 0.64 72.85 0.47 c 72.95 0.29 73.14 0.2 73.42 0.2 c 73.77 0.2 74.19 0.36 74.68 0.68 c 75.16 0.99 75.67 1.45 76.18 2.05 c 76.7 2.66 77.16 3.38 77.56 4.21 c 77.92 3.93 l 77.56 3.03 77.09 2.23 76.51 1.52 c 75.93 0.81 75.31 0.25 74.65 -0.15 c 73.99 -0.55 73.35 -0.75 72.73 -0.75 c 72.26 -0.75 71.9 -0.65 71.66 -0.44 c 71.41 -0.23 71.24 0.05 71.15 0.38 c 71.06 0.72 71.01 1.07 71.0 1.43 c 71.0 1.54 71.0 1.66 71.01 1.79 c 71.02 1.91 71.03 2.02 71.05 2.13 c 70.76 1.65 70.44 1.2 70.11 0.76 c 69.77 0.32 69.41 -0.04 69.03 -0.33 c 68.66 -0.61 68.26 -0.75 67.84 -0.75 c h 85.28 -0.5 m 84.65 -0.5 84.17 -0.34 83.84 -0.02 c 83.51 0.3 83.35 0.7 83.35 1.19 c 83.35 1.53 83.41 1.89 83.53 2.26 c 83.65 2.64 83.76 3.02 83.88 3.41 c 84.0 3.8 84.05 4.18 84.05 4.54 c 84.05 4.93 83.96 5.2 83.79 5.36 c 83.61 5.51 83.39 5.58 83.15 5.58 c 82.64 5.58 82.13 5.38 81.6 4.96 c 81.07 4.55 80.56 4.03 80.07 3.4 c 79.57 2.77 79.11 2.12 78.68 1.45 c 78.24 0.77 77.86 0.16 77.54 -0.38 c 77.24 -0.38 76.95 -0.32 76.68 -0.22 c 76.41 -0.12 76.18 0.06 76.0 0.3 c 76.01 0.39 76.11 0.64 76.28 1.07 c 76.46 1.5 76.65 2.01 76.88 2.61 c 77.1 3.22 77.29 3.85 77.46 4.5 c 77.63 5.15 77.72 5.75 77.72 6.29 c 77.83 6.42 78.01 6.55 78.24 6.68 c 78.48 6.8 78.72 6.87 78.98 6.87 c 79.53 6.87 79.8 6.63 79.8 6.15 c 79.8 5.93 79.75 5.59 79.66 5.14 c 79.56 4.68 79.43 4.18 79.27 3.63 c 79.71 4.24 80.19 4.82 80.72 5.38 c 81.25 5.94 81.8 6.4 82.38 6.76 c 82.96 7.12 83.54 7.3 84.13 7.3 c 84.83 7.3 85.34 7.06 85.67 6.58 c 86.0 6.1 86.16 5.57 86.16 5.0 c 86.16 4.49 86.08 4.02 85.91 3.59 c 85.74 3.15 85.58 2.74 85.42 2.35 c 85.25 1.96 85.17 1.57 85.17 1.19 c 85.17 0.9 85.24 0.7 85.37 0.58 c 85.49 0.46 85.64 0.4 85.81 0.4 c 86.22 0.4 86.63 0.6 87.06 0.98 c 87.49 1.37 87.9 1.86 88.29 2.45 c 88.68 3.05 89.03 3.65 89.33 4.25 c 89.71 3.91 l 89.36 3.09 88.97 2.35 88.53 1.69 c 88.09 1.02 87.6 0.49 87.07 0.1 c 86.53 -0.3 85.94 -0.5 85.28 -0.5 c h 90.38 -0.75 m 90.07 -0.75 89.76 -0.67 89.45 -0.52 c 89.13 -0.37 88.86 -0.12 88.65 0.2 c 88.43 0.53 88.33 0.95 88.33 1.46 c 88.33 2.01 88.46 2.63 88.73 3.31 c 88.99 3.99 89.35 4.67 89.81 5.36 c 90.27 6.04 90.79 6.66 91.4 7.23 c 92.0 7.8 92.63 8.26 93.3 8.61 c 93.97 8.95 94.65 9.13 95.32 9.13 c 95.7 9.13 95.99 9.06 96.2 8.94 c 96.41 8.81 96.51 8.61 96.51 8.33 c 96.51 8.26 96.5 8.17 96.47 8.08 c 96.45 7.98 96.38 7.9 96.28 7.82 c 96.21 7.93 96.09 8.01 95.93 8.05 c 95.76 8.1 95.58 8.12 95.39 8.12 c 94.84 8.12 94.32 7.97 93.81 7.65 c 93.31 7.34 92.85 6.94 92.43 6.44 c 92.01 5.95 91.65 5.41 91.34 4.84 c 91.03 4.26 90.79 3.71 90.62 3.17 c 90.45 2.64 90.37 2.18 90.37 1.8 c 90.37 1.47 90.44 1.2 90.58 1.0 c 90.72 0.8 90.93 0.7 91.19 0.7 c 91.64 0.7 92.18 0.97 92.81 1.51 c 93.44 2.05 94.09 2.82 94.75 3.82 c 95.41 4.82 96.01 6.01 96.54 7.4 c 96.91 8.35 97.29 9.33 97.69 10.32 c 98.08 11.31 98.48 12.27 98.88 13.19 c 99.28 14.11 99.68 14.93 100.06 15.65 c 100.45 16.37 100.82 16.94 101.17 17.36 c 101.53 17.79 101.85 18.0 102.14 18.0 c 102.31 18.0 102.46 17.93 102.59 17.8 c 102.72 17.67 102.79 17.5 102.79 17.3 c 102.79 17.02 102.65 16.56 102.37 15.94 c 102.1 15.31 101.75 14.55 101.32 13.68 c 100.89 12.81 100.43 11.86 99.94 10.84 c 99.45 9.82 98.99 8.78 98.56 7.71 c 98.13 6.65 97.78 5.61 97.5 4.59 c 97.23 3.56 97.09 2.61 97.09 1.73 c 97.09 1.31 97.13 1.02 97.19 0.85 c 97.26 0.69 97.4 0.6 97.61 0.6 c 97.97 0.6 98.38 0.75 98.84 1.04 c 99.29 1.32 99.75 1.75 100.22 2.3 c 100.69 2.86 101.11 3.53 101.48 4.3 c 101.91 3.95 l 101.55 3.05 101.1 2.26 100.53 1.56 c 99.97 0.87 99.37 0.33 98.73 -0.06 c 98.08 -0.45 97.45 -0.65 96.84 -0.65 c 96.17 -0.65 95.71 -0.44 95.45 -0.01 c 95.19 0.42 95.06 0.9 95.06 1.44 c 95.06 1.71 95.09 2.01 95.14 2.34 c 95.19 2.67 95.26 3.01 95.34 3.35 c 94.82 2.57 94.26 1.86 93.68 1.24 c 93.1 0.62 92.53 0.13 91.97 -0.22 c 91.42 -0.57 90.89 -0.75 90.38 -0.75 c h 103.72 -1.1 m 102.67 -1.1 101.86 -0.81 101.31 -0.24 c 100.75 0.33 100.47 1.04 100.47 1.89 c 100.47 2.63 100.66 3.41 101.03 4.24 c 101.41 5.07 101.91 5.84 102.54 6.57 c 103.17 7.3 103.87 7.89 104.63 8.34 c 105.39 8.79 106.15 9.02 106.91 9.02 c 107.33 9.02 107.73 8.91 108.1 8.69 c 108.47 8.47 108.66 8.04 108.66 7.38 c 108.66 6.75 108.48 6.16 108.11 5.61 c 107.74 5.05 107.25 4.56 106.63 4.13 c 106.02 3.69 105.34 3.34 104.61 3.06 c 103.87 2.79 103.13 2.61 102.39 2.53 c 102.37 2.44 102.35 2.35 102.34 2.25 c 102.33 2.15 102.33 2.03 102.33 1.87 c 102.33 1.74 102.34 1.57 102.38 1.35 c 102.41 1.13 102.49 0.91 102.62 0.68 c 102.74 0.45 102.94 0.26 103.2 0.11 c 103.47 -0.04 103.82 -0.12 104.26 -0.12 c 104.97 -0.12 105.67 0.08 106.38 0.47 c 107.09 0.87 107.75 1.4 108.37 2.05 c 108.98 2.7 109.5 3.43 109.92 4.23 c 110.36 3.88 l 109.91 2.88 109.34 2.01 108.63 1.26 c 107.93 0.52 107.16 -0.06 106.31 -0.48 c 105.47 -0.89 104.6 -1.1 103.72 -1.1 c h 102.62 3.34 m 103.06 3.41 103.55 3.58 104.09 3.84 c 104.64 4.11 105.16 4.43 105.66 4.82 c 106.16 5.21 106.57 5.63 106.89 6.1 c 107.22 6.56 107.38 7.04 107.38 7.52 c 107.38 7.71 107.35 7.84 107.28 7.91 c 107.21 7.99 107.1 8.02 106.93 8.02 c 106.54 8.02 106.13 7.88 105.71 7.6 c 105.28 7.31 104.87 6.94 104.46 6.49 c 104.06 6.03 103.69 5.52 103.37 4.97 c 103.05 4.42 102.8 3.88 102.62 3.34 c h 113.89 -0.65 m 113.29 -0.65 112.81 -0.49 112.44 -0.17 c 112.07 0.15 111.89 0.57 111.89 1.1 c 111.89 1.58 112.0 2.08 112.24 2.62 c 112.47 3.16 112.7 3.69 112.94 4.21 c 113.18 4.74 113.3 5.2 113.3 5.61 c 113.3 6.04 113.16 6.38 112.9 6.64 c 112.63 6.9 112.34 7.11 112.01 7.3 c 111.64 6.36 111.23 5.46 110.78 4.6 c 110.33 3.73 109.97 3.06 109.69 2.59 c 109.36 3.23 l 109.59 3.66 109.9 4.28 110.28 5.09 c 110.66 5.9 111.03 6.81 111.38 7.82 c 111.22 7.98 111.13 8.2 111.13 8.47 c 111.13 8.92 111.27 9.33 111.54 9.7 c 111.81 10.06 112.05 10.24 112.27 10.24 c 112.47 10.24 112.6 10.14 112.68 9.93 c 112.75 9.73 112.79 9.58 112.79 9.5 c 112.79 9.41 112.75 9.26 112.67 9.04 c 112.59 8.81 112.54 8.66 112.51 8.57 c 112.52 8.38 112.67 8.19 112.94 8.01 c 113.21 7.83 113.51 7.62 113.86 7.39 c 114.2 7.15 114.51 6.86 114.77 6.51 c 115.04 6.16 115.17 5.72 115.17 5.19 c 115.17 4.7 115.06 4.2 114.85 3.7 c 114.63 3.2 114.42 2.72 114.21 2.28 c 113.99 1.84 113.88 1.45 113.88 1.13 c 113.88 0.88 113.95 0.71 114.08 0.63 c 114.21 0.55 114.37 0.5 114.54 0.5 c 114.94 0.5 115.36 0.63 115.79 0.87 c 116.22 1.11 116.64 1.43 117.05 1.81 c 117.47 2.19 117.83 2.6 118.15 3.02 c 118.46 3.45 118.7 3.84 118.87 4.19 c 119.39 3.8 l 119.07 3.09 118.62 2.39 118.04 1.7 c 117.45 1.01 116.8 0.45 116.08 0.01 c 115.36 -0.43 114.63 -0.65 113.89 -0.65 c h 121.17 -1.28 m 120.35 -1.28 119.69 -1.1 119.2 -0.76 c 118.7 -0.42 118.35 0.01 118.14 0.53 c 117.93 1.05 117.83 1.57 117.83 2.11 c 117.83 2.6 117.89 2.97 118.03 3.24 c 118.16 3.51 118.32 3.7 118.52 3.83 c 118.72 3.96 118.91 4.06 119.08 4.12 c 119.26 4.19 119.38 4.26 119.46 4.34 c 119.9 4.81 120.34 5.33 120.77 5.91 c 121.21 6.49 121.58 7.13 121.9 7.82 c 121.9 8.08 l 121.9 8.74 122.01 9.2 122.23 9.47 c 122.45 9.74 122.7 9.88 122.98 9.88 c 123.17 9.88 123.3 9.83 123.38 9.74 c 123.47 9.65 123.52 9.54 123.53 9.42 c 123.53 9.33 123.51 9.21 123.46 9.06 c 123.42 8.91 123.4 8.72 123.4 8.47 c 123.4 7.95 123.52 7.38 123.75 6.74 c 123.99 6.09 124.22 5.42 124.45 4.7 c 124.69 3.99 124.81 3.25 124.81 2.5 c 124.81 2.29 124.8 2.1 124.78 1.92 c 124.76 1.75 124.73 1.58 124.69 1.42 c 125.23 1.54 125.75 1.82 126.25 2.26 c 126.76 2.7 127.24 3.36 127.7 4.24 c 127.98 4.01 l 127.66 3.07 127.2 2.33 126.59 1.78 c 125.98 1.23 125.28 0.89 124.5 0.76 c 124.23 0.07 123.8 -0.44 123.2 -0.78 c 122.6 -1.11 121.92 -1.28 121.17 -1.28 c h 121.05 -0.24 m 121.35 -0.24 121.65 -0.16 121.95 0.0 c 122.24 0.16 122.48 0.43 122.65 0.81 c 121.96 0.95 121.34 1.22 120.79 1.61 c 120.25 2.01 119.83 2.4 119.54 2.81 c 119.27 2.77 119.13 2.52 119.13 2.08 c 119.13 1.52 119.3 0.99 119.62 0.5 c 119.95 0.01 120.43 -0.24 121.05 -0.24 c h 122.83 1.46 m 122.86 1.59 122.88 1.74 122.89 1.9 c 122.9 2.07 122.91 2.22 122.91 2.35 c 122.9 3.1 122.8 3.86 122.61 4.6 c 122.43 5.35 122.25 6.09 122.08 6.83 c 121.76 6.29 121.39 5.71 120.99 5.12 c 120.58 4.53 120.2 4.05 119.84 3.68 c 120.1 3.2 120.49 2.76 121.01 2.34 c 121.53 1.92 122.13 1.63 122.83 1.46 c h";
+    P.ops.push('/Span << /ActualText (Ms. Saunders) >> BDC q 1 0 0 1 '+num(x)+' '+num(H-base)+' cm '+rgb(c)+' rg '+lettering+' f Q EMC');
+    P.ops.push(rgb(c)+' RG 1.15 w 1 J '+num(x+126)+' '+num(H-base+1.0)+' m '+
+      [x+132,H-base+2,x+137,H-base+8,x+143,H-base+7,x+150,H-base+6,x+151,H-base-4,x+142,H-base-6,x+136,H-base-8,x+133,H-base-3,x+138,H-base-1].map(num).reduce((z,n,i)=>z+n+(i%6===5?' c ':' '),'')+'S');
+    paw(x+143,base-1,.58,c,-1);
+    P.ops.push('q BT /F1 10 Tf 3 Tr 1 0 0 1 '+num(x)+' '+num(H-base)+' Tm (Ms. Saunders) Tj ET Q');
+    y+=23;
+  }
+  signOff(sign);
   const O=[''];
   function obj(s){O.push(s);return O.length-1;}
   const catalog=obj(''),tree=obj('');
