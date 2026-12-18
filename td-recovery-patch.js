@@ -95,6 +95,7 @@ html[data-theme="dark"],html[data-theme="night"] {background-color:#14243c}
 #kidView .kv-nav > .td-meeting-launch{display:inline-flex;align-items:center;justify-content:center;gap:.5em;align-self:stretch;flex:0 0 auto;background:linear-gradient(145deg,#fff4b8,#ffcc72);color:#3a260c;border:2px solid #a36415;border-radius:12px;box-shadow:0 2px 0 #85511d;padding-inline:.85em;transform:none}
 #kidView .kv-nav > .td-meeting-launch:hover,#kidView .kv-nav > .td-meeting-launch:focus-visible{background:#ffdc88;outline:2px solid #683b13;outline-offset:1px}
 #kidView .kv-nav > .td-meeting-launch .td-meeting-mark{font-size:1.05em;font-weight:900;border:1px solid #99642e;border-radius:.3em;display:grid;place-items:center;width:1.25em;height:1.25em;line-height:1}
+#kidView .kv-today:not(:has(> .kv-c-lemon.kv-span2)){grid-template-areas:"wx day spec lunch" "word day quote quote"}
 #mmView {background-color:#e1e9f4}
 #mmView .td-board-layout {font:inherit;font-size:clamp(12px,.8em,18px);color:#152744;background:#f4f7ff;border:1px solid #9bafd5;border-radius:8px;padding:4px;max-width:100%}
 #td-update-notice {position:fixed;right:clamp(9px,2vw,24px);bottom:55px;z-index:9000;background:#eaf1ff;color:#182e52;border:1px solid #a9beda;border-radius:9px;padding:8px 11px;font:600 12px/1.2 system-ui;box-shadow:0 4px 16px #13264722;cursor:pointer}
@@ -1227,6 +1228,11 @@ function patchPage(html){
     .replace("n = now.getHours() * 60 + now.getMinutes();","n = now.min;")
     .replace("const k = ymd(new Date()), seen = new Set(), out = [];","const k = tdClassroom.read().k, seen = new Set(), out = [];")
     .replace("if (on) { t.style.zoom = (innerWidth / (innerWidth / innerHeight < 1.25 ? 1000 : 1920)).toFixed(3); t._mmz = true; } else if (t._mmz) { t.style.zoom = ''; t._mmz = false; }","if (t._mmz) { t.style.zoom = ''; t._mmz = false; }"));
+  // Copy the Morning Work card into Morning Meeting first; do not render a duplicate in Today.
+  if(html.includes('<section class="td-mm-morning">'))optional('kidview.js',(s)=>{
+  const article=s.match(/<section class="kv-card kv-c-lemon kv-span2"><h2>[^<]*Morning Work<\/h2>[\s\S]*?<\/section>/);
+  return article?s.replace("${dayNo ? `"+article[0]+"` : ''}",""):s;
+});
   const displayInit='<style>html{background:#e1e9f4}</style><script>const tdClassroom=('+tdClassroomTools.toString()+')();const tdDisplay=('+tdDisplayTools.toString()+')();const tdAnchor=('+tdAnchorWindows.toString()+')();const tdExitScene=('+tdExitSceneTools.toString()+')();const tdPetStage=('+tdPetStageTools.toString()+')();</'+'script>';
   if (/<\/head>/i.test(html)) html=html.replace(/<\/head>/i,()=>'<style>'+tdDisplayCss()+tdClassroomCss()+tdAnchorCss()+tdExitSceneCss()+tdLexiaCss()+tdPetStageCss()+'</style></head>');
   if(/<head[^>]*>/i.test(html)) html=html.replace(/<head[^>]*>/i,a=>a+displayInit);
