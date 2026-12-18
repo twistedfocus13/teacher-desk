@@ -199,6 +199,8 @@ function tdDisplayTools(){
       let sky=board.querySelector(':scope > '+selector);
       if(!sky){
         sky=document.createElement('div');sky.className='td-board-sky '+selector.slice(1);
+        const cloud=(name)=>'<svg class="td-cloud-shape td-cloud-'+name+'" viewBox="0 0 244 119" focusable="false"><path d="M40 108C18 108 9 95 11 79c1-14 13-25 30-25 5-21 24-36 46-34 9 0 19 4 26 10 10-15 28-24 46-21 20 3 35 17 39 34 17-2 33 8 36 25 5 23-10 40-33 40Z"/><path d="M33 76c4-9 12-13 23-12 4-16 16-26 32-26m40 0c7-11 18-16 28-14"/></svg>';
+        sky.innerHTML=cloud('one')+cloud('two')+'<div class="td-sky-particles"></div>';
         sky.setAttribute('aria-hidden','true');if(front)board.append(sky);else board.prepend(sky);
       }
       return sky;
@@ -213,7 +215,7 @@ function tdDisplayTools(){
       const stride=Math.max(1,Math.ceil(particles.length/(i?5:14)));
       const sample=particles.filter((_,j)=>j%stride===(i&&stride>1?1:0));
       // The front plane uses a different phase to avoid painting the same cloud twice.
-      sky.replaceChildren(...sample.map((el,j)=>{
+      sky.querySelector('.td-sky-particles').replaceChildren(...sample.map((el,j)=>{
         const node=el.cloneNode(false);
         if(i&&node.classList.contains('wx-cloud'))node.style.setProperty('--d',String(-31-j*23)+'s');
         if(node.classList.contains('wx-cloud')||node.classList.contains('wx-gust'))node.textContent=el.textContent;
@@ -923,28 +925,35 @@ html[data-theme] #kidView .mm-ex :is(.ex-subj,.ex-side){
 #kidView .mm-ex .td-stage-bubble{background:#f7f8ff;color:#172449;border-color:#8396bf}
 #kidView .mm-ex .td-stage-bubble::after{border-top-color:#8396bf}
 #kidView .mm-ex .td-stage-bubble.td-tip-up::after{border-top-color:transparent;border-bottom-color:#8396bf}
-#kidView #mmView .td-board-sky{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;opacity:.85;background:none}
 
+#kidView #mmView .td-board-sky{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
 #kidView #mmView .td-board-sky[hidden],html[data-fxoff="1"] #kidView #mmView .td-board-sky{display:none!important}
-#kidView #mmView .td-board-sky::before,#kidView #mmView .td-board-sky::after{content:"";position:absolute;pointer-events:none;background:
- radial-gradient(ellipse at 17% 69%,var(--ex-cloud,#fff) 0 19%,transparent 20%),
- radial-gradient(ellipse at 34% 54%,var(--ex-cloud,#fff) 0 29%,transparent 30%),
- radial-gradient(ellipse at 55% 51%,var(--ex-cloud,#fff) 0 25%,transparent 26%),
- radial-gradient(ellipse at 73% 67%,var(--ex-cloud,#fff) 0 20%,transparent 21%);
- width:68%;height:36%;opacity:.67;filter:drop-shadow(0 .25em .12em #8098c550)}
-#kidView #mmView .td-board-sky::before{left:-13%;top:0}
-#kidView #mmView .td-board-sky::after{right:-15%;bottom:-6%;transform:scaleX(-1)}
-#kidView #mmView .td-board-sky-front{z-index:2;opacity:.34;background:none!important}
-#kidView #mmView .td-board-sky-front::before{left:auto;right:-7%;top:9%;width:35%;height:23%;opacity:.62;filter:drop-shadow(0 .2em .08em #879bb63b);animation:tdSoftCloudRight 36s ease-in-out infinite alternate}
-#kidView #mmView .td-board-sky-front::after{left:-10%;right:auto;bottom:-2%;width:30%;height:18%;opacity:.48;animation:tdSoftCloudLeft 42s ease-in-out infinite alternate}
-@keyframes tdSoftCloudRight{to{transform:translateX(-29%)}}
-@keyframes tdSoftCloudLeft{to{transform:translateX(34%) scaleX(-1)}}
-html.tab-hidden #kidView #mmView .td-board-sky-front::before,html.tab-hidden #kidView #mmView .td-board-sky-front::after{animation-play-state:paused}
-@media(prefers-reduced-motion:reduce){#kidView #mmView .td-board-sky-front::before,#kidView #mmView .td-board-sky-front::after{animation:none}}
-#kidView #mmView .td-board-sky-back[data-wx=cloud]::after{right:-3%;bottom:0}
-#kidView #mmView .td-board-sky:is([data-wx=rain],[data-wx=storm],[data-wx=fog]){background:linear-gradient(#62768a30,transparent 85%)}
-#kidView #mmView .td-board-sky .wx-cloud{opacity:.74}
-#kidView #mmView .td-board-sky[data-wx=sun]{background:radial-gradient(ellipse at 82% 12%,#ffe8a859,transparent 45%)}
+#kidView #mmView .td-board-sky-back{background:linear-gradient(158deg,color-mix(in srgb,var(--ex-hero-b,#b6d9f5) 82%,#a4cafa),var(--ex-board,#e7f3ff) 74%)}
+#kidView #mmView .td-board-sky-front{z-index:2}
+#kidView #mmView .td-sky-particles{position:absolute;inset:0;opacity:.65;pointer-events:none}
+#kidView #mmView .td-board-sky-front .td-sky-particles{opacity:.28}
+#kidView #mmView .td-cloud-shape{position:absolute;overflow:visible;pointer-events:none;width:clamp(145px,21%,310px);height:auto;filter:drop-shadow(0 3px 4px #5874a65c);animation:tdCloudBank 30s ease-in-out infinite alternate}
+#kidView #mmView .td-cloud-shape path:first-child{fill:#eaf4ff;stroke:#6079ae;stroke-width:4px;stroke-linejoin:round}
+#kidView #mmView .td-cloud-shape path+path{fill:none;stroke:#fff;stroke-width:5px;stroke-linecap:round;opacity:.87}
+#kidView #mmView .td-board-sky-back .td-cloud-shape{width:clamp(210px,28%,440px);opacity:.97}
+#kidView #mmView .td-board-sky-back .td-cloud-one{left:-5%;top:4%}
+#kidView #mmView .td-board-sky-back .td-cloud-two{right:-6%;bottom:-5%;animation-direction:alternate-reverse}
+#kidView #mmView .td-board-sky-front .td-cloud-shape{width:clamp(126px,15%,250px);opacity:.78}
+#kidView #mmView .td-board-sky-front .td-cloud-shape path:first-child{fill:#eef6ffb0;stroke:#7288bbb8}
+#kidView #mmView .td-board-sky-front .td-cloud-one{right:-4%;top:39%}
+#kidView #mmView .td-board-sky-front .td-cloud-two{left:37%;bottom:-3%;animation-direction:alternate-reverse}
+#kidView #mmView .td-board-sky-front .td-cloud-two path:first-child{fill:#e1ecffc4;stroke:#6d84bfb8}
+#kidView #mmView .td-board-sky-back:is([data-wx=rain],[data-wx=storm],[data-wx=fog]){background:linear-gradient(158deg,#9fb6d7,var(--ex-board,#e7f3ff) 86%)}
+html[data-theme]:not([data-fxoff="1"]) #kidView .mm-ex :is(.ex-subj,.ex-side){
+ background:linear-gradient(165deg,color-mix(in srgb,color-mix(in srgb,var(--ex-tone) 13%,var(--ex-card)) 91%,transparent),color-mix(in srgb,var(--ex-card) 89%,transparent) 64%)
+}
+#kidView #mmView .td-board-sky-back[data-wx=sun]{background:radial-gradient(ellipse at 82% 12%,#f9eac2,transparent 48%),linear-gradient(158deg,var(--ex-hero-b,#bbd2f7),var(--ex-board,#e7f3ff) 84%)}
+html[data-theme=night] #kidView #mmView .td-board-sky-back{background:linear-gradient(158deg,#465e8c,#202b42 85%)}
+html[data-theme=night] #kidView #mmView .td-cloud-shape path:first-child{fill:#a7bce6;stroke:#677eaf}
+html[data-theme=night] #kidView #mmView .td-board-sky-front .td-cloud-shape{opacity:.5}
+@keyframes tdCloudBank{to{transform:translateX(15%) translateY(-5%)}}
+html.tab-hidden #kidView #mmView :is(.td-cloud-shape,.td-sky-particles i){animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){#kidView #mmView .td-cloud-shape{animation:none!important}#kidView #mmView .td-sky-particles i{display:none!important}}
 #kidView #mmView .mm:not(.mm-ex)>:is(.mm-trim,.mm-banner,.mm-grid,.td-mm-overnight-grid,.mm-free,.mm-ruler){position:relative;z-index:1}
 html.tab-hidden #kidView #mmView .td-board-sky i{animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){#kidView #mmView .td-board-sky i{display:none!important}}
