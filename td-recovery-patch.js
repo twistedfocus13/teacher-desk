@@ -650,7 +650,10 @@ function tdPetStageTools(){
     const tag=document.createElement('small');tag.className='td-lib-tag';tag.textContent=short[n%8];
     work.append(em,tag);work.classList.add('td-lib-picked');
   }
-  function workClear(work){work.classList.remove('td-lib-picked');work.textContent='▤';}
+  // 12-17 her "one emoji isn't showing up": the ▤ placeholder on empty tables looked like a broken emoji -> blank table.
+  function workClear(work){work.classList.remove('td-lib-picked');work.textContent='';}
+  // 12-17 her "move just like they move on the main screen": face the way they walk (roampets --face: right = -1).
+  function faceTo(sprite,dx){if(Math.abs(dx)>12)sprite.style.setProperty('--td-face',dx>0?-1:1);}
   function stop(){clearTimeout(timer);clearTimeout(revealTimer);speechTimers.forEach(clearTimeout);speechTimers=[];timer=revealTimer=0;}
   function release(){for(const p of cast)p.el?.classList.remove('td-on-pet-stage');cast=[];}
   function kodaSprite(el){
@@ -701,7 +704,7 @@ function tdPetStageTools(){
       const t=document.createElement('div');t.className='td-library-table';t.dataset.table=String(i+1);
       const name=document.createElement('span');name.className='td-library-table-number';name.textContent=String(i+1);
       const table=document.createElement('div');table.className='td-library-top';
-      const work=document.createElement('span');work.className='td-library-activity';work.textContent='▤';
+      const work=document.createElement('span');work.className='td-library-activity';
       const chair=document.createElement('div');chair.className='td-library-seat-chair';chair.setAttribute('aria-hidden','true');
       table.append(name,work);t.append(chair,table);floor.append(t);
       return {t,work};
@@ -731,6 +734,7 @@ function tdPetStageTools(){
       else {seat.classList.add('td-library-seated');workShow(table.work,n);}
       picked.push({n,play});
       seat.append(traveler,name,play);table.t.append(seat);foot.append(bubble);
+      const sideX=sign*.62*(seat.offsetWidth||60);let walkDx=null;
       if(walkIn){
         const here=seat.getBoundingClientRect(), from=door.getBoundingClientRect(), edge=stage.getBoundingClientRect();
         const scale=here.width/(seat.offsetWidth||here.width);
@@ -741,13 +745,17 @@ function tdPetStageTools(){
           seat.style.setProperty('--td-library-walk-x',dx+'px');
           seat.style.setProperty('--td-library-door-y',aisleY+'px');
           seat.style.setProperty('--td-library-walk-y',offY+'px');
+          walkDx=dx;
         }
         seat.classList.add('td-library-arriving');
+        faceTo(sprite,sideX-(walkDx??sideX));
+        speechTimers.push(setTimeout(()=>faceTo(sprite,-sideX),i*160+.62*3100));
       }
       bubble.dataset.table=table.t.dataset.table;
       if(!reduced())speechTimers.push(setTimeout(()=>{
         bubble.hidden=true;seat.classList.remove('td-library-seated');seat.classList.add('td-library-leaving');
-        workClear(table.work);
+        workClear(table.work);faceTo(sprite,sideX);
+        speechTimers.push(setTimeout(()=>{if(walkDx!==null)faceTo(sprite,walkDx-sideX);},.32*3200));
       },13250+i*220));
       speechTimers.push(setTimeout(()=>{
         if(!seat.isConnected||stage.hidden||document.hidden)return;
@@ -855,8 +863,11 @@ function tdPetStageCss(){
 #kidView .td-stage-seat{position:absolute;z-index:2;top:36%;left:10%;right:10%;display:flex;flex-direction:column;align-items:center;min-width:0;text-align:center;gap:0;font:700 .6em/1.02 system-ui;color:#243644}
 #kidView .td-stage-seat.td-library-arriving{animation:tdLibraryEnter 3.1s linear both;animation-delay:var(--td-entrance,0s);z-index:5}
 #kidView .td-stage-seat.td-library-leaving{animation:tdLibraryLeave 3.2s linear both;z-index:5}
-#kidView .td-library-table .td-stage-seat{top:auto;bottom:3%}
-#kidView .td-library-table .td-stage-seat strong{position:relative;z-index:1;background:#fffaf0e6;border-radius:.6em;padding:0 .35em;box-shadow:0 .05em .1em #5a3a2240}
+#kidView .td-library-table .td-stage-seat{top:calc(66% - 1.22em);bottom:auto}
+#kidView .td-library-table .td-stage-pet{transform:scaleX(var(--td-face,1));transform-origin:50% 90%}
+#kidView .td-library-table .td-stage-pose{animation:tdPetBreathe 3.2s ease-in-out infinite}
+#kidView .td-library-arriving .td-stage-pose,#kidView .td-library-leaving .td-stage-pose{animation:tdPetBob .34s ease-in-out infinite!important;animation-delay:0s}
+#kidView .td-library-table .td-stage-seat strong{position:relative;z-index:1;margin-top:.45em;background:#fffaf0e6;border-radius:.6em;padding:0 .35em;box-shadow:0 .05em .1em #5a3a2240}
 #kidView .td-library-activity{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.06em}
 #kidView .td-lib-em{font-size:1.6em;line-height:1;filter:drop-shadow(0 .06em .04em #5a3a2280)}
 #kidView .td-lib-tag{font:850 .47em/1.05 system-ui;color:#4a2f1d;background:#fffaf0;border:1px solid #9a6a45;border-radius:.6em;padding:.06em .38em;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
@@ -905,6 +916,8 @@ function tdPetStageCss(){
 }
 @keyframes tdLibrarySit{0%{transform:translateY(-.14em)}55%{transform:translateY(.2em) scale(1.07,.84)}100%{transform:translateY(.08em) scaleY(.93)}}
 @keyframes tdLibraryStand{0%{transform:translateY(.08em) scaleY(.93)}45%{transform:translateY(-.28em) scale(.96,1.06)}100%{transform:none}}
+@keyframes tdPetBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-12%)}}
+@keyframes tdPetBreathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.03,.96)}}
 @keyframes tdLibPick{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.15);opacity:1}100%{transform:none}}
 @keyframes tdLibrarySteps{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-.15em) rotate(2deg)}}
 @keyframes tdStageIdle{0%,100%{transform:scale(1) rotate(0)}48%{transform:translateY(-1px) scale(1.024,.982) rotate(-2deg)}72%{transform:scale(.993,1.013) rotate(1deg)}}
