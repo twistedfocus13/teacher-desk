@@ -319,6 +319,126 @@ function tdClassroomCss(){
 `;
 }
 
+function tdAnchorWindows(){
+  let box,body,bar,title,busy=0,trigger,drag,lastPos,frame=0,tickerObserved;
+  const qb=()=>document.querySelector('#mmView:not([hidden]) .mm-ex');
+  const bounds=(x,y,w,h)=>tdDisplay.bounds(x,y,w,h);
+  function apply(p){
+    if(!box||box.hidden)return;
+    for(const key of ['left','top','width','height']){
+      const v=Math.round(p[{left:'x',top:'y',width:'w',height:'h'}[key]])+'px';
+      if(box.style[key]!==v) box.style[key]=v;
+    }
+  }
+  function fit(){
+    const m=tdDisplay.measure(),w=Math.min(720,Math.round(m.width*.63)),h=Math.min(740,Math.round((m.height-m.edge)*.82));
+    apply(bounds(m.width-w-m.gap,m.edge+16,w,h));
+  }
+  function nudge(x,y){
+    const r=box.getBoundingClientRect();apply(bounds(r.left+x,r.top+y,r.width,r.height));
+  }
+  function stay(){
+    if(!box||box.hidden)return;
+    if(!qb()||document.getElementById('kidView').hidden){close(false);return;}
+    const ticker=document.getElementById('kvTicker');
+    if(ro&&ticker!==tickerObserved){if(tickerObserved)ro.unobserve(tickerObserved);tickerObserved=ticker;if(ticker)ro.observe(ticker);}
+    nudge(0,0);
+  }
+  function queue(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;stay();});}
+  const ro=typeof ResizeObserver==='function'?new ResizeObserver(queue):null;
+  const mo=new MutationObserver(queue);
+  function close(focus=true){
+    if(!box||box.hidden)return;
+    const r=box.getBoundingClientRect();lastPos={x:r.left,y:r.top,w:r.width,h:r.height};
+    box.hidden=true;body.replaceChildren();drag=null;++busy;
+    if(focus&&trigger?.isConnected)trigger.focus({preventScroll:true});
+  }
+  function mount(){
+    const root=document.getElementById('kidView');
+    if(!root)return false;
+    if(box?.isConnected)return true;
+    box=document.createElement('section');box.id='td-anchor-window';box.hidden=true;
+    box.setAttribute('role','dialog');box.setAttribute('aria-labelledby','td-anchor-title');
+    box.innerHTML='<header class="td-ac-bar"><div class="td-ac-grab" tabindex="0" aria-label="Move chart with arrow keys" title="Drag to move"><span class="td-ac-move" aria-hidden="true">↕ Drag to move</span><strong id="td-anchor-title"></strong></div><div class="td-ac-tools"><button type="button" data-td-ac-fit>Fit pane</button><button type="button" data-td-ac-close aria-label="Close anchor chart">×</button></div></header><div class="td-ac-body"></div>';
+    root.append(box);bar=box.querySelector('.td-ac-grab');body=box.querySelector('.td-ac-body');title=box.querySelector('#td-anchor-title');
+    box.querySelector('[data-td-ac-fit]').addEventListener('click',fit);
+    box.querySelector('[data-td-ac-close]').addEventListener('click',()=>close());
+    bar.addEventListener('pointerdown',e=>{
+      if(e.button!==0||e.isPrimary===false)return;
+      const r=box.getBoundingClientRect();drag={id:e.pointerId,x:e.clientX-r.left,y:e.clientY-r.top};
+      bar.focus({preventScroll:true});
+      if(bar.setPointerCapture)try{bar.setPointerCapture(e.pointerId);}catch(_){}
+      e.preventDefault();
+    });
+    bar.addEventListener('keydown',e=>{
+      const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!dir)return;
+      e.preventDefault();e.stopPropagation();nudge(dir[0]*(e.shiftKey?56:16),dir[1]*(e.shiftKey?56:16));
+    });
+    mo.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});if(ro)ro.observe(box);
+    return true;
+  }
+  async function open(button){
+    if(!qb()||!mount())return;
+    const id=button.dataset.uvChart, x=acList().find(a=>a.id===id);
+    if(!x)return;
+    const token=++busy;trigger=button;title.textContent=x.title||String(x.name||'Anchor chart').replace(/\.[^.]+$/,'');
+    body.textContent='Loading chart…';
+    if(box.hidden){box.hidden=false;if(lastPos)apply(bounds(lastPos.x,lastPos.y,lastPos.w,lastPos.h));else fit();}
+    bar.focus({preventScroll:true});
+    let url;try{url=await acUrl(id);}catch(_){}
+    if(token!==busy||box.hidden)return;
+    if(!url){body.textContent='This chart is not available on this device right now.';return;}
+    if(acIsImg(x)){
+      const img=document.createElement('img');img.src=url;img.alt=title.textContent;
+      img.addEventListener('error',()=>{if(token===busy)body.textContent='This picture could not be displayed.';},{once:true});
+      body.replaceChildren(img);
+    }else{
+      const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent='Open file separately';
+      if(navigator.pdfViewerEnabled===false)body.replaceChildren(document.createTextNode('This browser cannot show PDFs inside the window. '),a);
+      else{const f=document.createElement('iframe');f.src=url;f.title=title.textContent;body.replaceChildren(a,f);}
+    }
+  }
+  document.addEventListener('pointermove',e=>{
+    if(!drag||drag.id!==e.pointerId||!box||box.hidden)return;
+    const r=box.getBoundingClientRect();apply(bounds(e.clientX-drag.x,e.clientY-drag.y,r.width,r.height));
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,e=>{if(drag?.id===e.pointerId)drag=null;});
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&box&&!box.hidden){e.preventDefault();e.stopImmediatePropagation();close();}
+  },true);
+  document.addEventListener('click',e=>{
+    const b=e.target.closest?.('[data-td-ac-scroll]');if(!b)return;
+    const row=b.closest('.ex-charts')?.querySelector('.ex-crow');
+    if(row)row.scrollLeft+=Number(b.dataset.tdAcScroll)*Math.max(70,row.clientWidth*.83);
+  });
+  window.addEventListener('resize',queue,{passive:true});
+  window.visualViewport?.addEventListener('resize',queue,{passive:true});
+  document.addEventListener('fullscreenchange',queue);
+  return {open};
+}
+function tdAnchorCss(){
+  return `
+#mmView .ex-charts .ex-crow{display:flex;flex:1 1 0;flex-flow:row nowrap;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+#mmView .ex-chart{flex:0 0 auto}
+#mmView .td-ac-arrows{display:flex;flex:none;gap:.15em}
+#mmView .td-ac-arrows button{background:#ede9fe;color:#34266b;border:1px solid #7c6cbb;border-radius:.35em;padding:.14em .25em;font:inherit;font-weight:800;cursor:pointer}
+#td-anchor-window{box-sizing:border-box;position:fixed;z-index:2160;display:flex;flex-direction:column;min-width:0;min-height:0;resize:both;overflow:hidden;background:#f8f7ff;color:#21183a;border:2px solid #654bb6;border-radius:13px;box-shadow:0 12px 38px #100c38b3;touch-action:auto}
+#td-anchor-window[hidden]{display:none!important}
+#td-anchor-window .td-ac-bar{flex:none;display:flex;align-items:center;gap:6px;margin:0;padding:5px 7px;background:#34266b;color:white;position:static;min-width:0;width:auto;line-height:1.1}
+#td-anchor-window .td-ac-grab{flex:1;min-width:0;padding:4px;cursor:grab;touch-action:none;user-select:none;overflow:hidden}
+#td-anchor-window .td-ac-grab:active{cursor:grabbing}
+#td-anchor-window .td-ac-move{display:block;font-size:11px;color:#e6dcff;margin-bottom:3px}
+#td-anchor-window #td-anchor-title{display:block;font-size:clamp(12px,2vw,17px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#td-anchor-window .td-ac-tools{display:flex;flex:none;gap:5px}
+#td-anchor-window .td-ac-tools button{min-height:34px;padding:3px 8px;background:#fff;color:#34266b;font:600 13px system-ui;border:1px solid #aa98e9;border-radius:6px;cursor:pointer}
+#td-anchor-window .td-ac-tools [data-td-ac-close]{background:#fbe8ec;color:#7a1930;font-size:19px;min-width:34px}
+#td-anchor-window .td-ac-body{flex:1;min-height:0;min-width:0;overflow:auto;padding:6px;display:flex;flex-direction:column;gap:4px;font:14px system-ui}
+#td-anchor-window img{display:block;width:100%;height:100%;min-height:0;object-fit:contain}
+#td-anchor-window iframe{flex:1;width:100%;min-height:0;border:0;background:#fff}
+@media print{#td-anchor-window{display:none!important}}
+`;
+}
+
 function patchPage(html){
   const replace=(s,a,b)=>{if(!s.includes(a))throw new Error('Teacher Desk recovery source mismatch: '+a.slice(0,70));return s.replace(a,b);};
   const patchScript=(s,name,fn)=>{
@@ -377,14 +497,18 @@ function patchPage(html){
       "const r = drag.box.getBoundingClientRect(); const {x,y}=tdDisplay.bounds(e.clientX-drag.dx,e.clientY-drag.dy,r.width,r.height);")
     .replace("if (r && !r.hidden && !kvDock && !(typeof kvSpinning", "if (r && !r.hidden && !document.documentElement.classList.contains('mm-on') && !kvDock && !(typeof kvSpinning")
     .replace(")) renderKidView(); }, 60000);", ")) tdDisplay.heartbeat(renderKidView); }, 15000);"));
+  optional('unitvideos.js',s=>s.replace("if (c) { uvChart(c.dataset.uvChart); return; }",
+    "if (c) { if (c.closest('#mmView .ex-crow')) tdAnchor.open(c); else uvChart(c.dataset.uvChart); return; }"));
+  optional('workcheck.js',s=>s.replace('<div class="ex-crow">${cs.map',
+    '<span class="td-ac-arrows"><button type="button" data-td-ac-scroll="-1" aria-label="Previous anchor charts">‹</button><button type="button" data-td-ac-scroll="1" aria-label="More anchor charts">›</button></span><div class="ex-crow" role="group" aria-label="Anchor charts, scroll to see more">${cs.map'));
   optional('meeting.js',s=>s
     .replace('<div class="mm-date">${esc(date)}','<div class="mm-date">${esc(date)}<time class="td-school-clock" data-td-class-clock title="Newport News local time"></time>')
     .replace('"><span class="mm-t">','" data-td-start="${mins(s.start)}" data-td-end="${end}"><span class="mm-t">')
     .replace("const W = innerWidth, H = Math.max(1, innerHeight - top);","const W = Math.max(1,box.clientWidth||innerWidth), H = Math.max(1,box.clientHeight||innerHeight-top);")
     .replace("const tall = W / H < 1.25; r.classList.toggle('mm-tall', tall);","const tall=tdDisplay.stacked(W,H); r.classList.toggle('mm-tall',tall);"));
   optional('vocabticker.js',s=>s.replace("if (on) { t.style.zoom = (innerWidth / (innerWidth / innerHeight < 1.25 ? 1000 : 1920)).toFixed(3); t._mmz = true; } else if (t._mmz) { t.style.zoom = ''; t._mmz = false; }","if (t._mmz) { t.style.zoom = ''; t._mmz = false; }"));
-  const displayInit='<style>html{background:#e1e9f4}</style><script>const tdClassroom=('+tdClassroomTools.toString()+')();const tdDisplay=('+tdDisplayTools.toString()+')();</'+'script>';
-  if (/<\/head>/i.test(html)) html=html.replace(/<\/head>/i,()=>'<style>'+tdDisplayCss()+tdClassroomCss()+'</style></head>');
+  const displayInit='<style>html{background:#e1e9f4}</style><script>const tdClassroom=('+tdClassroomTools.toString()+')();const tdDisplay=('+tdDisplayTools.toString()+')();const tdAnchor=('+tdAnchorWindows.toString()+')();</'+'script>';
+  if (/<\/head>/i.test(html)) html=html.replace(/<\/head>/i,()=>'<style>'+tdDisplayCss()+tdClassroomCss()+tdAnchorCss()+'</style></head>');
   if(/<head[^>]*>/i.test(html)) html=html.replace(/<head[^>]*>/i,a=>a+displayInit);
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+installClassNewsletter.toString()+')(() => typeof data === "undefined" ? null : data);</'+'script></body>');
   return html;
