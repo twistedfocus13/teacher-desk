@@ -782,8 +782,25 @@ function tdPetStageTools(){
         if(!seat.isConnected||stage.hidden||document.hidden)return;
         for(const other of foot.querySelectorAll('.td-stage-bubble'))other.hidden=other!==bubble;
         // 12-17 her ask: the back row's bubble sits right above THAT table (it used to stay at the top of the stage).
-        bubble.style.top='';const op=bubble.offsetParent;
-        if(op){const tr=table.t.getBoundingClientRect(),orr=op.getBoundingClientRect(),y=tr.top-orr.top-bubble.offsetHeight-7;if(y>bubble.offsetTop+4)bubble.style.top=y+'px';}
+        // 12-17 round 2 ("move to the bottom row, it looks like it comes from another character"): the bubble is placed
+        // over the SPEAKER's own table, no wider than about that table's column, with its tail pointing at it.
+        for(const p of ['top','left','right','width'])bubble.style[p]='';bubble.style.removeProperty('--td-tip');
+        const op=bubble.offsetParent;
+        if(op){
+          const tr=table.t.getBoundingClientRect(),orr=op.getBoundingClientRect(),W=op.clientWidth;
+          const cx=tr.left-orr.left+tr.width/2, w=Math.min(W-8,Math.max(tr.width*1.35,140));
+          const left=Math.max(4,Math.min(W-4-w,cx-w/2));
+          bubble.style.left=left+'px';bubble.style.right='auto';bubble.style.width=w+'px';
+          bubble.style.setProperty('--td-tip',Math.max(10,Math.min(w-20,cx-left-5))+'px');
+          // under the speaker's OWN chair, tail pointing up at them (above the table sat right under the front-row pet)
+          // (front row 1-2 keeps it above its own table: under the chair it would cover the back row)
+          const back=+table.t.dataset.table>2;bubble.classList.toggle('td-tip-up',back);
+          if(back){
+            const ch=(table.t.querySelector('.td-library-seat-chair')||table.t).getBoundingClientRect();
+            const y=ch.bottom-orr.top+9, maxY=op.clientHeight-bubble.offsetHeight-3;
+            bubble.style.top=Math.max(2,Math.min(maxY,y))+'px';
+          }else bubble.style.top=Math.max(2,tr.top-orr.top-bubble.offsetHeight-6)+'px';
+        }
         if(!reduced()){pose.classList.add('td-stage-hop');speechTimers.push(setTimeout(()=>pose.classList.remove('td-stage-hop'),500));}
       },3350+i*3400));
       speechTimers.push(setTimeout(()=>{bubble.hidden=true;},6450+i*3400));
@@ -917,6 +934,8 @@ function tdPetStageCss(){
 #kidView .td-stage-bubble{position:absolute;z-index:6;top:.17em;left:7%;right:7%;box-sizing:border-box;min-height:1.7em;display:grid;align-items:center;padding:.16em .34em;background:#fffdfa;color:#263953;border:1px solid #798ea3;border-radius:.65em;box-shadow:0 .15em .24em #58556a35;font:750 .78em/1.13 system-ui;text-align:center}
 #kidView .td-stage-bubble::after{content:"";position:absolute;top:100%;left:16%;width:0;height:0;border:5px solid transparent;border-top-color:#798ea3}
 #kidView .td-stage-bubble[data-table="2"]::after,#kidView .td-stage-bubble[data-table="4"]::after{left:76%}
+#kidView .td-stage-bubble[style*="--td-tip"]::after{left:var(--td-tip)}
+#kidView .td-stage-bubble.td-tip-up::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:#798ea3}
 #kidView .td-stage-pet svg{display:block;width:100%;height:100%;max-width:84px;overflow:visible}
 #kidView .td-stage-pet.enter{animation:tdBookmarkEntrance .95s ease-out both;animation-delay:var(--td-entrance,0s)}
 #kidView .td-stage-do.td-stage-picked{animation:tdBookmarkPick 2.8s ease-in-out infinite}
