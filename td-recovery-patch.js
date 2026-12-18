@@ -74,6 +74,166 @@ function pageHelper(){
   });
   return {...engine,recoveryHTML};
 }
+function tdDisplayCss(){
+  return String.raw`
+html {background-color:#e1e9f4}
+html[data-theme="winter"] {background-color:#dce9f0}
+html[data-theme="fall"] {background-color:#f6dcc9}
+html[data-theme="dark"],html[data-theme="night"] {background-color:#14243c}
+#kidView {--td-ticker-edge:40px;--td-panel-gap:12px}
+#kidView:has(#kvDockPop:not([hidden])) .kv-inner {z-index:auto}
+#kvDockPop.full {inset:var(--td-ticker-edge) 0 0 !important;padding:var(--td-panel-gap)!important;box-sizing:border-box}
+#kvDockPop.full .kv-dock-box {height:calc(100dvh - var(--td-ticker-edge) - 2 * var(--td-panel-gap))!important;max-height:100%;width:100%!important;min-width:0;box-sizing:border-box}
+#kvDockPop.win .kv-dock-box {top:max(calc(var(--td-ticker-edge) + var(--td-panel-gap)),88px);left:max(var(--td-panel-gap),calc(100vw - 640px));max-width:calc(100vw - 2 * var(--td-panel-gap));max-height:calc(100dvh - var(--td-ticker-edge) - 2 * var(--td-panel-gap));min-width:min(320px,calc(100vw - 2 * var(--td-panel-gap)));min-height:min(190px,calc(100dvh - var(--td-ticker-edge) - 2 * var(--td-panel-gap)));box-sizing:border-box;overflow:auto;resize:both;overscroll-behavior:contain}
+#kvDockPop .kv-dock-tools {position:sticky;top:0;z-index:5;flex-wrap:wrap;gap:4px 6px}
+#kvDockPop .kv-dock-grab {flex:1 0 112px;touch-action:none}
+#kvDockPop .kv-dock-box iframe,#kvDockPop .kv-dock-box img,#kvDockPop .kv-dock-box video {max-width:100%}
+#kvDockPop.win .kv-dock-box iframe {max-height:calc(100dvh - var(--td-ticker-edge) - 95px)}
+#kvDockPop .td-fit-window {white-space:nowrap}
+#kvDockPop.full .td-fit-window {display:none}
+#mmView {background-color:#e1e9f4}
+#mmView .td-board-layout {font:inherit;font-size:clamp(12px,.8em,18px);color:#152744;background:#f4f7ff;border:1px solid #9bafd5;border-radius:8px;padding:4px;max-width:100%}
+#td-update-notice {position:fixed;right:clamp(9px,2vw,24px);bottom:55px;z-index:9000;background:#eaf1ff;color:#182e52;border:1px solid #a9beda;border-radius:9px;padding:8px 11px;font:600 12px/1.2 system-ui;box-shadow:0 4px 16px #13264722;cursor:pointer}
+#td-update-notice[hidden],html.mm-on #td-update-notice,body.kv-on #td-update-notice {display:none!important}
+@media (max-width:950px) {
+ #kidView {--td-panel-gap:8px}
+ #kvDockPop.win .kv-dock-box {width:min(600px,calc(100vw - 16px));border-radius:15px}
+ #kvDockPop .kv-dock-tools button {font-size:clamp(11px,1.75vw,14px)}
+ #kvDockPop .kv-dock-grab {min-width:104px}
+}
+@media (max-height:490px) {
+ #kvDockPop .kv-dock-tools {padding-block:4px}
+ #kvDockPop.win .kv-dock-box {min-height:0}
+}
+`;
+}
+function tdDisplayTools(){
+  'use strict';
+  const root=document.documentElement;
+  function measure(){
+    const t=document.getElementById('kvTicker');
+    const r=t?.getBoundingClientRect();
+    const edge=r&&r.width>0&&r.height>0?Math.max(0,Math.round(r.bottom)):0;
+    const width=Math.max(1,Math.floor(window.visualViewport?.width||innerWidth));
+    const height=Math.max(1,Math.floor(window.visualViewport?.height||innerHeight));
+    return {edge,width,height,gap:width<=950?8:12};
+  }
+  function bounds(x,y,w,h,m=measure()){
+    const g=m.gap, top=Math.min(m.height-g,m.edge+g);
+    const maxW=Math.max(1,m.width-g*2),maxH=Math.max(1,m.height-top-g);
+    const num=(v,d)=>Number.isFinite(v)?v:d;
+    w=Math.min(maxW,Math.max(Math.min(320,maxW),num(w,Math.min(600,maxW))));
+    h=Math.min(maxH,Math.max(Math.min(165,maxH),num(h,Math.min(500,maxH))));
+    return {x:Math.max(g,Math.min(m.width-g-w,num(x,m.width-g-w))),y:Math.max(top,Math.min(m.height-g-h,num(y,top))),w,h};
+  }
+  function currentBox(){
+    return document.querySelector('#kvDockPop.win:not([hidden]) > .kv-dock-box');
+  }
+  function place(){
+    const m=measure(), kid=document.getElementById('kidView');
+    if(kid&&kid.style.getPropertyValue('--td-ticker-edge')!==m.edge+'px')kid.style.setProperty('--td-ticker-edge',m.edge+'px');
+    const b=currentBox();
+    if(b){
+      const r=b.getBoundingClientRect(),p=bounds(r.left,r.top,r.width,r.height,m);
+      if(Math.abs(r.left-p.x)>.6)b.style.left=Math.round(p.x)+'px';
+      if(Math.abs(r.top-p.y)>.6)b.style.top=Math.round(p.y)+'px';
+      if(r.width>p.w+.6)b.style.width=Math.floor(p.w)+'px';
+      if(r.height>p.h+.6)b.style.height=Math.floor(p.h)+'px';
+    }
+  }
+  function fitWindow(){
+    const b=currentBox();if(!b)return;
+    // Fit the view pane, not the physical desktop. Refit without changing the browser zoom.
+    const m=measure(), edge=m.edge+m.gap;
+    const w=Math.min(720,m.width-m.gap*2);
+    b.style.removeProperty('height');b.style.removeProperty('width');
+    b.style.width=Math.max(1,w)+'px';
+    b.style.left=Math.max(m.gap,Math.floor((m.width-w)/2))+'px';
+    b.style.top=edge+'px';
+    try{localStorage.removeItem('td-dockpos');}catch(_){}
+    place();
+  }
+  function preference(){
+    try{const v=localStorage.getItem('td-board-layout');return ['wide','split'].includes(v)?v:'auto';}catch(_){return 'auto';}
+  }
+  function stacked(w,h){
+    const p=preference();
+    return p==='split'||(p!=='wide'&&(w<=1050||w/h<1.28));
+  }
+  let trackedBox=null,trackedTicker=null,frame=0;
+  const queue=()=>{
+    if(frame)return;
+    frame=requestAnimationFrame(()=>{frame=0;place();mount();});
+  };
+  const rr=typeof ResizeObserver==='function'?new ResizeObserver(queue):null;
+  function mount(){
+    const box=currentBox(),ticker=document.getElementById('kvTicker');
+    if(rr&&(box!==trackedBox||ticker!==trackedTicker)){
+      rr.disconnect();trackedBox=box;trackedTicker=ticker;
+      if(box)rr.observe(box);
+      if(ticker)rr.observe(ticker);
+    }
+    const tools=document.querySelector('#kvDockPop .kv-dock-tools');
+    if(tools&&!tools.querySelector('.td-fit-window')){
+      const b=document.createElement('button');b.type='button';b.className='td-fit-window';b.textContent='Fit pane';
+      b.title='Fit this window inside the current split-screen pane';
+      b.addEventListener('click',fitWindow);
+      const x=tools.querySelector('.kv-dock-x');if(x)tools.insertBefore(b,x);else tools.append(b);
+      const full=tools.querySelector('[data-kv-look=full]');if(full){full.textContent='Fill pane';full.title='Fill this pane below the ticker';}
+    }
+    const mm=document.querySelector('#mmView .mm-banner');
+    if(mm&&!mm.querySelector('.td-board-layout')){
+      const list=document.createElement('select');list.className='td-board-layout';list.setAttribute('aria-label','Board layout');
+      for(const [val,label] of [['auto','Auto fit'],['split','Stacked'],['wide','Wide']]){
+        const opt=document.createElement('option');opt.value=val;opt.textContent=label;list.append(opt);
+      }
+      list.value=preference();
+      list.addEventListener('change',()=>{
+        try{localStorage.setItem('td-board-layout',list.value);}catch(_){}
+        if(typeof vtFitMeeting==='function')vtFitMeeting();
+        else if(typeof mmScale==='function')mmScale();
+        if(typeof mmFitSoon==='function')mmFitSoon();
+      });
+      const back=mm.querySelector('.mm-back');if(back?.parentElement)back.parentElement.insertBefore(list,back);else mm.append(list);
+    }
+  }
+  function updateAvailable(){
+    let b=document.getElementById('td-update-notice');
+    if(!b&&document.body){
+      b=document.createElement('button');b.id='td-update-notice';b.type='button';b.textContent='Teacher Desk update ready · Reload';
+      b.addEventListener('click',()=>{
+        if(document.querySelector('dialog[open]'))return;
+        try{if(typeof kvStateSave==='function')kvStateSave();}catch(_){}
+        location.reload();
+      });
+      document.body.append(b);
+    }
+  }
+  let lastFrame='';
+  function classSignature(){
+    if(typeof ymd!=='function'||typeof SCHEDULE==='undefined'||typeof extrasFor!=='function')return '';
+    const now=new Date(), y=ymd(now), t=now.getHours()*60+now.getMinutes();
+    const mins=x=>{const n=String(x||'').split(':').map(Number);return n.length===2?n[0]*60+n[1]:NaN;};
+    const sign=[y,now.getHours()<12?0:now.getHours()<17?1:2,
+      ...[...SCHEDULE,...extrasFor(y).filter(s=>KID_KEEP_EXTRAS.includes(s.name))].map(s=>{
+        const a=mins(s.start), b=s.end?mins(s.end):a+10;return t<a?'before':t<b?'now':'done';
+      })].join('|');
+    return sign;
+  }
+  function stampClass(){lastFrame=classSignature();}
+  function heartbeat(render){
+    const sign=classSignature();
+    if(!sign||sign===lastFrame)return;
+    lastFrame=sign;render();
+  }
+  addEventListener('resize',queue,{passive:true});
+  window.visualViewport?.addEventListener('resize',queue,{passive:true});
+  document.addEventListener('click',queue,true);
+  document.addEventListener('pointerup',queue,true);
+  new MutationObserver(queue).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+  queue();
+  return {bounds,measure,place,stacked,updateAvailable,heartbeat,stampClass};
+}
 function patchPage(html){
   const replace=(s,a,b)=>{if(!s.includes(a))throw new Error('Teacher Desk recovery source mismatch: '+a.slice(0,70));return s.replace(a,b);};
   const patchScript=(s,name,fn)=>{
@@ -107,6 +267,30 @@ function patchPage(html){
     s=replace(s,'title="Remove this"','title="Archive (recoverable)"');
     return s;
   });
+  // Keep these presentation edits optional so a future Teacher Desk build can change its internals.
+  const optional=(name,fn)=>{
+    const sig='<script>/* '+name+' */\n';
+    if(html.includes(sig))try{html=patchScript(html,name,fn);}catch(_){}
+  };
+  optional('autoupdate.js',s=>s
+    .replace(/  const tryReload = \(\) => \{[\s\S]*?\n  \};/, '  const tryReload = () => { if (waiting) tdDisplay.updateAvailable(); };')
+    .replace('    if (v !== first && !waiting) { waiting = true; tryReload(); }','    if (v !== first) { waiting = true; tryReload(); }')
+    .replace("const r = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' });\n      return r.headers.get('etag') || r.headers.get('last-modified') || null;", "const req = p => fetch(p, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? (r.headers.get('etag') || r.headers.get('last-modified')) : null).catch(() => null);\n      const [page,patch]=await Promise.all([req(location.pathname),req(new URL('td-recovery-patch.js',location.href))]);\n      return page&&patch?page+'|'+patch:null;")
+    .replace('  check();\n  setInterval(check,', '  setTimeout(check, 0);\n  setInterval(check,'));
+  optional('sync.js',s=>s.replace('} catch (e) { location.reload(); }','} catch (e) { console.warn("Teacher Desk could not redraw after sync; the current tab was kept open."); }'));
+  optional('kidview.js',s=>s
+    .replace("function renderKidView() {","function renderKidView() {\n  tdDisplay.stampClass();")
+    .replace("const x = Math.max(0, Math.min(window.innerWidth - 120, e.clientX - drag.dx)), y = Math.max(0, Math.min(window.innerHeight - 60, e.clientY - drag.dy));",
+      "const r = drag.box.getBoundingClientRect(); const {x,y}=tdDisplay.bounds(e.clientX-drag.dx,e.clientY-drag.dy,r.width,r.height);")
+    .replace("if (r && !r.hidden && !kvDock && !(typeof kvSpinning", "if (r && !r.hidden && !document.documentElement.classList.contains('mm-on') && !kvDock && !(typeof kvSpinning")
+    .replace(")) renderKidView(); }, 60000);", ")) tdDisplay.heartbeat(renderKidView); }, 15000);"));
+  optional('meeting.js',s=>s
+    .replace("const W = innerWidth, H = Math.max(1, innerHeight - top);","const W = Math.max(1,box.clientWidth||innerWidth), H = Math.max(1,box.clientHeight||innerHeight-top);")
+    .replace("const tall = W / H < 1.25; r.classList.toggle('mm-tall', tall);","const tall=tdDisplay.stacked(W,H); r.classList.toggle('mm-tall',tall);"));
+  optional('vocabticker.js',s=>s.replace("if (on) { t.style.zoom = (innerWidth / (innerWidth / innerHeight < 1.25 ? 1000 : 1920)).toFixed(3); t._mmz = true; } else if (t._mmz) { t.style.zoom = ''; t._mmz = false; }","if (t._mmz) { t.style.zoom = ''; t._mmz = false; }"));
+  const displayInit='<style>html{background:#e1e9f4}</style><script>const tdDisplay=('+tdDisplayTools.toString()+')();</'+'script>';
+  if (/<\/head>/i.test(html)) html=html.replace(/<\/head>/i,()=>'<style>'+tdDisplayCss()+'</style></head>');
+  if(/<head[^>]*>/i.test(html)) html=html.replace(/<head[^>]*>/i,a=>a+displayInit);
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+installClassNewsletter.toString()+')(() => typeof data === "undefined" ? null : data);</'+'script></body>');
   return html;
 }
