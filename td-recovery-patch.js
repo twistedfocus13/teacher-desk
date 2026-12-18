@@ -406,10 +406,10 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
   const celebrationIndex=sections[2].rows.findIndex(r=>r?.sub==='Class celebrations');
   const celebrations=celebrationIndex<0?[]:sections[2].rows.splice(celebrationIndex+1).filter(r=>typeof r==='string');
   if(celebrationIndex>=0)sections[2].rows.splice(celebrationIndex);
-  const recorded=sections[2].rows.filter(r=>typeof r==='string'&&!isTally(r));
+  const recorded=featuredStarReasons(sections[2].rows);
   sections[2].rows=sections[2].rows.filter(r=>typeof r==='string'&&isTally(r));
   if(jar||payload.preview)sections[2].rows.unshift({spotImage:true});
-  if(recorded.length)sections[2].rows.push({sub:'Star Jar: New shout-outs'},...recorded.map(r=>({bubble:r.replace(/^(?:star(?: shout-out)?\s*:\s*|[•*-]\s+)/i,'').trim()})));
+  if(recorded.length)sections[2].rows.push({sub:'Star Jar: New shout-outs'},...recorded.map(r=>({bubble:starReasonLabel(r)})));
   else if(!celebrations.length&&!sections[2].rows.some(r=>typeof r==='string'))sections[2].rows.push('No Star Jar update this week.');
   if(celebrations.length)sections[2].rows.push({sub:'Class celebrations'},...celebrations.map(v=>({celebrate:v})));
   function poly(points,fill){
@@ -982,6 +982,20 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
   const heading=t=>clean(t).replace(/^[^\p{L}]+/u,'').toLowerCase().replace(/[.:]+$/u,'');
   const isJarTally=t=>/^our class star jar has \d+ of \d+ stars?\.?$|^star jar (?:total|tally)\s*:/i.test(t);
   const stops=/^(?:learning|tests & quizzes|tests and quizzes|school notes|quarter update|important dates|school lunch|thank you,?|prepared with help from chatgpt)$/i;
+  function starReasonLabel(v){
+    return clean(v).replace(/^(?:star(?: [0-9]{1,2}| shout-out)?\s*:\s*|[•*\-]\s+)/iu,'').trim();
+  }
+  function featuredStarReasons(values){
+    const selected=[],seen=new Set();
+    for(const raw of values.slice().reverse()){
+      if(typeof raw!=='string'||isJarTally(raw)||/^star\s+\d+\s+earned by the class[.!]?$/i.test(clean(raw)))continue;
+      const key=starKey(starReasonLabel(raw));
+      if(!key||seen.has(key))continue;
+      seen.add(key);selected.unshift(raw);
+      if(selected.length===2)break;
+    }
+    return selected;
+  }
   function spotlightParts(draft){
     const lines=String(draft||'').split(/\r?\n/);
     let at=lines.findIndex(v=>/^(?:classroom spotlight|star jar)$/.test(heading(v))),end=at<0?at:at+1;
@@ -1070,7 +1084,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
       <p id="td-nl-jar-read" class="nl-meta">Looks for numbered classwide stars already in Teacher Desk.</p>
       <label for="td-nl-star">Optional extra Star Jar shout-outs</label><textarea id="td-nl-star" rows="2" placeholder="One classwide reason per line. Leave out names."></textarea>
       <div class="nla"><button type="button" data-act="add-stars">Add shout-outs</button><button type="button" data-act="stars">Insert pending shout-outs &amp; celebrations</button></div>
-      <p class="nl-meta">A first issue includes all saved, unused reasons. Approval records the ones in the PDF on this device; Preview does not.</p>
+      <p class="nl-meta">The jar still shows every earned star. The newsletter lists up to two distinct reasons. Preview does not mark an issue as approved.</p>
       <div id="td-nl-star-queue"></div>
       <label for="td-nl-celebrations">Class celebrations &amp; fun events</label><textarea id="td-nl-celebrations" rows="2" placeholder="One classwide event that actually happened per line."></textarea><div id="td-nl-event-ideas"></div>
       <details id="td-nl-jar-options"><summary>Original Star Jar graphic</summary><p>Open Star Jar in Behavior first, or add a cropped image of it here.</p><label for="td-nl-jar-file">Choose a Star Jar image</label><input id="td-nl-jar-file" type="file" accept="image/png,image/jpeg,image/webp"></details>
@@ -1149,7 +1163,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
         }
         // Leave typed or directly edited celebrations intact unless the field was changed.
         const fun=celebrations.value.trim()?starLines(celebrations.value):parts.fun;
-        draft.value=withSpotlight(draft.value,notes,fun);save();
+        draft.value=withSpotlight(draft.value,featuredStarReasons(notes),fun);save();
       }
       function showPreview(url){
         if(!preview){
@@ -1235,7 +1249,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
             const current=resolveStars(items,issue,parts.notes);
             const missing=candidateStars(items,issue).filter(r=>!r.issue&&!current.used.has(r.id)&&/^teacher-desk-star-/.test(r.id));
             const resolved=resolveStars(items,issue,[...current.out,...missing.map(r=>r.text)]);
-            const safe=withSpotlight(draft.value,resolved.out,parts.fun);
+            const safe=withSpotlight(draft.value,featuredStarReasons(resolved.out),parts.fun);
             const file=classroomNewsletterPDF(safe,'Week of '+range(issue,add(issue,4)),{quarter:quarterLine(issue),jar:graphic});
             const url=URL.createObjectURL(new Blob([file],{type:'application/pdf'}));
             if(mode==='preview'){
@@ -1268,7 +1282,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
         finally{pass.value='';b.disabled=false;}
         let queued=[];
         try{syncJar();queueInput();queued=candidateStars(ledger(),start).map(r=>r.text);}catch(_){status.textContent='Could not save Star Jar shout-outs on this device.';return;}
-        const res=make(start,cache,queued.join('\n'),starLines(celebrations.value));
+        const res=make(start,cache,featuredStarReasons(queued).join('\n'),starLines(celebrations.value));
         showIdeas(res.celebrationIdeas);
         if(schoolDays(start)&&!cache){status.textContent=msg||'Connect Team Plans to fill this school week.';return;}
         draft.value=res.draft;
@@ -1280,7 +1294,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     dialog.showModal();
   }
   function schoolDays(start){return Array.from({length:5},(_,i)=>add(start,i)).some(k=>!closed(k));}
-  if(typeof module==='object'&&module.exports){module.exports={make,schoolDays,monday,add,classroomNewsletterPDF,celebrationIdeas,candidateStars,resolveStars,spotlightParts,withSpotlight,taskStarReasons,importedAwards,appJarCount};return;}
+  if(typeof module==='object'&&module.exports){module.exports={make,schoolDays,monday,add,classroomNewsletterPDF,celebrationIdeas,candidateStars,resolveStars,spotlightParts,withSpotlight,taskStarReasons,importedAwards,appJarCount,featuredStarReasons};return;}
   let jarScan;
   const watch=new MutationObserver(()=>{mount();clearTimeout(jarScan);jarScan=setTimeout(()=>{noticeJar();observeStarCount();},100);});
   watch.observe(document.documentElement,{childList:true,subtree:true});
