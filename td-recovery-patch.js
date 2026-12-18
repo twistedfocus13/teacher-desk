@@ -1199,6 +1199,8 @@ function patchPage(html){
        .replace("$"+"{lunch ? mmTile('mm-orange',", "$"+"{lunch ? tdMeetingLunch(k) || mmTile('mm-orange',")
        .replace("    box.innerHTML = html; box._html = html;\n    if (typeof kidWeather", "    box.classList.add('td-mm-fit'); box.innerHTML = html; box._html = html;\n    if (typeof kidWeather")
        .replace("  if (!school) {\n    mmScale();","  if (!school) {\n    box.classList.remove('td-mm-fit'); mmScale();")
+       .replace('const top = ', 'let top = ')
+       .replace('  if (!school) {',()=> '  if(kvTab==="meeting") top=top.replace(/<button\\b[^>]*\\bdata-kv-dock="(?:jar|timer)"[^>]*>[\\s\\S]*?<\\/button>/g,"");\n  if (!school) {')
        .replace("  if (kvTab === 'work') {", "  if (kvTab === 'work') {\n    box.classList.remove('td-mm-fit');")
        .replace('if (W / H < 0.8) {','if (W / H < 0.8 && !(box.classList.contains("td-mm-fit") && W >= 520)) {');
     function tdMeetingLunch(k){
