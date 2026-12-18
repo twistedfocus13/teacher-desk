@@ -357,7 +357,7 @@ function tdJarMotionTools(){
     layer.append(glint);
     return {stars,layer,glint,time:0,next:2.4,flash:-1,target:0,order:''};
   }
-  function paint(state,dt){
+  function paint(state,dt,quiet=false){
     state.time+=dt;
     const {stars,layer,glint}=state;
     step(stars,dt);
@@ -367,7 +367,7 @@ function tdJarMotionTools(){
       state.order=order.join(',');
     }
     for(const a of stars){
-      const s=.8+.19*a.z, r=a.base+Math.sin(state.time*1.24+a.i)*8*a.tilt;
+      const s=.8+.19*a.z, r=a.base+Math.sin(state.time*1.24+a.i)*(quiet?4:8)*a.tilt;
       a.g.setAttribute('transform','translate('+a.x.toFixed(2)+' '+a.y.toFixed(2)+') rotate('+r.toFixed(2)+') scale('+s.toFixed(3)+')');
     }
     if(state.time>=state.next){
@@ -379,12 +379,12 @@ function tdJarMotionTools(){
     if(visible){
       const a=stars[state.target], scale=.55+age*1.1;
       glint.setAttribute('transform','translate('+(a.x+13).toFixed(1)+' '+(a.y-15).toFixed(1)+') scale('+scale.toFixed(2)+')');
-      glint.setAttribute('opacity',Math.sin(age/.74*Math.PI).toFixed(2));
+      glint.setAttribute('opacity',((quiet ? .55 : 1)*Math.sin(age/.74*Math.PI)).toFixed(2));
     }else if(glint.getAttribute('opacity')!=='0')glint.setAttribute('opacity','0');
   }
   const states=new WeakMap();
   function sync(root){
-    const wanted=root&&!document.hidden&&!reduced?.matches?[...root.querySelectorAll('#mmView:not([hidden]) .td-mm-jar svg.kv-jarsvg, #kvDockPop:not([hidden]) svg.kv-jarsvg')].filter(x=>x.getClientRects().length):[];
+    const wanted=root&&!document.hidden?[...root.querySelectorAll('#mmView:not([hidden]) .td-mm-jar svg.kv-jarsvg, #kvDockPop:not([hidden]) svg.kv-jarsvg')].filter(x=>x.getClientRects().length):[];
     for(const svg of active.keys())if(!wanted.includes(svg))active.delete(svg);
     for(const svg of wanted)if(!active.has(svg)){
       let state=states.get(svg);
@@ -397,13 +397,14 @@ function tdJarMotionTools(){
     }else if(!frame)frame=requestAnimationFrame(run);
   }
   function run(now){
-    if(!active.size||document.hidden||reduced?.matches){frame=0;previous=0;return;}
+    if(!active.size||document.hidden){frame=0;previous=0;return;}
     if(!previous)previous=now;
     const elapsed=now-previous;
     if(elapsed>=31){
       previous=now;
-      const dt=Math.min(.065,elapsed/1000);
-      for(const [svg,state] of active)if(svg.isConnected)paint(state,dt);
+      // Amy wants this jar to stay animated on the classroom board. Use a calm version in reduced-motion mode.
+      const quiet=!!reduced?.matches, dt=Math.min(.065,elapsed/1000)*(quiet ? .78 : 1);
+      for(const [svg,state] of active)if(svg.isConnected)paint(state,dt,quiet);
     }
     frame=requestAnimationFrame(run);
   }
