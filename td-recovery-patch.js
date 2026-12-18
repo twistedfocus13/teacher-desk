@@ -652,11 +652,12 @@ function tdPetStageTools(){
     const tag=document.createElement('small');tag.className='td-lib-tag';tag.textContent=short[n%8];
     work.append(em,tag);work.classList.add('td-lib-picked');
     // 12-17 her ask "make these nameplates nametags on the desk": the pet's name sits on the desk's front edge.
-    work.parentNode?.querySelector('.td-lib-nametag')?.remove();
-    if(who){const nt=document.createElement('span');nt.className='td-lib-nametag td-lib-picked';nt.textContent=who;work.parentNode?.append(nt);}
+    work.parentNode?.querySelector('.td-lib-nametag')?.remove();work.parentNode?.classList.remove('td-lib-2line');
+    // 12-17 her ask "names need to wrap (Captain Wiggles)": long names wrap; a 2-line tag lifts the emoji (td-lib-2line).
+    if(who){const nt=document.createElement('span');nt.className='td-lib-nametag td-lib-picked';nt.textContent=who;work.parentNode?.append(nt);const lh=parseFloat(getComputedStyle(nt).lineHeight)||0;work.parentNode?.classList.toggle('td-lib-2line',lh>0&&nt.scrollHeight>lh*1.6);}
   }
   // 12-17 her "one emoji isn't showing up": the ▤ placeholder on empty tables looked like a broken emoji -> blank table.
-  function workClear(work){work.classList.remove('td-lib-picked');work.textContent='';work.parentNode?.querySelector('.td-lib-nametag')?.remove();}
+  function workClear(work){work.classList.remove('td-lib-picked');work.parentNode?.classList.remove('td-lib-2line');work.textContent='';work.parentNode?.querySelector('.td-lib-nametag')?.remove();}
   // 12-17 her "move just like they move on the main screen": face the way they walk (roampets --face: right = -1).
   function faceTo(sprite,dx){if(Math.abs(dx)>12)sprite.style.setProperty('--td-face',dx>0?-1:1);}
   function stop(){clearTimeout(timer);clearTimeout(revealTimer);speechTimers.forEach(clearTimeout);speechTimers=[];timer=revealTimer=0;}
@@ -874,7 +875,8 @@ function tdPetStageCss(){
 #kidView .td-library-arriving .td-stage-pose,#kidView .td-library-leaving .td-stage-pose{animation:tdPetBob .34s ease-in-out infinite!important;animation-delay:0s}
 #kidView .td-library-table .td-stage-seat strong{display:none}
 #kidView .td-library-top .td-library-activity{margin-bottom:1.05em}
-#kidView .td-lib-nametag{position:absolute;left:0;right:0;margin-inline:auto;width:max-content;bottom:.22em;max-width:88%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:850 .56em/1.15 system-ui;color:#1f3550;background:#fff;border:1px solid #6b7f99;border-top:.32em solid #d9534f;border-radius:.3em;padding:.05em .5em .1em;box-shadow:0 .1em .12em #5a3a2255}
+#kidView .td-library-top.td-lib-2line .td-library-activity{margin-bottom:1.75em}
+#kidView .td-lib-nametag{position:absolute;left:0;right:0;margin-inline:auto;width:max-content;bottom:.22em;max-width:90%;box-sizing:border-box;white-space:normal;text-align:center;overflow-wrap:anywhere;hyphens:none;font:850 .56em/1.08 system-ui;color:#1f3550;background:#fff;border:1px solid #6b7f99;border-top:.32em solid #d9534f;border-radius:.3em;padding:.05em .5em .1em;box-shadow:0 .1em .12em #5a3a2255}
 #kidView .td-library-table .td-stage-seat strong.td-unused{position:relative;z-index:1;margin-top:.45em;background:#fffaf0e6;border-radius:.6em;padding:0 .35em;box-shadow:0 .05em .1em #5a3a2240}
 #kidView .td-library-activity{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.06em}
 #kidView .td-lib-em{font-size:1.6em;line-height:1;filter:drop-shadow(0 .06em .04em #5a3a2280)}
