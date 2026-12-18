@@ -606,6 +606,21 @@ function tdLexiaCss(){
 #kidView .ex-subj [data-kv-timer="lexia"] .kv-timer-b{white-space:nowrap;justify-self:end}
 #kidView .ex-subj [data-kv-timer="lexia"] .kv-timer-b button{font-size:.72em;line-height:1.15;margin:0 0 0 .18em;padding:.27em .5em;border-radius:.42em}
 @media (max-width:560px){#kidView .ex-subj [data-kv-timer="lexia"] .kv-timer-b button{min-height:25px}}
+#kidView [data-kv-timer="lexia"] .td-lex-score{grid-column:1/-1;order:5;width:100%;box-sizing:border-box;margin:.3em 0 .05em;padding:.3em .5em .38em;border-radius:.6em;background:linear-gradient(180deg,#14233b,#0b1628);border:1px solid #2c4a70;box-shadow:inset 0 1px 0 #ffffff1f,inset 0 -2px 6px #0008,0 2px 4px #0b1a3040;color:#dbe9ff;font-family:system-ui;text-align:center}
+#kidView [data-kv-timer="lexia"] .td-lex-sh{display:flex;justify-content:space-between;align-items:center;gap:.4em;font:800 .62em/1.1 system-ui;letter-spacing:.14em;text-transform:uppercase;color:#8fb3dc;margin-bottom:.18em}
+#kidView [data-kv-timer="lexia"] .td-lex-live::before{content:"";display:inline-block;width:.6em;height:.6em;margin-right:.4em;border-radius:50%;background:#ff4d5e;box-shadow:0 0 .4em #ff4d5e;vertical-align:-.05em}
+#kidView [data-kv-timer="lexia"] .td-lex-day{padding:.1em .45em;border-radius:.3em;background:#22406a;color:#fff}
+#kidView [data-kv-timer="lexia"] .td-lex-teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:.4em}
+#kidView [data-kv-timer="lexia"] .td-lex-vs{font-size:.85em;opacity:.85}
+#kidView [data-kv-timer="lexia"] .td-lex-team{display:grid;justify-items:center;gap:.08em;padding:.18em .2em;border-radius:.45em;background:#0a1220;border:1px solid #23395a;box-shadow:inset 0 0 .6em #000a}
+#kidView [data-kv-timer="lexia"] .td-lex-tname{font:800 .58em/1.1 system-ui;letter-spacing:.1em;text-transform:uppercase;color:#a9c4e6}
+#kidView [data-kv-timer="lexia"] .td-lex-digits{font-variant-numeric:tabular-nums;line-height:1;white-space:nowrap}
+#kidView [data-kv-timer="lexia"] .td-lex-digits b{font:900 1.75em/1 ui-monospace,"Cascadia Mono",Consolas,monospace;color:#ffd84a;text-shadow:0 0 .25em #ffb80099,0 0 .06em #fff6}
+#kidView [data-kv-timer="lexia"] .td-lex-digits small{font:800 .85em/1 ui-monospace,Consolas,monospace;color:#7fa2cc;margin-left:.1em}
+#kidView [data-kv-timer="lexia"] .td-lex-pips{display:flex;gap:.22em}
+#kidView [data-kv-timer="lexia"] .td-lex-pips i{width:.85em;height:.3em;border-radius:.15em;background:#25344d}
+#kidView [data-kv-timer="lexia"] .td-lex-pips i.on{background:#3ad29f;box-shadow:0 0 .3em #3ad29f99}
+#kidView [data-kv-timer="lexia"] .td-lex-pips i.now{background:#ffd84a;box-shadow:0 0 .35em #ffd84aaa}
 `;
 }
 
@@ -1010,12 +1025,24 @@ function patchPage(html){
       "const r = drag.box.getBoundingClientRect(); const {x,y}=tdDisplay.bounds(e.clientX-drag.dx,e.clientY-drag.dy,r.width,r.height);")
     .replace("if (r && !r.hidden && !kvDock && !(typeof kvSpinning", "if (r && !r.hidden && !document.documentElement.classList.contains('mm-on') && !kvDock && !(typeof kvSpinning")
     .replace(")) renderKidView(); }, 60000);", ")) tdDisplay.heartbeat(renderKidView); }, 15000);"));
+  // 12-17 her ask: "include the expected Lexia Units completed by the end of the day like a modern scoreboard style".
+  // Same goals as lexia.js lexiaGoalHTML: 8-unit group 2/day, 16-unit group 4/day, Mon-Thu; Friday = catch-up day.
+  const lexBoard=(function tdLexBoard(){
+    const c=typeof tdClassroom!=='undefined'&&tdClassroom.read?tdClassroom.read():null, d=new Date();
+    const k=c?c.k:ymd(d), wd=c?c.dow:d.getDay(), info=typeof CAL!=='undefined'?CAL[k]:null;
+    if(wd<1||wd>5||(info&&info.kind==='closed'))return '';
+    const day=['Mon','Tue','Wed','Thu','Fri'][wd-1], fri=wd===5;
+    const team=(total,per)=>{const by=fri?total:Math.min(total,wd*per);
+      const pips=[1,2,3,4].map(i=>`<i class="${i<=Math.min(wd,4)?'on':''}${i===wd?' now':''}"></i>`).join('');
+      return `<div class="td-lex-team"><span class="td-lex-tname">${total}-Unit Goal</span><span class="td-lex-digits"><b>${by}</b><small>/${total}</small></span><span class="td-lex-pips" aria-hidden="true">${pips}</span></div>`;};
+    return `<div class="td-lex-score" role="status" aria-label="Lexia units expected by the end of today"><div class="td-lex-sh"><span class="td-lex-live">${fri?'CATCH-UP DAY':'BY END OF TODAY'}</span><span class="td-lex-day">${day}</span></div><div class="td-lex-teams">${team(8,2)}<span class="td-lex-vs">🎧</span>${team(16,4)}</div></div>`;
+  }).toString();
   optional('lexia.js',s=>{
     const marker="let lexDone = '';";
-    const a=s.indexOf(marker);return a<0?s:s.slice(0,a)+marker+'\n'+"function lexTick(){\n  if(typeof kvTimers==='undefined'||typeof CAL==='undefined')return;\n  const now=tdClassroom.read(), info=CAL[now.k], within=now.min>=LEX_START&&now.min<LEX_START+LEX_MIN;\n  let t=kvTimers.lexia;\n  if(now.live&&info&&info.kind!=='closed'&&now.dow>=1&&now.dow<=5&&within&&lexDone!==now.k){\n    lexDone=now.k;\n    const second=new Date(now.iso);\n    const left=Math.max(0,(LEX_START+LEX_MIN-now.min)*60-second.getUTCSeconds()-second.getUTCMilliseconds()/1000);\n    t=kvTimers.lexia={total:LEX_MIN*60,left,end:Date.now()+left*1000};\n  }\n  if(t&&t.end&&Date.now()>=t.end){\n    t.end=0;t.left=0;if(typeof kvBeep==='function')kvBeep();\n  }\n  if(t)lexRedraw();\n}\nfunction lexRedraw(){\n  const t=kvTimers.lexia;if(!t)return;\n  const remaining=kvLeft(t),n=kvFmt(t),label=kvGoLabel(t),progress=(100*(1-remaining/t.total)).toFixed(1)+'%';\n  for(const box of document.querySelectorAll('[data-kv-timer=\"lexia\"]')){\n    const number=box.querySelector('.kv-timer-n'), go=box.querySelector('[data-kv-t=\"go\"]'), wave=box.querySelector('.kv-wave'), fill=wave?.firstElementChild;\n    if(number&&number.textContent!==n)number.textContent=n;\n    if(go&&go.textContent!==label)go.textContent=label;\n    if(fill&&fill.style.width!==progress)fill.style.width=progress;\n    wave?.classList.toggle('run',!!t.end);\n    box.classList.toggle('done',!t.end&&!t.left);\n  }\n}\nsetInterval(lexTick,500);\ndocument.addEventListener('visibilitychange',()=>{if(!document.hidden)lexTick();});\nif(document.readyState==='complete')setTimeout(lexTick,0);else addEventListener('load',lexTick,{once:true});\n";
+    const a=s.indexOf(marker);return a<0?s:s.slice(0,a)+lexBoard+'\n'+marker+'\n'+"function lexTick(){\n  if(typeof kvTimers==='undefined'||typeof CAL==='undefined')return;\n  const now=tdClassroom.read(), info=CAL[now.k], within=now.min>=LEX_START&&now.min<LEX_START+LEX_MIN;\n  let t=kvTimers.lexia;\n  if(now.live&&info&&info.kind!=='closed'&&now.dow>=1&&now.dow<=5&&within&&lexDone!==now.k){\n    lexDone=now.k;\n    const second=new Date(now.iso);\n    const left=Math.max(0,(LEX_START+LEX_MIN-now.min)*60-second.getUTCSeconds()-second.getUTCMilliseconds()/1000);\n    t=kvTimers.lexia={total:LEX_MIN*60,left,end:Date.now()+left*1000};\n  }\n  if(t&&t.end&&Date.now()>=t.end){\n    t.end=0;t.left=0;if(typeof kvBeep==='function')kvBeep();\n  }\n  if(t)lexRedraw();\n}\nfunction lexRedraw(){\n  const t=kvTimers.lexia;if(!t)return;\n  const remaining=kvLeft(t),n=kvFmt(t),label=kvGoLabel(t),progress=(100*(1-remaining/t.total)).toFixed(1)+'%';\n  for(const box of document.querySelectorAll('[data-kv-timer=\"lexia\"]')){\n    const number=box.querySelector('.kv-timer-n'), go=box.querySelector('[data-kv-t=\"go\"]'), wave=box.querySelector('.kv-wave'), fill=wave?.firstElementChild;\n    if(number&&number.textContent!==n)number.textContent=n;\n    if(go&&go.textContent!==label)go.textContent=label;\n    if(fill&&fill.style.width!==progress)fill.style.width=progress;\n    wave?.classList.toggle('run',!!t.end);\n    box.classList.toggle('done',!t.end&&!t.left);\n  }\n}\nsetInterval(lexTick,500);\ndocument.addEventListener('visibilitychange',()=>{if(!document.hidden)lexTick();});\nif(document.readyState==='complete')setTimeout(lexTick,0);else addEventListener('load',lexTick,{once:true});\n";
   });
   optional('kidpages.js',s=>s
-    .replace('<div class="kv-timer-l">${label}</div>','<div class="kv-timer-l">${id==="lexia" ? "❄ Lexia Timer<span class=td-lex-schedule>School days · 11:00 a.m. ET</span>" : label}</div>')
+    .replace('<div class="kv-timer-l">${label}</div>','<div class="kv-timer-l">${id==="lexia" ? "❄ Lexia Timer<span class=td-lex-schedule>School days · 11:00 a.m. ET</span>" : label}</div>${id==="lexia" && typeof tdLexBoard==="function" ? tdLexBoard() : ""}')
     .replace("document.querySelectorAll('[data-kv-timer]').forEach(box => {","document.querySelectorAll('[data-kv-timer]').forEach(box => { if(box.dataset.kvTimer==='lexia'&&typeof lexRedraw==='function')return;")
     .replace("  // only timers that HAVE the flip-clock video", "  if(box.dataset.kvTimer==='lexia'&&typeof lexRedraw==='function')lexRedraw();\n  // only timers that HAVE the flip-clock video"));
   optional('workcheck.js',s=>{
