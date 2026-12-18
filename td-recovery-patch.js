@@ -419,7 +419,9 @@ function tdAnchorWindows(){
 function tdAnchorCss(){
   return `
 #mmView .ex-charts .ex-crow{display:flex;flex:1 1 0;flex-flow:row nowrap;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
-#mmView .ex-chart{flex:0 0 auto}
+#mmView .ex-charts .ex-chart{flex:0 0 auto;width:auto;max-width:16em;display:block;min-height:0;padding:.23em .42em;text-align:left}
+#mmView .ex-charts .ex-chart .ex-cthumb{display:none}
+#mmView .ex-charts .ex-chart small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-height:none;font-size:.75em}
 #mmView .td-ac-arrows{display:flex;flex:none;gap:.15em}
 #mmView .td-ac-arrows button{background:#ede9fe;color:#34266b;border:1px solid #7c6cbb;border-radius:.35em;padding:.14em .25em;font:inherit;font-weight:800;cursor:pointer}
 #td-anchor-window{box-sizing:border-box;position:fixed;z-index:2160;display:flex;flex-direction:column;min-width:0;min-height:0;resize:both;overflow:hidden;background:#f8f7ff;color:#21183a;border:2px solid #654bb6;border-radius:13px;box-shadow:0 12px 38px #100c38b3;touch-action:auto}
