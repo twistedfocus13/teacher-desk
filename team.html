@@ -319,6 +319,22 @@
     * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     @page { margin:12mm; }
   }
+/* Match the Teacher Desk winter palette and cloud silhouette without changing the team layout. */
+@media screen {
+ body[data-winter] { --team-cloud:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 244 119'%3E%3Cpath d='M40 108C18 108 9 95 11 79c1-14 13-25 30-25 5-21 24-36 46-34 9 0 19 4 26 10 10-15 28-24 46-21 20 3 35 17 39 34 17-2 33 8 36 25 5 23-10 40-33 40Z' fill='%23eaf4ff' stroke='%236079ae' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M33 76c4-9 12-13 23-12 4-16 16-26 32-26m40 0c7-11 18-16 28-14' fill='none' stroke='white' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E"); background:linear-gradient(165deg,#d7e5fc,#eff4fb 62%,#e7f0fb); }
+ body[data-winter] header {background:#172447;}
+ body[data-winter] .wscene {background:linear-gradient(165deg,#cadcf6,#e6effb 58%,#dceafa);}
+ body[data-winter] .wscene .stars {opacity:.4;}
+ body[data-winter] .wsnow i {opacity:.55;animation-duration:calc(var(--t) * 1.35);}
+ body[data-winter]::before,body[data-winter] #app:not([hidden])::after {content:'';position:fixed;pointer-events:none;background:var(--team-cloud) center/contain no-repeat;height:auto;aspect-ratio:244 / 119;}
+ body[data-winter]::before {width:clamp(200px,27vw,415px);left:-55px;top:16vh;z-index:0;}
+ body[data-winter="dec"]::before {z-index:1;}
+ body[data-winter] #app:not([hidden])::after {width:clamp(98px,16vw,218px);right:-45px;bottom:9vh;z-index:3;opacity:.64;animation:teamCloudDrift 30s ease-in-out infinite alternate;}
+ body.no-snow[data-winter] #app:not([hidden])::after, html.tab-hidden body[data-winter] #app:not([hidden])::after {animation-play-state:paused;}
+ @keyframes teamCloudDrift {to{transform:translateX(-18%) translateY(-6%);}}
+ @media (prefers-reduced-motion:reduce) {body[data-winter] #app:not([hidden])::after {animation:none;}}
+}
+@media screen and (max-width:700px){body[data-winter] #app:not([hidden])::after{right:-60px;opacity:.52;}}
 </style></head><body>
 <div id="lock"><form id="f"><h1>👥 4th Grade Team Plans</h1><p>Type the team passcode.</p>
   <input id="pw" type="password" autocomplete="current-password" placeholder="Team passcode" autofocus>
@@ -379,6 +395,15 @@ async function load(k) {
   const doc = await get(`${SYNC_URL}/td/${k.id}.json`);
   if (!doc || !doc.c) throw new Error('nothing');
   const plan = JSON.parse(new TextDecoder().decode(await unlock(k, doc.c)));
+  // Confirmed January 5 exception: preserve the timed slot and all other rotation dates.
+  const jan5 = plan.days?.['2027-01-05'];
+  if (jan5 && !jan5.closed) {
+    const slot = (jan5.rows || []).findIndex(r => (r.kind === 'specials' || /related arts|specials/i.test(r.name || '')) && /no related arts|no specials|e-day/i.test(r.note || ''));
+    if (slot >= 0) {
+      jan5.rows[slot] = { ...jan5.rows[slot], kind:'assembly', ico:'📣', name:'Town Hall Assembly', note:'Students · Saunders: Math Planning' };
+      jan5.specials = '';
+    }
+  }
   teamPrintFile = null;
   try { teamPrintFile = JSON.parse(new TextDecoder().decode(await unlock(k, SEALED_TEAM_PRINT_FILE))); } catch (_) { /* A stale attachment never blocks the team plan. */ }
   return plan;
@@ -551,6 +576,8 @@ function dayHTML(k) {
 function glanceHTML(d, cls) {
   const subs = Object.fromEntries(d.subs.map(s => [s.key, s]));
   return `<table class="glance${cls ? ' ' + cls : ''}">${d.rows.map(r => { const s = r.subj && subs[r.subj];
+      // The One City Reads pause ended Dec. 18; keep historical and explicit book notes.
+      if (d._k >= '2027-01-05' && /^Read Aloud$/i.test(r.name || '') && /^One City Reads:\s*Fenway and Hattie\s*$/i.test(r.note || '')) r = { ...r, note: 'The Girl in the Locked Room' + (d._k === '2027-01-05' ? ' · start on page 85' : '') };
       if (r.kind === 'specials' || /specials/i.test(r.name)) r = { ...r, name: 'Related Arts', note: /no related arts|no specials|e-day/i.test(r.note || '') ? 'No Related Arts today' : /^[A-D]-Day$/.test(r.note || '') ? r.note : '' }; return `<tr class="${r.extra ? 'x' : ''}${s ? ' s' : ''}"${s ? ` style="--sc:${SUBJ[r.subj].c}"` : ''}${s ? ` data-flow="${esc(d._k || '')}|${r.subj}" title="Open the lesson flow"` : ''}><td class="t">${esc(r.time)}</td>
       <td>${esc(r.ico || '')} <b>${esc(r.name)}</b>${s ? ` <span class="gn">· ${et(s.what)}</span>` : r.note ? ` <span class="gn">· ${et(r.note)}</span>` : ''}${mwBtn(r)}</td></tr>`; }).join('')}</table>`;
 }
@@ -580,7 +607,7 @@ function weekHTML(k) {
       if (!d) return `<div class="wd closed"><h3>${esc(nice(x, { weekday: 'short', month: 'short', day: 'numeric' }))}</h3><span class="small">Not shared</span></div>`;
       if (d.closed) return `<div class="wd closed${x === today ? ' today' : ''}"><h3>${esc(nice(x, { weekday: 'short', month: 'short', day: 'numeric' }))}</h3>🚫 ${esc(d.closed)}</div>`;
       return `<div class="wd${x === today ? ' today' : ''}"><h3><button type="button" data-day="${x}" title="Open this day">${esc(nice(x, { weekday: 'short', month: 'short', day: 'numeric' }))}</button></h3>
-        <div class="meta">${d.half ? `<span>⏰ ${esc(d.half)}</span>` : ''}${d.specials ? `<span>🎨 ${esc(/^🎨|Related Arts/.test(d.specials) ? d.specials : 'Related Arts')}</span>` : ''}${(d.lunch || []).length ? `<span>🍕 ${esc(d.lunch.join(' · '))}</span>` : ''}${mwBtn((d.rows || []).find(r => r.mw))}</div>
+        <div class="meta">${x === '2027-01-05' && d.rows?.some(r => r.name === 'Town Hall Assembly') ? '<span>📣 1:05–1:50 p.m. Town Hall Assembly · Saunders: Math Planning</span>' : ''}${d.half ? `<span>⏰ ${esc(d.half)}</span>` : ''}${d.specials ? `<span>🎨 ${esc(/^🎨|Related Arts/.test(d.specials) ? d.specials : 'Related Arts')}</span>` : ''}${(d.lunch || []).length ? `<span>🍕 ${esc(d.lunch.join(' · '))}</span>` : ''}${mwBtn((d.rows || []).find(r => r.mw))}</div>
         ${(d.wk || []).map(x => `<div class="wkl">${esc(x.ico)} ${et(x.t)}</div>`).join('')}
         ${d.subs.map(s => `<div class="wl" style="--sc:${SUBJ[s.key].c}" data-flow="${x}|${s.key}" title="Open the lesson flow"><b>${SUBJ[s.key].ico} ${SUBJ[s.key].name}${s.edited ? ' <span class="ed">updated</span>' : ''}</b>${et(s.what)}${s.target ? `<small>🎯 ${et(s.target)}</small>` : ''}</div>`).join('')}</div>`; }).join('')}</div></div>`;
 }

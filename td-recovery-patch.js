@@ -500,10 +500,28 @@ function tdClassroomTools(){
   const jarMotion=tdJarMotionTools();
   let signalStart=null, frame=0;
   function phase(ms,start){return Math.floor(Math.max(0,ms-start)/4000)%4;}
+  function jan5Schedule(t){
+    if(t.k!=='2027-01-05')return;
+    const revise=(el,regex,value)=>{
+      const walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+      for(let n=walk.nextNode();n;n=walk.nextNode()){
+        if(n.parentElement?.closest('select,button'))continue;
+        if(regex.test(n.nodeValue)){n.nodeValue=n.nodeValue.replace(regex,value);return;}
+      }
+    };
+    const teacher=document.getElementById('schedule');
+    if(teacher)revise(teacher,/Math Planning \(no specials today, so check if it[’']s still on\)/,'Math Planning (teacher) · Town Hall Assembly (students)');
+    for(const slot of document.querySelectorAll('#kidView #mmView .mm-sched [data-td-start="785"]')){
+      revise(slot,/(?:Specials \(Related Arts\)|Related Arts|Specials)/,'Town Hall Assembly');
+      revise(slot,/(?:No Related Arts today|No specials today|E\s*-\s*Day)/i,'');
+    }
+  }
   function tick(){
     const root=document.querySelector('#kidView:not([hidden])');
-    if(!root||document.hidden){signalStart=null;jarMotion.sync(null);return;}
+    if(document.hidden){signalStart=null;jarMotion.sync(null);return;}
     const t=read();
+    jan5Schedule(t);
+    if(!root){signalStart=null;jarMotion.sync(null);return;}
     syncMorning(root,t);
     jarMotion.sync(root);
     for(const clock of root.querySelectorAll('[data-td-class-clock]')){
@@ -1614,6 +1632,10 @@ document.addEventListener('keydown',e=>{
   const displayInit='<style>html{background:#e1e9f4}</style><script>const tdJarMotionTools='+tdJarMotionTools.toString()+';const tdClassroom=('+tdClassroomTools.toString()+')();const tdDisplay=('+tdDisplayTools.toString()+')();const tdAnchor=('+tdAnchorWindows.toString()+')();const tdExitScene=('+tdExitSceneTools.toString()+')();const tdPetStage=('+tdPetStageTools.toString()+')();</'+'script>';
   if (/<\/head>/i.test(html)) html=html.replace(/<\/head>/i,()=>'<style>'+tdDisplayCss()+tdClassroomCss()+tdAnchorCss()+tdExitSceneCss()+tdLexiaCss()+tdPetStageCss()+tdExitThemeCss()+'</style></head>');
   if(/<head[^>]*>/i.test(html)) html=html.replace(/<head[^>]*>/i,a=>a+displayInit);
+  // Keep the completed One City Reads book accessible without changing the active book or progress.
+  html=html.replace(/<div\s+id=["']raOneCity["'][^>]*>\s*<\/div>/i,marker=>marker+
+    '<details id="td-readaloud-bookshelf" class="plan" style="margin:.65rem 0"><summary><strong>📚 Bookshelf</strong></summary>'+
+    '<p><cite>Fenway and Hattie</cite> by Victoria J. Coe · Finished · One City Reads</p></details>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+installClassNewsletter.toString()+')(() => typeof data === "undefined" ? null : data);</'+'script></body>');
   return html;
 }
