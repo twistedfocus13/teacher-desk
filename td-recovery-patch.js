@@ -623,16 +623,22 @@ function tdPetStageTools(){
     'Finish or double-check your classwork while you still have time to ask for help.',
     'Learn words you can use in your next reading response or conversation.'
   ];
-  const lines=[
-    'I’m reading to see what happens next!',
-    'I’m working toward my Lexia goal!',
-    'I’m trying a problem, then checking the feedback.',
-    'I’m practicing typing without looking down!',
-    'I’m writing my ideas so someone else can follow them.',
-    'I’m figuring out why this event mattered!',
-    'I’m checking that my Canvas work is turned in.',
-    'I’m finding a new word to use today!'
+  const dialogue=[
+    ['I’ll read one more page, then jot down a clue.','Wait, that character just changed their mind!','I’m picturing the scene while I read.','This book has me wondering what happens next.'],
+    ['One Lexia unit at a time. I’ve got this!','I’m listening to the sounds before I choose.','That one was tricky. I’m trying it again.','I’m checking how close I am to my weekly goal.'],
+    ['I’m sketching a model before I answer.','Oops! The feedback showed me what I missed.','I’m checking my work with a second strategy.','One careful problem beats three rushed ones.'],
+    ['Home row first. My paws know the way!','I’m looking at the screen, not the keys.','I’m going for fewer mistakes, not more speed.','I’ll slow down and give that line another try.'],
+    ['I’m adding a detail so my reader can picture it.','I’m rereading my sentence. Does it make sense?','I’m practicing neat loops and even spaces.','I found a stronger word for my sentence!'],
+    ['I’m matching a person to what they did.','I’m putting these events in order.','I’m finding the place on a Virginia map.','Now I see why that event mattered.'],
+    ['I’m reading the directions one more time.','I’m checking what’s still missing in Canvas.','I’m making sure my work actually says Submitted.','I’ll add one more detail before I turn it in.'],
+    ['I’ll use my new word in a sentence.','I’m looking for a clue in the rest of the sentence.','I found two words with almost the same meaning.','This word reminds me of one I already know.']
   ];
+  const lineCursor=dialogue.map(set=>Math.floor(Math.random()*set.length));
+  function nextLine(n){
+    const i=n%dialogue.length,set=dialogue[i],c=lineCursor[i];
+    lineCursor[i]=(c+1)%set.length;
+    return set[c];
+  }
   const short=['Reading','Lexia','IXL','Typing','Writing','VA Studies','Canvas','Vocabulary'];
   const palette=[['#f9e8ca','#966247'],['#dcf2ee','#397b73'],['#eee5fb','#72529b'],['#e2edfc','#436699'],['#fbe4e8','#a4516c'],['#fff1cc','#99723b'],['#e7effc','#4d6195'],['#e7f4d9','#527d49']];
   const reduced=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
@@ -684,7 +690,7 @@ function tdPetStageTools(){
     if(!cast.length){const cue=document.createElement('span');cue.className='td-stage-cue';cue.textContent='The reading nook is open';foot.append(cue);return;}
     const picked=[];
     cast.forEach((p,i)=>{
-      const n=cycle(index+i,options.length);picked.push(n);
+      const n=cycle(index+i*2,options.length);picked.push(n);
       const seat=document.createElement('div');seat.className='td-stage-seat';seat.setAttribute('aria-label',p.name+' is '+actions[n%8]);
       seat.style.setProperty('--td-entrance',i*.16+'s');
       const sprite=document.createElement('span');sprite.className='td-stage-pet'+(enter&&!reduced()?' enter':'');
@@ -693,12 +699,14 @@ function tdPetStageTools(){
       if(p.el&&!p.el.classList.contains('held')&&!p.el.classList.contains('carried'))p.el.classList.add('td-on-pet-stage');
       const name=document.createElement('strong');name.textContent=p.name;
       const play=document.createElement('small');play.className='td-stage-do';play.textContent=enter&&!reduced()?'💭 Choosing…':props[n%8]+' '+short[n%8];play.title=p.name+' is '+actions[n%8];
-      const traveler=document.createElement('div');traveler.className='td-stage-traveler';traveler.append(sprite);
-      const bubble=document.createElement('span');bubble.className='td-stage-bubble';bubble.hidden=true;bubble.setAttribute('aria-live','off');bubble.textContent=lines[n%8];
+      const traveler=document.createElement('div');traveler.className='td-stage-traveler';
+      const pose=document.createElement('span');pose.className='td-stage-pose';pose.append(sprite);traveler.append(pose);
+      const bubble=document.createElement('span');bubble.className='td-stage-bubble';bubble.hidden=true;bubble.setAttribute('aria-live','off');bubble.textContent=nextLine(n);
       seat.append(bubble,traveler,name,play);foot.append(seat);
       speechTimers.push(setTimeout(()=>{
         if(!seat.isConnected||stage.hidden||document.hidden)return;
         for(const other of foot.querySelectorAll('.td-stage-bubble'))other.hidden=other!==bubble;
+        if(!reduced()){pose.classList.add('td-stage-hop');speechTimers.push(setTimeout(()=>pose.classList.remove('td-stage-hop'),500));}
       },1450+i*3650));
       speechTimers.push(setTimeout(()=>{bubble.hidden=true;},4900+i*3650));
     });
@@ -762,7 +770,7 @@ function tdPetStageTools(){
     if(kid)new MutationObserver(queue).observe(kid,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});queue();
   },{once:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();release();}else if(stage&&!all)show(index,true);});
-  return {mount,cycle};
+  return {mount,cycle,nextLine};
 }
 function tdPetStageCss(){
   return `
@@ -795,6 +803,10 @@ function tdPetStageCss(){
 #kidView .td-stage-traveler{width:90%;display:flex;justify-content:center;--td-stroll:28%;animation:tdStageStroll 10.1s ease-in-out infinite}
 #kidView .td-stage-seat:nth-child(2) .td-stage-traveler{--td-stroll:-23%;animation-delay:-3s}
 #kidView .td-stage-seat:nth-child(3) .td-stage-traveler{--td-stroll:34%;animation-delay:-6s}
+#kidView .td-stage-pose{display:flex;justify-content:center;width:100%;transform-origin:50% 94%;animation:tdStageIdle 3.4s ease-in-out infinite}
+#kidView .td-stage-seat:nth-child(2) .td-stage-pose{animation-delay:-1.1s}
+#kidView .td-stage-seat:nth-child(3) .td-stage-pose{animation-delay:-2.2s}
+#kidView .td-stage-seat .td-stage-pose.td-stage-hop{animation:tdStageHop .46s ease-out both;animation-delay:0s}
 #kidView .td-stage-pet i{font-style:normal;font-size:2.8em;line-height:1;display:block}
 #kidView .td-stage-pet i img{display:block;width:2.25em;max-width:75px;height:auto;object-fit:contain}
 #kidView .td-stage-bubble{position:absolute;z-index:6;top:.17em;left:7%;right:7%;box-sizing:border-box;min-height:1.7em;display:grid;align-items:center;padding:.16em .34em;background:#fffdfa;color:#263953;border:1px solid #798ea3;border-radius:.65em;box-shadow:0 .15em .24em #58556a35;font:750 1.13em/1.13 system-ui;text-align:center}
@@ -810,11 +822,13 @@ function tdPetStageCss(){
 #kidView .td-stage-list-open{min-height:0;overflow:auto}
 #kidView .td-stage-list-open li small{display:block!important}
 #kidView .td-stage-cue{color:#38516a;font-size:.76em;padding:.3em}
+@keyframes tdStageIdle{0%,100%{transform:scale(1) rotate(0)}48%{transform:translateY(-1px) scale(1.024,.982) rotate(-2deg)}72%{transform:scale(.993,1.013) rotate(1deg)}}
+@keyframes tdStageHop{0%,100%{transform:none}17%{transform:scale(1.08,.89)}51%{transform:translateY(-.5em) rotate(-5deg) scale(.96,1.05)}78%{transform:translateY(-.16em) rotate(3deg)}}
 @keyframes tdStageStroll{0%,100%{transform:translateX(calc(-.45 * var(--td-stroll)))}25%{transform:translateX(var(--td-stroll))}48%,63%{transform:translateX(calc(.22 * var(--td-stroll)))}82%{transform:translateX(calc(-.7 * var(--td-stroll)))}}
 @keyframes tdBookmarkEntrance{0%{transform:translateX(-1.3em) translateY(.25em);opacity:0}58%{opacity:1;transform:translateX(-.23em) translateY(-.22em)}100%{opacity:1;transform:none}}
 @keyframes tdBookmarkPick{0%,100%{transform:none}50%{transform:translateY(-.09em)}}
 @media(min-height:700px){#kidView .td-stage-bookmark-paper{min-height:5em}}
-@media(prefers-reduced-motion:reduce){#kidView .td-stage-card{transition:none}#kidView .td-stage-pet,#kidView .td-stage-do,#kidView .td-stage-traveler{animation:none!important}}
+@media(prefers-reduced-motion:reduce){#kidView .td-stage-card{transition:none}#kidView .td-stage-pet,#kidView .td-stage-do,#kidView .td-stage-traveler,#kidView .td-stage-pose{animation:none!important}}
 `;
 }
 function patchPage(html){
