@@ -2533,15 +2533,31 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     // Tallies never go into the award ledger, and older issues never consume new queued entries.
     for(const note of notes){
       if(isJarTally(note)){out.push(note);continue;}
-      const key=starKey(note);
+      const key=starKey(starReasonLabel(note));
       // Prefer past matches from this issue when re-downloading it.
-      const found=candidates.find(r=>r.issue===issue&&!used.has(r.id)&&starKey(r.text)===key)||candidates.find(r=>!used.has(r.id)&&starKey(r.text)===key);
+      const sameReason=t=>starKey(starReasonLabel(t))===key;
+      const found=candidates.find(r=>r.issue===issue&&!used.has(r.id)&&sameReason(r.text))||candidates.find(r=>!used.has(r.id)&&sameReason(r.text));
       if(found){used.add(found.id);out.push(note);continue;}
-      if(items.some(r=>r.issue&&r.issue!==issue&&starKey(r.text)===key))continue;
-      if(free.some(v=>starKey(v)===key))continue;
+      if(items.some(r=>r.issue&&r.issue!==issue&&sameReason(r.text)))continue;
+      if(free.some(sameReason))continue;
       free.push(note);out.push(note);
     }
     return {out,used,free};
+  }
+  function selectIssueStars(items,issue,notes){
+    const available=resolveStars(items,issue,notes).out;
+    const featured=featuredStarReasons(available);
+    if(featured.length<2){
+      const candidates=candidateStars(items,issue);
+      const alreadyApproved=candidates.some(r=>r.issue===issue);
+      const pool=candidates.filter(r=>r.issue===issue||
+        (!alreadyApproved&&!r.issue&&/^teacher-desk-star-/.test(r.id)));
+      const reasons=featuredStarReasons(pool.map(r=>r.text).filter(t=>
+        !featured.some(v=>starKey(starReasonLabel(v))===starKey(starReasonLabel(t)))));
+      featured.push(...reasons.slice(-(2-featured.length)));
+    }
+    // Resolve history against the exact reasons supplied to the renderer.
+    return resolveStars(items,issue,featured);
   }
   let dialog, cache, preview, previewURL='';
   function open(){
@@ -2749,14 +2765,13 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
           const mode=b.dataset.act,issue=week.value;
           busy=true;b.disabled=true;
           try{
-            syncJar();
             const live=noticeJar(true),count=observeStarCount()??(jarCount.value===''?null:Number(jarCount.value));
             const graphic=chosenJar||(live&&await live)||(count!==null&&await jarArtwork(count))||jarImage;
-            const parts=spotlightParts(draft.value), items=ledger();
-            const current=resolveStars(items,issue,parts.notes);
-            const missing=candidateStars(items,issue).filter(r=>!r.issue&&!current.used.has(r.id)&&/^teacher-desk-star-/.test(r.id));
-            const resolved=resolveStars(items,issue,[...current.out,...missing.map(r=>r.text)]);
-            const safe=withSpotlight(draft.value,featuredStarReasons(resolved.out),parts.fun);
+            const parts=spotlightParts(draft.value);
+            // Preview uses an in-memory import. It does not update the ledger.
+            const {items,changes}=importedAwards(ledger(),currentStarReasons(),count);
+            const resolved=selectIssueStars(items,issue,parts.notes);
+            const safe=withSpotlight(draft.value,resolved.out,parts.fun);
             const file=classroomNewsletterPDF(safe,'Week of '+range(issue,add(issue,4)),{quarter:quarterLine(issue),jar:graphic});
             const url=URL.createObjectURL(new Blob([file],{type:'application/pdf'}));
             if(mode==='preview'){
@@ -2766,10 +2781,10 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
             const a=document.createElement('a');a.href=url;a.download='Classroom_Newsletter_Week_of_'+issue+'.pdf';
             document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
             let saved=true;
-            if(resolved.used.size||resolved.free.length){
+            if(changes||resolved.used.size||resolved.free.length){
               // Only the reasons present in this approved export are recorded.
               try{
-                writeLedger([...ledger().map(r=>resolved.used.has(r.id)?{...r,issue}:r),...resolved.free.map(v=>({...entry(v),issue}))]);
+                writeLedger([...items.map(r=>resolved.used.has(r.id)?{...r,issue}:r),...resolved.free.map(v=>({...entry(v),issue}))]);
               }catch(_){saved=false;}
             }
             draft.value=safe;starQueue();save();
