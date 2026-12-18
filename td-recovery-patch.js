@@ -249,12 +249,34 @@ function tdClassroomTools(){
     const date=live?dayLabel.format(real):previewLabel.format(new Date(k+'T12:00:00Z'))+' (preview)';
     return {k,hr,min,dow:new Date(k+'T12:00:00Z').getUTCDay(),live,date,time:label.format(real)+' ET',iso:real.toISOString()};
   }
+  function beforeMorningWork(t){
+    const day=typeof CAL==='undefined'?null:CAL[t.k];
+    return !!(t.live&&t.dow>=1&&t.dow<=5&&day&&day.kind!=='closed'&&t.min<565);
+  }
+  function syncMorning(root,t){
+    const meeting=root.querySelector('#mmView:not([hidden]) .td-mm-meeting');
+    if(!meeting)return;
+    const board=meeting.querySelector('.mm-board'), card=meeting.querySelector('.td-mm-morning');
+    if(board&&card){
+      const early=beforeMorningWork(t);
+      if(board.classList.contains('td-mm-before')!==early){
+        board.classList.toggle('td-mm-before',early);
+        if(typeof mmFitSoon==='function')mmFitSoon();
+      }
+    }
+    const jar=meeting.querySelector('.td-mm-jar [data-td-jar-count]');
+    if(jar&&typeof pet==='function'&&typeof tdMeetingJar==='function'){
+      const n=Math.max(0,Math.min(10,Number(pet().stars)||0));
+      if(jar.dataset.tdJarCount!==String(n))jar.outerHTML=tdMeetingJar(n);
+    }
+  }
   let signalStart=null, frame=0;
   function phase(ms,start){return Math.floor(Math.max(0,ms-start)/4000)%4;}
   function tick(){
     const root=document.querySelector('#kidView:not([hidden])');
     if(!root||document.hidden){signalStart=null;return;}
     const t=read();
+    syncMorning(root,t);
     for(const clock of root.querySelectorAll('[data-td-class-clock]')){
       if(clock.textContent!==t.time){clock.textContent=t.time;clock.dateTime=t.iso;}
     }
@@ -327,10 +349,29 @@ function tdClassroomTools(){
   window.addEventListener('pageshow',()=>{queue();calibrate();});
   window.addEventListener('online',()=>calibrate(true));
   setInterval(tick,250);setInterval(calibrate,300000);
-  return {read,phase};
+  return {read,phase,beforeMorningWork};
 }
 function tdClassroomCss(){
   return `
+#mmView .td-mm-meeting .mm-board.td-mm-before {background:#fff9e8;color:#172c4d;border-color:#d2a547;padding:.55em .75em}
+#mmView .td-mm-meeting .mm-board:not(.td-mm-before) .td-mm-morning,
+#mmView .td-mm-meeting .td-mm-before > :not(.td-mm-morning){display:none!important}
+#mmView .td-mm-morning{height:100%;min-height:0;min-width:0;display:flex;flex-direction:column;justify-content:safe center;gap:.18em;background:linear-gradient(#f8f0d6,#fff 54%);border:1px solid #deca91;border-radius:.6em;padding:.48em .62em;box-sizing:border-box;color:#172c4d;text-align:left;font-size:1.12em}
+#mmView .td-mm-morning h2{color:#1b3050;text-transform:none;text-align:left;text-shadow:none;letter-spacing:normal;margin:0;font-size:1.12em}
+#mmView .td-mm-morning .kv-special{color:#182d4d;font-size:1.52em;line-height:1.08;margin:0;text-align:center}
+#mmView .td-mm-morning .kv-morn{font-size:1em;line-height:1.23;margin:.08em 0 0}
+#mmView .td-mm-morning .kv-morn ol{margin:.09em 0 0}
+#mmView .td-mm-morning .kv-morn li{padding:0;font-size:1em}
+#mmView .td-mm-morning .kv-morn > li{margin:0 0 .3em}
+#mmView .td-mm-morning .kv-morn ol li+li{margin-top:.14em}
+#mmView .td-mm-morning .kv-mshow{font-size:.94em;margin:0;line-height:1.16;vertical-align:baseline}
+#mmView .td-mm-jar .mm-tb{display:flex;flex:1;min-height:0}
+#mmView .td-mm-jar-open{font:inherit;border:0;background:transparent;color:#352567;cursor:pointer;padding:0;width:100%;height:100%;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;align-items:center}
+#mmView .td-mm-jar-open svg.kv-jarsvg{height:100%;width:100%;min-height:0;max-width:8em;max-height:10em;margin:0;pointer-events:none}
+#mmView .td-mm-jar-open b{line-height:1}
+html.mm-tall #mmView .td-mm-meeting .mm-grid{grid-template-rows:minmax(0,2.15fr) auto repeat(4,minmax(0,1fr))}
+html.mm-tall #mmView .td-mm-meeting:has(.td-mm-before) .mm-grid{grid-template-rows:minmax(0,2.65fr) auto repeat(4,minmax(0,1fr))}
+
 #kidView .td-school-clock{display:inline-block;background:#18243d;color:#fff;text-shadow:none;border:1px solid #9fafca;border-radius:.45em;padding:.12em .4em;margin-inline-start:.45em;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
 #mmView .mm-date{white-space:normal}
 #kidView .ex-tl .ex-lamp,#kidView .ex-tl .ex-lw,#kidView .ex-tl .ex-arr,#kidView .ex-tl .ex-words{animation:none!important}
@@ -1116,6 +1157,29 @@ function patchPage(html){
     }).toString();
     return (s.slice(0,a)+button+'\n'+s.slice(b)).replace('${wcCharts(s.tab)}</section>', '${s.tab==="reading" && typeof kvTimerHTML==="function" ? kvTimerHTML("lexia",20,"Lexia Timer","",true) : ""}${wcCharts(s.tab)}</section>');
   });
+  optional('meeting.js',s=>((html,s) => {
+    const match=html.match(/<section class="kv-card kv-c-lemon kv-span2"><h2>[^<]*Morning Work<\/h2>[\s\S]*?<\/section>/);
+    const routine=match?match[0].replace('kv-card kv-c-lemon kv-span2','td-mm-morning').replace('<div class="kv-special">Day ${dayNo}</div>','${dayNo ? `<div class="kv-special">Day ${dayNo}</div>` : ""}'):'';
+    function tdMeetingJar(count){
+      const n=Math.floor(Math.max(0,Math.min(10,Number(count)||0)));
+      const svg=typeof jarSVG==='function'?jarSVG(n,-1)
+        .replace(/kvGlass|kvStarG/g,x=>'tdMeeting'+x)
+        .replace(/ data-si="\d+"/g,''):'';
+      return '<button class="td-mm-jar-open" type="button" data-kv-dock="jar" data-td-jar-count="'+n+'" aria-label="Open Star Jar: '+n+' out of 10 stars">'+svg+'<b>'+n+'/10</b></button>';
+    }
+    if(routine){
+      s=s.replace('<section class="mm-board"><h2>','<section class="mm-board${tdClassroom.beforeMorningWork(tdClassroom.read()) ? \' td-mm-before\' : \'\'}"><h2>')
+         .replace('<div class="mm-chalk"><i></i><i></i><i></i></div></section>','<div class="mm-chalk"><i></i><i></i><i></i></div>'+routine+'</section>')
+         .replace("const q = box.querySelector('.mm-quote');","const mw=box.querySelector('.td-mm-before .td-mm-morning'); if(mw)mmFitOne(mw,.62);\n  const q = box.querySelector('.mm-quote');");
+    }
+    s=s.replace(/const html = `<div class="mm">(?=[^\n]*class="mm-grid")/,'const html = `<div class="mm td-mm-meeting">')
+       .replace(/\$\{mmTile\('mm-lemon',[^\n]*'Morning Work',[^\n]*\)\}/,()=>"${mmTile('mm-lemon td-mm-jar', '⭐', 'Star Jar', tdMeetingJar(stars))}")
+       .replace("    box.innerHTML = html; box._html = html;\n    if (typeof kidWeather", "    box.classList.add('td-mm-fit'); box.innerHTML = html; box._html = html;\n    if (typeof kidWeather")
+       .replace("  if (!school) {\n    mmScale();","  if (!school) {\n    box.classList.remove('td-mm-fit'); mmScale();")
+       .replace("  if (kvTab === 'work') {", "  if (kvTab === 'work') {\n    box.classList.remove('td-mm-fit');")
+       .replace('if (W / H < 0.8) {','if (W / H < 0.8 && !(box.classList.contains("td-mm-fit") && W >= 520)) {');
+    return tdMeetingJar.toString()+'\n'+s;
+  })(html,s));
   optional('meeting.js',s=>s
     .replace('<div class="mm-date">${esc(date)}','<div class="mm-date">${esc(date)}<time class="td-school-clock" data-td-class-clock title="Newport News local time"></time>')
     .replace('"><span class="mm-t">','" data-td-start="${mins(s.start)}" data-td-end="${end}"><span class="mm-t">')
