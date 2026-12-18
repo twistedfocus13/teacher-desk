@@ -194,21 +194,32 @@ function tdDisplayTools(){
   function syncBoardSky(){
     const board=document.querySelector('#kidView:not([hidden]) #mmView:not([hidden]) > .mm');
     if(!board)return;
-    let sky=board.querySelector(':scope > .td-board-sky');
-    if(!sky){
-      sky=document.createElement('div');sky.className='td-board-sky';
-      sky.setAttribute('aria-hidden','true');board.prepend(sky);
+    function plane(front){
+      const selector=front?'.td-board-sky-front':'.td-board-sky-back';
+      let sky=board.querySelector(':scope > '+selector);
+      if(!sky){
+        sky=document.createElement('div');sky.className='td-board-sky '+selector.slice(1);
+        sky.setAttribute('aria-hidden','true');if(front)board.append(sky);else board.prepend(sky);
+      }
+      return sky;
     }
-    const enabled=root.dataset.fxoff!=='1';
-    if(sky.hidden===enabled)sky.hidden=!enabled;
-    if(!enabled)return;
+    const back=plane(false), front=plane(true), enabled=root.dataset.fxoff!=='1';
     const live=document.getElementById('wxFx'),kind=live?.dataset.wx||root.dataset.wx||'';
-    if(sky.dataset.wx===kind&&sky._source===live)return;
-    sky.dataset.wx=kind;sky._source=live;
-    const particles=live?[...live.querySelectorAll('i')]:[];
-    const stride=Math.max(1,Math.ceil(particles.length/14));
-    sky.replaceChildren(...particles.filter((_,i)=>i%stride===0).map(el=>el.cloneNode(false)));
-    for(const node of sky.querySelectorAll('.wx-cloud,.wx-gust'))node.textContent=node.classList.contains('wx-cloud')?'☁️':(particles.find(x=>x.classList.contains('wx-gust'))?.textContent||'🍃');
+    for(const [i,sky] of [back,front].entries()){
+      if(sky.hidden===enabled)sky.hidden=!enabled;
+      if(!enabled||(sky.dataset.wx===kind&&sky._source===live))continue;
+      sky.dataset.wx=kind;sky._source=live;
+      const particles=live?[...live.querySelectorAll('i')]:[];
+      const stride=Math.max(1,Math.ceil(particles.length/(i?5:14)));
+      const sample=particles.filter((_,j)=>j%stride===(i&&stride>1?1:0));
+      // The front plane uses a different phase to avoid painting the same cloud twice.
+      sky.replaceChildren(...sample.map((el,j)=>{
+        const node=el.cloneNode(false);
+        if(i&&node.classList.contains('wx-cloud'))node.style.setProperty('--d',String(-31-j*23)+'s');
+        if(node.classList.contains('wx-cloud')||node.classList.contains('wx-gust'))node.textContent=el.textContent;
+        return node;
+      }));
+    }
   }
   let drillBar=null;
   function mountDrillBar(){
@@ -913,6 +924,7 @@ html[data-theme] #kidView .mm-ex :is(.ex-subj,.ex-side){
 #kidView .mm-ex .td-stage-bubble::after{border-top-color:#8396bf}
 #kidView .mm-ex .td-stage-bubble.td-tip-up::after{border-top-color:transparent;border-bottom-color:#8396bf}
 #kidView #mmView .td-board-sky{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;opacity:.85;background:none}
+
 #kidView #mmView .td-board-sky[hidden],html[data-fxoff="1"] #kidView #mmView .td-board-sky{display:none!important}
 #kidView #mmView .td-board-sky::before,#kidView #mmView .td-board-sky::after{content:"";position:absolute;pointer-events:none;background:
  radial-gradient(ellipse at 17% 69%,var(--ex-cloud,#fff) 0 19%,transparent 20%),
@@ -922,7 +934,14 @@ html[data-theme] #kidView .mm-ex :is(.ex-subj,.ex-side){
  width:68%;height:36%;opacity:.67;filter:drop-shadow(0 .25em .12em #8098c550)}
 #kidView #mmView .td-board-sky::before{left:-13%;top:0}
 #kidView #mmView .td-board-sky::after{right:-15%;bottom:-6%;transform:scaleX(-1)}
-#kidView #mmView .td-board-sky[data-wx=cloud]::after{right:-3%;bottom:0}
+#kidView #mmView .td-board-sky-front{z-index:2;opacity:.34;background:none!important}
+#kidView #mmView .td-board-sky-front::before{left:auto;right:-7%;top:9%;width:35%;height:23%;opacity:.62;filter:drop-shadow(0 .2em .08em #879bb63b);animation:tdSoftCloudRight 36s ease-in-out infinite alternate}
+#kidView #mmView .td-board-sky-front::after{left:-10%;right:auto;bottom:-2%;width:30%;height:18%;opacity:.48;animation:tdSoftCloudLeft 42s ease-in-out infinite alternate}
+@keyframes tdSoftCloudRight{to{transform:translateX(-29%)}}
+@keyframes tdSoftCloudLeft{to{transform:translateX(34%) scaleX(-1)}}
+html.tab-hidden #kidView #mmView .td-board-sky-front::before,html.tab-hidden #kidView #mmView .td-board-sky-front::after{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){#kidView #mmView .td-board-sky-front::before,#kidView #mmView .td-board-sky-front::after{animation:none}}
+#kidView #mmView .td-board-sky-back[data-wx=cloud]::after{right:-3%;bottom:0}
 #kidView #mmView .td-board-sky:is([data-wx=rain],[data-wx=storm],[data-wx=fog]){background:linear-gradient(#62768a30,transparent 85%)}
 #kidView #mmView .td-board-sky .wx-cloud{opacity:.74}
 #kidView #mmView .td-board-sky[data-wx=sun]{background:radial-gradient(ellipse at 82% 12%,#ffe8a859,transparent 45%)}
