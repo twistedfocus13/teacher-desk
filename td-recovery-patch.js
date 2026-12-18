@@ -329,8 +329,8 @@ function installClassNewsletter() {
   }
 
 function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
-  const W=612,H=792,L=36,R=576, BODY=10.6, LH=13.2, G=12;
-  const colors={paper:'#FFF8E9',white:'#FFFFFF',ink:'#182336',body:'#253248',muted:'#4B5B6E',accent:'#245E89',border:'#CDBFA8',wash:'#E4F3FD',soft:'#F9E3ED',small:'#AED8F5'};
+  const W=612,H=792,L=36,R=576, BODY=11.15, LH=14.2, G=12;
+  const colors={paper:'#FFF8E9',white:'#FFFFFF',ink:'#102137',body:'#18273B',muted:'#405266',accent:'#245E89',border:'#CDBFA8',wash:'#E4F3FD',soft:'#F9E3ED',small:'#AED8F5'};
   const fonts=[[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,350,556,350,222,556,333,1000,556,556,333,1000,667,333,1000,350,611,350,350,222,222,333,333,350,556,1000,333,1000,500,333,944,350,500,667,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,333,400,584,333,333,333,556,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,584,611,556,556,556,556,500,556,500],[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,350,556,350,278,556,500,1000,556,556,333,1000,667,333,1000,350,611,350,350,278,278,500,500,350,556,1000,333,1000,556,333,944,350,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,333,333,333,611,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556]];
   const pages=[];
   let P,y;
@@ -417,6 +417,13 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
   function segment(x,y,x2,y2,c,w=.75){
     P.ops.push(rgb(c)+' RG '+w+' w '+num(x)+' '+num(H-y)+' m '+num(x2)+' '+num(H-y2)+' l S');
   }
+  function underline(v,x,y,size,c=colors.ink){
+    segment(x,y+2.5,x+width(v,size,true),y+2.5,c,1.1);
+  }
+  function ruled(v,x,y,size,c=colors.ink){
+    text(v,x,y,size,true,c);
+    underline(v,x,y,size,c);
+  }
   function flake(x,y,r,c) {
     for(let i=0;i<6;i++){
       const a=i*Math.PI/3,b=Math.cos(a),d=Math.sin(a);
@@ -451,9 +458,9 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
       flake(L+62,66,7,'#FFF4CC');flake(R-60,65,7,'#FFF4CC');
       flake(L+59,47+hh-19,4,'#FFF4CC');flake(R-59,47+hh-20,5,'#FFF4CC');
       for(let i=0;i<heads.length;i++)display(heads[i],(W-heads[i].length*19.2)/2,83+i*34,32);
-      const start=47+hh+10,bands=wrap(date,R-L-102,12,true),bh=Math.max(30,bands.length*16+12);
+      const start=47+hh+10,bands=wrap(date,R-L-90,14.2,true),bh=Math.max(32,bands.length*17+12);
       rounded(L,start,R-L,bh,16,'#A9D5F5');
-      bands.forEach((v,i)=>text(v,(W-width(v,12,true))/2,start+19+i*16,12,true,colors.ink));
+      bands.forEach((v,i)=>text(v,(W-width(v,14.2,true))/2,start+21+i*17,14.2,true,colors.ink));
       flake(L+19,start+bh/2,6,'#245E89');flake(R-19,start+bh/2,6,'#245E89');
       y=start+bh+14;
     }else{
@@ -464,7 +471,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     }
   }
   const bottom=739;
-  function link(label,url,x,baseline){text(label,x,baseline,BODY,true,colors.accent);P.links.push({url,x,baseline,w:width(label,BODY,true)});}
+  function link(label,url,x,baseline){ruled(label,x,baseline,BODY,colors.accent);P.links.push({url,x,baseline,w:width(label,BODY,true)});}
   function para(s){
     const rows=wrap(s,R-L);
     for(const row of rows){if(y+LH>bottom)begin();text(row,L,y+LH-3);y+=LH;}
@@ -489,10 +496,10 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     const content=[];
     for(const c of courses.values()){
       const palette=courseThemes.find(([label])=>label.toLowerCase()===c.label.toLowerCase())||['','#F1EBFA','#51447D'];
-      const rows=[...c.lesson.flatMap(t=>wrap(t,w-12)),...c.practice.flatMap(t=>wrap('At home: '+t,w-12,10.15))];
+      const rows=[...c.lesson.flatMap(t=>wrap(t,w-12,11.2).map(v=>({v}))),...c.practice.flatMap(t=>wrap('At home: '+t,w-12,11.2,true).map((v,i)=>({v,home:i===0})))];
       for(let k=0;k<rows.length;k+=8){
         const lines=rows.slice(k,k+8);
-        content.push({subject:c.label+(k?' (cont.)':''),lines,h:20+lines.length*12,gap:3,palette});
+        content.push({subject:c.label+(k?' (cont.)':''),lines,h:23+lines.length*13.6,gap:3,palette});
       }
     }
     for(const t of misc)for(const v of wrap(t,w))content.push({v,gap:3});
@@ -505,7 +512,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
   function rows(s,w){
     if(s===sections[0])return learningRows(s.rows,w);
     return (s.rows.length?s.rows:['No update this week.']).flatMap((item,i)=>{
-    if(item?.graphic)return [{graphic:true,h:72,gap:1}];
+    if(item?.graphic)return [{graphic:true,h:68,gap:1}];
     if(item?.bubble){
       const split=wrap(item.bubble,w-34,BODY,true);
       return split.reduce((out,v,i)=>{if(i%3===0)out.push({bubble:[],h:9,gap:4});const b=out.at(-1);b.bubble.push(v);b.h+=LH;return out;},[]);
@@ -515,38 +522,54 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     if(s===sections[1]&&typeof item==='string'){
       const m=item.match(/^([^:]{3,33}):\s*(.+)$/);
       if(m){
-        const lines=wrap(m[2],w-34,10.4,true);
-        return lines.reduce((out,v,j)=>{if(j%5===0)out.push({sticker:m[1]+(j?' (cont.)':''),lines:[],h:24,gap:6});const r=out.at(-1);r.lines.push(v);r.h+=12;return out;},[]);
+        const lines=wrap(m[2],w-34,12,true);
+        return lines.reduce((out,v,j)=>{if(j%5===0)out.push({sticker:m[1]+(j?' (cont.)':''),lines:[],h:27,gap:6});const r=out.at(-1);r.lines.push(v);r.h+=14;return out;},[]);
       }
     }
     const str=String(item);
     const m=str.match(/^(?:see the nnps school menu:\s*)?(https:\/\/www\.nn\.k12\.va\.us\/cns\/menus\/?)[.]?$/i);
-    return m?[{v:'View the NNPS lunch menu',url:m[1],gap:i?4:0}]:wrap(str,w).map((x,j)=>({v:x,gap:i&&j===0?4:0}));
+    if(m)return [{v:'View the NNPS lunch menu',url:m[1],gap:i?4:0}];
+    const isQuarter=s===sections[3]&&/^Quarter [1-4] (?:ends|ended) /i.test(str);
+    const isTally=s===sections[2]&&/^Our class Star Jar has /i.test(str);
+    const dateLead=s===sections[3]?(str.match(/^(?:(?:Mon|Tue|Wed|Thu|Fri), )?(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?) [0-9]{1,2}(?:, [0-9]{4})?: /i)?.[0]||''):'';
+    return wrap(str,w,BODY,isQuarter||isTally||!!dateLead).map((x,j)=>({v:x,quarter:isQuarter||isTally,dateLead:j===0?dateLead:'',gap:i&&j===0?4:0}));
+
   });}
-  const cardH=rr=>50+rr.reduce((n,l)=>n+(l.h||LH)+l.gap,0);
+  const cardH=rr=>55+rr.reduce((n,l)=>n+(l.h||LH)+l.gap,0);
   function drawCard(s,rr,x,top,ww,h,cont=false){
     rounded(x,top,ww,h,6,s.tone);
     rounded(x+11,top+9,ww-22,16,8,s.badge);
-    text(s.label,x+18,top+20,8.4,true,s.accent);
+    text(s.label,x+18,top+20,9,true,s.accent);
     if(s.title==='Learning')snowFriend(x+ww-31,top+38);
     else sparkle(x+ww-20,top+17,5,s.accent);
     const title=s===sections[2]?'Class highlights':s.title;
-    display(title+(cont?' (cont.)':''),x+13,top+42,cont?(s===sections[2]?13:15):18);
+    const hd=title+(cont?' (cont.)':'');
+    const size=Math.min(cont?17:22,19.5*(ww-26)/width(hd,19.5,true));
+    text(hd,x+13,top+44,size,true,colors.ink);
+    segment(x+13,top+47,x+37,top+47,s.accent,1.8);
     if(s===sections[3]){
       rounded(x+ww-38,top+30,16,14,5,'#F5B4CD');
       circle(x+ww-37,top+39,4,'#F5B4CD');
       rect(x+ww-38,top+43,16,3,'#FFFFFF');
       flake(x+ww-30,top+37,4,'#713D61');
     }
-    let b=top+54;
+    let b=top+59;
     let j=0;
     for(const r of rr){
       b+=r.gap;
       if(r.subject){
         rounded(x+12,b-9,ww-24,r.h-2,6,r.palette[1]);
-        rounded(x+17,b-5,Math.min(ww-36,width(r.subject,10.4,true)+13),15,6,'#FFFFFF');
-        text(r.subject,x+22,b+6,10.4,true,r.palette[2]);
-        r.lines.forEach((v,k)=>text(v,x+18,b+17+12*k,10.15,false,colors.body));
+        const sub=r.subject.toUpperCase(), size=Math.min(12.5,(ww-53)*12.5/width(sub,12.5,true));
+        rounded(x+17,b-5,Math.min(ww-36,width(sub,size,true)+13),17,6,'#FFFFFF');
+        ruled(sub,x+22,b+7,size,r.palette[2]);
+        r.lines.forEach(({v,home},k)=>{
+          const at=b+21+13.6*k;
+          if(home&&v.startsWith('At home: ')){
+            const lead='At home: ';
+            text(lead,x+18,at,11.2,true,r.palette[2]);
+            text(v.slice(lead.length),x+18+width(lead,11.2,true),at,11.2,false,colors.body);
+          }else text(v,x+18,at,11.2,false,colors.body);
+        });
       }else if(r.sticker){
         const odd=j++%2!==0,c=odd?'#FBDCED':'#FFF9DD';
         rounded(x+12,b-11,ww-24,r.h-3,odd?14:5,c);
@@ -554,13 +577,14 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
         else{sparkle(x+ww-27,b,5,'#A34B7D');}
         circle(x+23,b+2,6,j%2?'#EAAF45':'#E79ABB');
         sparkle(x+23,b+2,4,colors.ink);
-        text(r.sticker,x+36,b+6,9.35,true,s.accent);
-        r.lines.forEach((v,k)=>text(v,x+36,b+19+12*k,10.4,true,colors.ink));
+        const size=Math.min(12.3,(ww-66)*12.3/width(r.sticker,12.3,true));
+        ruled(r.sticker,x+36,b+6,size,s.accent);
+        r.lines.forEach((v,k)=>text(v,x+36,b+22+14*k,12,true,colors.ink));
       }else if(r.graphic){
         const gx=x+ww/2;
-        rounded(x+14,b-9,ww-28,64,18,'#FFF2F6');
+        rounded(x+14,b-9,ww-28,60,18,'#FFF2F6');
         if(jar){
-          const k=Math.min((ww-72)/jar.w,58/jar.h),rw=jar.w*k,rh=jar.h*k;
+          const k=Math.min((ww-72)/jar.w,54/jar.h),rw=jar.w*k,rh=jar.h*k;
           P.ops.push('q '+num(rw)+' 0 0 '+num(rh)+' '+num(gx-rw/2)+' '+num(H-(b-6)-rh)+' cm /Jar Do Q');
           P.hasJar=true;
         }else{
@@ -579,12 +603,18 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
         r.bubble.forEach((v,i)=>text(v,bx+20,b+1+i*LH,BODY,true,colors.ink));
       }else if(r.url)link(r.v,r.url,x+13,b);
       else if(r.chip){
-        rounded(x+12,b-10,width(r.v,BODY,true)+26,14,7,'#F7FCEE');
+        rounded(x+12,b-11,width(r.v,12.4,true)+26,16,8,'#F7FCEE');
         circle(x+20,b-3,3.2,'#70AE8C');
-        text(r.v,x+26,b,BODY,true,s.accent);
+        ruled(r.v,x+26,b,12.4,s.accent);
       }else{
         if(r.confetti){sparkle(x+18,b-4,4,'#AE507B');circle(x+16,b+2,1.6,'#CA8F2E');}
-        text(r.v,x+13+(r.indent||0),b,BODY,!!r.bold,r.bold?s.accent:colors.body);
+        const tx=x+13+(r.indent||0);
+        if(r.bold)text(r.v,tx,b,12,true,s.accent);
+        else if(r.dateLead&&r.v.startsWith(r.dateLead)){
+          const lead=r.dateLead;
+          ruled(lead.trimEnd(),tx,b,BODY,s.accent);
+          text(r.v.slice(lead.length),tx+width(lead,BODY,true),b,BODY,false,colors.body);
+        }else text(r.v,tx,b,BODY,!!r.quarter,r.quarter?colors.ink:colors.body);
       }
       b+=r.h||LH;
     }
@@ -599,12 +629,12 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
   const ideal=layout.map(([a,b])=>Math.max(cardH(rem[a]),cardH(rem[b])));
   let caps=ideal;
   if(ideal[0]+ideal[1]>usable){
-    const floor=jar||payload.preview?140:84;
+    const floor=jar||payload.preview?146:90;
     const first=Math.min(ideal[0],Math.max(floor,usable-Math.min(ideal[1],Math.round(usable*.39))));
-    caps=[first,Math.max(84,usable-first)];
+    caps=[first,Math.max(90,usable-first)];
   }
   const take=(list,max)=>{
-    let h=50,n=0;
+    let h=55,n=0;
     for(const r of list){const step=(r.h||LH)+r.gap;if(h+step>max)break;h+=step;n++;}
     // Avoid stranding a subheading without its text.
     if(n>1&&list[n-1]?.bold&&list[n])n--;
