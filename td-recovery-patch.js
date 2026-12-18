@@ -371,7 +371,7 @@ function tdClassroomCss(){
 #mmView .td-mm-meeting .mm-board.td-mm-before {background:#fff9e8;color:#172c4d;border-color:#d2a547;padding:.55em .75em}
 #mmView .td-mm-meeting .mm-board:not(.td-mm-before) .td-mm-morning,
 #mmView .td-mm-meeting .td-mm-before > :not(.td-mm-morning){display:none!important}
-#mmView .td-mm-morning{height:100%;min-height:0;min-width:0;display:flex;flex-direction:column;justify-content:safe center;gap:.18em;background:linear-gradient(#f8f0d6,#fff 54%);border:1px solid #deca91;border-radius:.6em;padding:.48em .62em;box-sizing:border-box;color:#172c4d;text-align:left;font-size:1.12em}
+#mmView .td-mm-morning{height:100%;min-height:0;min-width:0;display:flex;flex-direction:column;justify-content:safe center;gap:.18em;background:linear-gradient(#f8f0d6,#fff 54%);border:1px solid #deca91;border-radius:.6em;padding:.48em .62em;box-sizing:border-box;color:#172c4d;text-align:left;font-size:clamp(13px,calc(var(--mmH,850px) * .022),28px)}
 #mmView .td-mm-morning h2{color:#1b3050;text-transform:none;text-align:left;text-shadow:none;letter-spacing:normal;margin:0;font-size:1.12em}
 #mmView .td-mm-morning .kv-special{color:#182d4d;font-size:1.52em;line-height:1.08;margin:0;text-align:center}
 #mmView .td-mm-morning .kv-morn{font-size:1em;line-height:1.23;margin:.08em 0 0}
@@ -1185,7 +1185,7 @@ function patchPage(html){
     if(routine){
       s=s.replace('<section class="mm-board"><h2>','<section class="mm-board${tdClassroom.beforeMorningWork(tdClassroom.read()) ? \' td-mm-before\' : \'\'}"><h2>')
          .replace('<div class="mm-chalk"><i></i><i></i><i></i></div></section>','<div class="mm-chalk"><i></i><i></i><i></i></div>'+routine+'</section>')
-         .replace("const q = box.querySelector('.mm-quote');","const mw=box.querySelector('.td-mm-before .td-mm-morning'); if(mw)mmFitOne(mw,.62);\n  const q = box.querySelector('.mm-quote');");
+         .replace("const q = box.querySelector('.mm-quote');","const mw=box.querySelector('.td-mm-before .td-mm-morning'); if(mw)tdFitMorning(mw);\n  const q = box.querySelector('.mm-quote');");
     }
     s=s.replace(/const html = `<div class="mm">(?=[^\n]*class="mm-grid")/,'const html = `<div class="mm td-mm-meeting">')
        .replace(/\$\{mmTile\('mm-lemon',[^\n]*'Morning Work',[^\n]*\)\}/,()=>"${mmTile('mm-lemon td-mm-jar', '⭐', 'Star Jar', tdMeetingJar(stars))}")
@@ -1193,7 +1193,13 @@ function patchPage(html){
        .replace("  if (!school) {\n    mmScale();","  if (!school) {\n    box.classList.remove('td-mm-fit'); mmScale();")
        .replace("  if (kvTab === 'work') {", "  if (kvTab === 'work') {\n    box.classList.remove('td-mm-fit');")
        .replace('if (W / H < 0.8) {','if (W / H < 0.8 && !(box.classList.contains("td-mm-fit") && W >= 520)) {');
-    return tdMeetingJar.toString()+'\n'+s;
+    function tdFitMorning(el){
+      el.style.fontSize='';
+      const base=parseFloat(getComputedStyle(el).fontSize);
+      if(!Number.isFinite(base))return;
+      for(let size=base;size>base*.50&&(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1);size-=.5)el.style.fontSize=(size-.5)+'px';
+    }
+    return tdMeetingJar.toString()+'\n'+tdFitMorning.toString()+'\n'+s;
   })(html,s));
   optional('meeting.js',s=>s
     .replace('<div class="mm-date">${esc(date)}','<div class="mm-date">${esc(date)}<time class="td-school-clock" data-td-class-clock title="Newport News local time"></time>')
