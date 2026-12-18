@@ -116,6 +116,7 @@ function installClassNewsletter() {
   const CAL='https://www.nnschools.org/calendars/cal-current.pdf';
   const MENU='https://www.nn.k12.va.us/cns/menus/';
   const KEY='td-class-newsletter-v1';
+  const STARS_KEY='td-class-newsletter-star-queue-v1';
   const FOOT='Prepared with help from ChatGPT.';
   const DOJO='Please check ClassDojo daily for class updates.';
   const isDojoReminder=s=>/class\s*dojo/i.test(s)&&/\b(?:daily|every day|each day)\b/i.test(s)&&/\b(?:check|look|open|read)\b/i.test(s);
@@ -406,9 +407,8 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
   if(celebrationIndex>=0)sections[2].rows.splice(celebrationIndex);
   const recorded=sections[2].rows.filter(r=>typeof r==='string'&&!isTally(r));
   sections[2].rows=sections[2].rows.filter(r=>typeof r==='string'&&isTally(r));
-  if(jar||payload.preview)sections[2].rows.unshift({graphic:true});
-  if(sections[2].rows.length||recorded.length)sections[2].rows.unshift({sub:'Star Jar'});
-  if(recorded.length)sections[2].rows.push({sub:'How we earned our stars'},...recorded.map(r=>({bubble:r.replace(/^(?:star(?: shout-out)?\s*:\s*|[•*-]\s+)/i,'').trim()})));
+  if(jar||payload.preview)sections[2].rows.unshift({spotImage:true});
+  if(recorded.length)sections[2].rows.push({sub:'Star Jar: New shout-outs'},...recorded.map(r=>({bubble:r.replace(/^(?:star(?: shout-out)?\s*:\s*|[•*-]\s+)/i,'').trim()})));
   else if(!celebrations.length&&!sections[2].rows.some(r=>typeof r==='string'))sections[2].rows.push('No Star Jar update this week.');
   if(celebrations.length)sections[2].rows.push({sub:'Class celebrations'},...celebrations.map(v=>({celebrate:v})));
   function poly(points,fill){
@@ -547,7 +547,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
       const rows=[...c.lesson.flatMap(t=>wrap(t,w-12,11.2).map(v=>({v}))),...c.practice.flatMap(t=>wrap('At home: '+t,w-12,11.2,true).map((v,i)=>({v,home:i===0})))];
       for(let k=0;k<rows.length;k+=8){
         const lines=rows.slice(k,k+8);
-        content.push({subject:c.label+(k?' (cont.)':''),lines,h:23+lines.length*13.6,gap:2,palette});
+        content.push({subject:c.label+(k?' (cont.)':''),lines,h:19+lines.length*13.6,gap:2,palette});
       }
     }
     for(const t of misc)for(const v of wrap(t,w))content.push({v,gap:3});
@@ -559,8 +559,8 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
   }
   function rows(s,w){
     if(s===sections[0])return learningRows(s.rows,w);
-    return (s.rows.length?s.rows:['No update this week.']).flatMap((item,i)=>{
-    if(item?.graphic)return [{graphic:true,h:63,gap:1}];
+    const base=(s.rows.length?s.rows:['No update this week.']).flatMap((item,i)=>{
+    if(item?.spotImage)return [{spotImage:true,h:12,gap:0}];
     if(item?.bubble){
       const split=wrap(item.bubble,w-34,BODY,true);
       return split.reduce((out,v,i)=>{if(i%3===0)out.push({bubble:[],h:9,gap:4});const b=out.at(-1);b.bubble.push(v);b.h+=LH;return out;},[]);
@@ -586,10 +586,23 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     const dateLead=s===sections[3]?(str.match(/^(?:(?:Mon|Tue|Wed|Thu|Fri), )?(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?) [0-9]{1,2}(?:, [0-9]{4})?: /i)?.[0]||''):'';
     return wrap(str,w,BODY,isQuarter||isTally||!!dateLead).map((x,j)=>({v:x,quarter:isQuarter||isTally,dateLead:j===0?dateLead:'',gap:i&&j===0?4:0}));
 
-  });}
+  });
+    if(s!==sections[2]||w<220)return base;
+    const packed=[];let pair=[];
+    function flush(){
+      if(!pair.length)return;
+      packed.push({bubbles:pair,h:9+Math.max(...pair.map(lines=>lines.length))*12,gap:3});pair=[];
+    }
+    for(const r of base){
+      if(!r.bubble){flush();packed.push(r);continue;}
+      const lines=wrap(r.bubble.join(' '),(w-6)/2-22,10.3,true);
+      pair.push(lines);if(pair.length===2)flush();
+    }
+    flush();return packed;
+  }
   const cardH=rr=>53+rr.reduce((n,l)=>n+(l.h||LH)+l.gap,0);
-  function drawCard(s,rr,x,top,ww,h,cont=false){
-    rounded(x,top,ww,h,9,s.tone);
+  function drawCard(s,rr,x,top,ww,h,cont=false,inRail=false){
+    if(!inRail)rounded(x,top,ww,h,9,s.tone);
     rounded(x+11,top+9,ww-22,16,8,s.badge);
     text(s.label,x+18,top+20,9,true,s.accent);
     if(s.title==='Learning')snowFriend(x+ww-31,top+38);
@@ -612,10 +625,10 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
       if(r.subject){
         rounded(x+12,b-9,ww-24,r.h-2,6,r.palette[1]);
         const sub=r.subject.toUpperCase(), size=Math.min(12.5,(ww-53)*12.5/width(sub,12.5,true));
-        rounded(x+17,b-5,Math.min(ww-36,width(sub,size,true)+13),17,6,'#FFFFFF');
-        ruled(sub,x+22,b+7,size,r.palette[2]);
+        rounded(x+17,b-7,Math.min(ww-36,width(sub,size,true)+13),16,6,'#FFFFFF');
+        ruled(sub,x+22,b+4,size,r.palette[2]);
         r.lines.forEach(({v,home},k)=>{
-          const at=b+21+13.6*k;
+          const at=b+17+13.6*k;
           if(home&&v.startsWith('At home: ')){
             const lead='At home: ';
             text(lead,x+18,at,11.2,true,r.palette[2]);
@@ -636,19 +649,27 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
         const size=Math.min(12.3,(ww-66)*12.3/width(r.sticker,12.3,true));
         ruled(r.sticker,x+36,b+6,size,s.accent);
         r.lines.forEach((v,k)=>text(v,x+36,b+22+14*k,12,true,colors.ink));
-      }else if(r.graphic){
-        const gx=x+ww/2;
-        rounded(x+14,b-9,ww-28,55,16,'#FFF2F6');
+      }else if(r.spotImage){
+        const gx=x+ww-48, gt=top+28;
+        rounded(gx-35,gt,70,42,11,'#FFF4F9');
         if(jar){
-          const k=Math.min((ww-72)/jar.w,49/jar.h),rw=jar.w*k,rh=jar.h*k;
-          P.ops.push('q '+num(rw)+' 0 0 '+num(rh)+' '+num(gx-rw/2)+' '+num(H-(b-6)-rh)+' cm /Jar Do Q');
+          const k=Math.min(55/jar.w,37/jar.h),rw=jar.w*k,rh=jar.h*k;
+          P.ops.push('q '+num(rw)+' 0 0 '+num(rh)+' '+num(gx-rw/2)+' '+num(H-gt-3-rh)+' cm /Jar Do Q');
           P.hasJar=true;
         }else{
-          const t='Original Star Jar goes here';
-          text(t,gx-width(t,9,true)/2,b+27,9,true,s.accent);
+          text('Original jar',gx-width('Original jar',8,true)/2,gt+18,8,true,s.accent);
+          text('goes here',gx-width('goes here',8,true)/2,gt+29,8,true,s.accent);
         }
-        sparkle(x+26,b+12,7,'#B44774');sparkle(x+ww-27,b+41,7,'#B44774');
-        flake(x+ww-26,b+10,5,'#8B5B91');flake(x+25,b+46,5,'#8B5B91');
+      }else if(r.bubbles){
+        const bw=(ww-32)/2;
+        for(const [idx,lines] of r.bubbles.entries()){
+          const bg=['#FFFFFF','#FFEEBA','#E3F2FF','#E4F3D9'][j++%4], bx=x+12+idx*(bw+8),bh=lines.length*12+5;
+          rounded(bx,b-11,bw,bh,10,bg);
+          const tail=bx+(idx?bw-18:13);
+          poly([[tail,b+bh-12],[tail+8,b+bh-12],[tail+(idx?6:2),b+bh-5]],bg);
+          sparkle(bx+10,b-3,4,s.accent);
+          lines.forEach((v,i)=>text(v,bx+18,b+1+i*12,10.3,true,colors.ink));
+        }
       }else if(r.bubble){
         const bg=['#FFFFFF','#FFEEBA','#E3F2FF','#E4F3D9'][j%4],fade=j++%2===1;
         const bx=x+(fade?20:12),bw=ww-34;
@@ -676,41 +697,48 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     }
   }
   begin();intro.forEach(para);if(intro.length)y+=3;
-  // The narrow illustrated spotlight reads like a classroom newspaper sidebar.
-  const left=211,right=R-L-G-left;
-  const layout=[[2,0],[1,3]];
-  if(bottom-y<275)begin();
-  const rem=sections.map((section,i)=>rows(section,([2,1].includes(i)?left:right)-26));
-  const gap=G, usable=bottom-y-gap-(sign.length?26:0);
-  const ideal=layout.map(([a,b])=>Math.max(cardH(rem[a]),cardH(rem[b])));
-  let caps=ideal;
-  if(ideal[0]+ideal[1]>usable){
-    const floor=jar||payload.preview?146:90;
-    const first=Math.min(ideal[0],Math.max(floor,usable-Math.min(ideal[1],Math.round(usable*.39))));
-    caps=[first,Math.max(90,usable-first)];
-  }
-  const take=(list,max)=>{
+  // Keep Learning as one continuous column. Dates and school notes share one full-height rail.
+  const left=300,right=R-L-G-left, rx=L+left+G;
+  const rem=sections.map((section,i)=>rows(section,([0,2].includes(i)?left:right)-26));
+  const seen=new Set();
+  function pick(list,max){
     let h=53,n=0;
     for(const r of list){const step=(r.h||LH)+r.gap;if(h+step>max)break;h+=step;n++;}
-    // Avoid stranding a subheading without its text.
-    if(n>1&&list[n-1]?.bold&&list[n])n--;
+    if(n>0&&list[n-1]?.bold&&list[n])n--;
     return list.splice(0,n);
-  };
-  for(let row=0;row<2;row++){
-    const [i,j]=layout[row],a=take(rem[i],caps[row]),b=take(rem[j],caps[row]),h=Math.max(cardH(a),cardH(b));
-    drawCard(sections[i],a,L,y,left,h);
-    drawCard(sections[j],b,L+left+gap,y,right,h);
-    y+=h+(row===0?gap:5);
   }
-  for(const i of layout.flat()){
-    const leftColumn=[2,1].includes(i),x=leftColumn?L:L+left+gap,w=leftColumn?left:right;
-    while(rem[i].length){
-      if(bottom-y<(rem[i][0].h||LH)+rem[i][0].gap+70)begin();
-      const a=take(rem[i],bottom-y);
-      if(!a.length)throw new Error('Newsletter has an oversized block.');
-      drawCard(sections[i],a,x,y,w,cardH(a),true);
-      y+=cardH(a)+gap;
+  function planColumn(indexes,limit,gap){
+    const placed=[];let used=0;
+    for(const i of indexes){
+      if(!rem[i].length)continue;
+      const off=used+(placed.length?gap:0);
+      if(i===2&&placed.length&&cardH(rem[i])>limit-off&&limit-off<145)break;
+      const block=pick(rem[i],limit-off);
+      if(!block.length)break;
+      const h=cardH(block);
+      placed.push({i,off,block,h,cont:seen.has(i)});seen.add(i);
+      used=off+h;
+      if(rem[i].length)break;
     }
+    return {placed,used};
+  }
+  if(bottom-y<260)begin();
+  while(rem.some(list=>list.length)){
+    const cap=bottom-y-(sign.length?26:0);
+    const main=planColumn([0,2],cap,7), rail=planColumn([1,3],cap,4);
+    if(!main.placed.length&&!rail.placed.length)throw new Error('Newsletter has an oversized block.');
+    const h=Math.max(main.used,rail.used);
+    if(rail.placed.length){
+      rounded(rx,y,right,h,10,'#EFF3E5');
+      if(rail.placed.length===2){
+        const ty=y+rail.placed[1].off;
+        segment(rx+13,ty,rx+right-13,ty,'#B7C5AA',.9);
+      }
+    }
+    for(const b of main.placed)drawCard(sections[b.i],b.block,L,y+b.off,left,b.h,b.cont);
+    for(const b of rail.placed)drawCard(sections[b.i],b.block,rx,y+b.off,right,b.h,b.cont,true);
+    y+=h+2;
+    if(rem.some(list=>list.length))begin();
   }
   function signOff(parts){
     if(!parts.length)return;
@@ -855,44 +883,173 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     tile.append(icon,document.createTextNode('Class Newsletter'));tile.addEventListener('click',open);
     grid.append(tile);
   }
-  let dialog, cache;
+  const starLines=v=>String(v||'').split(/\r?\n/).map(clean).filter(Boolean);
+  const starKey=t=>clean(t).replace(/^[•*\-]\s*/u,'').replace(/[.!]+$/u,'').toLowerCase();
+  const heading=t=>clean(t).replace(/^[^\p{L}]+/u,'').toLowerCase().replace(/[.:]+$/u,'');
+  const isJarTally=t=>/^our class star jar has \d+ of \d+ stars?\.?$|^star jar (?:total|tally)\s*:/i.test(t);
+  const stops=/^(?:learning|tests & quizzes|tests and quizzes|school notes|quarter update|important dates|school lunch|thank you,?|prepared with help from chatgpt)$/i;
+  function spotlightParts(draft){
+    const lines=String(draft||'').split(/\r?\n/);
+    let at=lines.findIndex(v=>/^(?:classroom spotlight|star jar)$/.test(heading(v))),end=at<0?at:at+1;
+    const notes=[],fun=[];
+    if(at<0)return {lines,at,end,notes,fun};
+    let current=notes;
+    while(end<lines.length&&!stops.test(heading(lines[end]))){
+      const q=clean(lines[end++]),k=heading(q);
+      if(k==='class celebrations'){current=fun;continue;}
+      if(q&&k!=='star jar'&&k!=='how we earned our stars')current.push(q);
+    }
+    return {lines,at,end,notes,fun};
+  }
+  function withSpotlight(draft,notes,fun){
+    const {lines,at:idx,end}=spotlightParts(draft);
+    let at=idx;
+    if(at<0){at=lines.findIndex(s=>/^(?:school notes|quarter update|thank you,?)$/.test(heading(s)));if(at<0)at=lines.length;}
+    const first=(notes.length||fun.length)&&at>0&&lines[at-1].trim()?['']:[];
+    lines.splice(at,idx>=0?end-at:0,...first,...(notes.length||fun.length?['⭐ Classroom spotlight',...(notes.length?['Star Jar',...notes]:[]),...(fun.length?['Class celebrations',...fun]:[]),'']:[]));
+    return lines.join('\n');
+  }
+  function candidateStars(items,issue){
+    const latest=items.reduce((v,r)=>r.issue&&r.issue>v?r.issue:v,'');
+    return items.filter(r=>r.issue===issue||(!r.issue&&issue>=latest));
+  }
+  function resolveStars(items,issue,notes){
+    const candidates=candidateStars(items,issue),used=new Set(),out=[],free=[];
+    // Tallies never go into the award ledger, and older issues never consume new queued entries.
+    for(const note of notes){
+      if(isJarTally(note)){out.push(note);continue;}
+      const key=starKey(note);
+      // Prefer past matches from this issue when re-downloading it.
+      const found=candidates.find(r=>r.issue===issue&&!used.has(r.id)&&starKey(r.text)===key)||candidates.find(r=>!used.has(r.id)&&starKey(r.text)===key);
+      if(found){used.add(found.id);out.push(note);continue;}
+      if(items.some(r=>r.issue&&r.issue!==issue&&starKey(r.text)===key))continue;
+      if(free.some(v=>starKey(v)===key))continue;
+      free.push(note);out.push(note);
+    }
+    return {out,used,free};
+  }
+  let dialog, cache, preview, previewURL='';
   function open(){
     if(dialog?.open)return;
     noticeJar();
     if(!dialog){
       dialog=document.createElement('dialog');dialog.id='td-newsletter';
       dialog.setAttribute('aria-labelledby','td-nl-title');
-      dialog.innerHTML='<style>#td-newsletter{box-sizing:border-box;width:min(720px,calc(100% - 24px));max-height:90dvh;overflow:auto;border:1px solid #dccfeb;border-radius:17px;background:#fcf8ff;color:#282036;padding:18px;font:15px/1.45 system-ui}#td-newsletter::backdrop{background:#26183899}#td-newsletter h2{margin:0 0 6px}#td-newsletter label{display:block;font-weight:700;margin:10px 0 3px}#td-newsletter textarea,#td-newsletter input{box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid #8d7f9f;border-radius:8px;background:white;color:#252034;max-width:100%}#td-newsletter textarea{width:100%;resize:vertical}#td-newsletter .nla{display:flex;flex-wrap:wrap;gap:8px;margin:9px 0}#td-newsletter button{font:inherit;font-weight:700;cursor:pointer;color:#292033;background:#eee5fa;border:1px solid #ba9ed9;border-radius:8px;padding:8px 12px;min-height:42px}#td-newsletter button[data-act=go]{background:#5c3e82;color:white}#td-newsletter a{color:#51337b}#td-newsletter .nl-status{padding:7px 9px;background:#eee6f7;border-radius:8px;margin:8px 0;white-space:pre-line}#td-newsletter summary{cursor:pointer}</style>'
-       +'<button type="button" data-act="close" style="float:right">Close</button><h2 id="td-nl-title">Class Newsletter</h2><p>Build an editable family newsletter from Team Plans. Review the draft, then download the finished PDF. Nothing is posted automatically.</p>'
-       +'<label for="td-nl-date">Week starting Monday</label><input id="td-nl-date" type="date" required>'
-       +'<label for="td-nl-star">Star Jar shout-outs (whole class only)</label><textarea id="td-nl-star" rows="4" placeholder="One real reason per line. You can add a count, e.g. ‘Quiet hallway transitions (2 stars).’"></textarea><p style="margin:4px 0">Use the reasons the class earned its stars. Each line becomes a speech bubble. Leave out names and individual behavior.</p><label for="td-nl-celebrations">Class celebrations &amp; fun events</label><textarea id="td-nl-celebrations" rows="2" placeholder="Add one classwide event that actually happened per line."></textarea><div id="td-nl-event-ideas"></div><button type="button" data-act="stars">Update Spotlight in draft</button>'
-       +'<details id="td-nl-jar-options"><summary>Star Jar graphic</summary><p>Teacher Desk uses the classwide Star Jar graphic when it’s available. If it’s missing, open Star Jar in Behavior once or choose a cropped image of the original graphic here.</p><label for="td-nl-jar-file">Use an image of the original Star Jar</label><input id="td-nl-jar-file" type="file" accept="image/png,image/jpeg,image/webp"></details>'
-       +'<details id="td-nl-access"><summary>Connect Team Plans if needed</summary><p>If Team Plans is remembered on this device, no passcode is needed.</p><label for="td-nl-pass">Team Plans passcode</label><input id="td-nl-pass" type="password" autocomplete="off"></details>'
-       +'<div class="nla"><button type="button" data-act="go">Generate draft</button><button type="button" data-act="pdf">Approve &amp; download PDF</button></div>'
-       +'<p id="td-nl-status" class="nl-status" role="status">Only confirmed plan details go into the draft.</p>'
-       +'<label for="td-nl-draft">Editable draft</label><textarea id="td-nl-draft" rows="16" spellcheck="true"></textarea>'
-       +'<details><summary>Sources and review notes</summary><p id="td-nl-sources"></p><p><a target="_blank" rel="noopener" href="team.html">Team Plans</a> · <a target="_blank" rel="noopener" href="'+CAL+'">NNPS calendar</a> · <a target="_blank" rel="noopener" href="'+MENU+'">NNPS lunch menus</a> · <a target="_blank" rel="noopener" href="'+refs.math+'">Grade 4 math guide</a> · <a target="_blank" rel="noopener" href="'+refs.reading+'">Grade 4 English guide</a> · <a target="_blank" rel="noopener" href="'+refs.va+'">Virginia Studies framework</a></p><p>At-home activities are aligned to the planned skills and the reviewed guides listed here. If a new guide hasn’t been reviewed, add a verified suggestion manually.</p></details>';
+      dialog.innerHTML=`
+<style>
+#td-newsletter,#td-newsletter-preview{box-sizing:border-box;width:min(800px,calc(100% - 24px));max-height:92dvh;overflow:auto;border:1px solid #dbd5e6;border-radius:18px;background:#fffaf3;color:#222139;padding:0;font:15px/1.4 system-ui}
+#td-newsletter::backdrop,#td-newsletter-preview::backdrop{background:#261838ad}
+#td-newsletter header,#td-newsletter-preview header{padding:14px 18px;background:#f6e7c7;border-bottom:1px solid #e4d6ba;margin:0}
+#td-newsletter h2,#td-newsletter-preview h2{margin:0;font-size:22px}
+#td-newsletter header p,#td-newsletter-preview header p{margin:3px 0 0}
+#td-newsletter .nl-body{padding:12px 18px}
+#td-newsletter label{display:block;font-weight:750;margin:6px 0 3px}
+#td-newsletter textarea,#td-newsletter input{box-sizing:border-box;font:inherit;padding:7px 9px;border:1px solid #8a8196;border-radius:8px;background:white;color:#252034;max-width:100%}
+#td-newsletter textarea{width:100%;resize:vertical;min-height:0}
+#td-newsletter .nla{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:0}
+#td-newsletter button,#td-newsletter-preview button{font:inherit;font-weight:750;cursor:pointer;color:#292033;background:#f1e9fb;border:1px solid #ac9ac3;border-radius:9px;padding:7px 11px;min-height:40px}
+#td-newsletter .nl-close,#td-newsletter-preview .nl-close{float:right;margin-left:8px}
+#td-newsletter button[data-act=go],#td-newsletter button[data-act=pdf]{background:#513979;color:#fff;border-color:#513979}
+#td-newsletter button:disabled{opacity:.55;cursor:not-allowed}
+#td-newsletter button:focus-visible,#td-newsletter input:focus-visible,#td-newsletter textarea:focus-visible,#td-newsletter summary:focus-visible{outline:2px solid #54418a;outline-offset:2px}
+#td-newsletter a,#td-newsletter-preview a{color:#472b70}
+#td-newsletter .nl-status{padding:7px 9px;background:#f0ebf8;border-radius:8px;margin:8px 0;white-space:pre-line}
+#td-newsletter details{border:1px solid #e4d8eb;border-radius:9px;margin:7px 0;padding:6px 9px;background:#fff}
+#td-newsletter details p{margin:4px 0}
+#td-newsletter summary{cursor:pointer;font-weight:700}
+#td-newsletter .nl-options{margin:9px 0 0}
+#td-newsletter .nl-actions{position:sticky;bottom:0;padding:10px 18px;border-top:1px solid #ded3e8;background:#fffaf3;box-shadow:0 -2px 10px #33275110;z-index:1}
+#td-newsletter #td-nl-draft{height:15em}
+#td-newsletter-preview{width:min(960px,calc(100% - 18px))}
+#td-newsletter-preview iframe{display:block;border:0;width:100%;height:75dvh;background:#edf0f5}
+#td-newsletter .nl-meta{font-size:13px;color:#4c405f}
+@media(max-width:560px){#td-newsletter header,#td-newsletter .nl-body,#td-newsletter .nl-actions{padding:10px}#td-newsletter .nl-actions button{flex:1}#td-newsletter #td-nl-draft{height:13em}}
+</style>
+<header><button type="button" class="nl-close" data-act="close">Close</button><h2 id="td-nl-title">Class Newsletter</h2><p>Generate, edit, and preview the finished newsletter. Nothing is posted automatically.</p></header>
+<div class="nl-body">
+  <div class="nla"><div><label for="td-nl-date">Week starting Monday</label><input id="td-nl-date" type="date" required></div><button type="button" data-act="go">Generate draft</button></div>
+  <p id="td-nl-status" class="nl-status" role="status">Choose the week to get started.</p>
+  <label for="td-nl-draft">Editable draft</label><textarea id="td-nl-draft" rows="12" spellcheck="true" placeholder="Your draft will appear here. You can also paste in a draft."></textarea>
+  <div class="nl-options">
+    <details id="td-nl-spotlight"><summary>Classroom Spotlight <span id="td-nl-star-count" class="nl-meta"></span></summary>
+      <label for="td-nl-star">New Star Jar reasons</label><textarea id="td-nl-star" rows="2" placeholder="One classwide reason per line. Leave out names."></textarea>
+      <div class="nla"><button type="button" data-act="add-stars">Add shout-outs</button><button type="button" data-act="stars">Insert pending shout-outs &amp; celebrations</button></div>
+      <p class="nl-meta">A first issue includes all saved, unused reasons. Approval records the ones in the PDF on this device; Preview does not.</p>
+      <div id="td-nl-star-queue"></div>
+      <label for="td-nl-celebrations">Class celebrations &amp; fun events</label><textarea id="td-nl-celebrations" rows="2" placeholder="One classwide event that actually happened per line."></textarea><div id="td-nl-event-ideas"></div>
+      <details id="td-nl-jar-options"><summary>Original Star Jar graphic</summary><p>Open Star Jar in Behavior first, or add a cropped image of it here.</p><label for="td-nl-jar-file">Choose a Star Jar image</label><input id="td-nl-jar-file" type="file" accept="image/png,image/jpeg,image/webp"></details>
+    </details>
+    <details id="td-nl-access"><summary>Connect Team Plans if needed</summary><p>No passcode is needed if Team Plans is remembered on this device.</p><label for="td-nl-pass">Team Plans passcode</label><input id="td-nl-pass" type="password" autocomplete="off"></details>
+    <details><summary>Sources and review notes</summary><p id="td-nl-sources"></p><p><a target="_blank" rel="noopener" href="team.html">Team Plans</a> · <a target="_blank" rel="noopener" href="${CAL}">NNPS calendar</a> · <a target="_blank" rel="noopener" href="${MENU}">NNPS lunch menus</a> · <a target="_blank" rel="noopener" href="${refs.math}">Math guide</a> · <a target="_blank" rel="noopener" href="${refs.reading}">English guide</a> · <a target="_blank" rel="noopener" href="${refs.va}">Virginia Studies framework</a></p></details>
+  </div>
+</div>
+<footer class="nl-actions"><div class="nla"><button type="button" data-act="preview">Preview</button><button type="button" data-act="pdf">Approve &amp; download PDF</button></div></footer>`;
       document.body.append(dialog);
       const $=s=>dialog.querySelector('#td-nl-'+s);
       const week=$('date'), star=$('star'), celebrations=$('celebrations'), draft=$('draft'), status=$('status'), pass=$('pass');
-      let chosenJar=null;
-      const starLines=v=>String(v||'').split(/\r?\n/).map(clean).filter(Boolean);
-      function updateStarSection(){
-        const lines=draft.value.split(/\r?\n/);
-        const heading=s=>s.replace(/^[^\p{L}]+/u,'').trim().toLowerCase();
-        let at=lines.findIndex(s=>/^(?:classroom spotlight|star jar)$/.test(heading(s))),end;
-        if(at>=0){
-          end=at+1;
-          while(end<lines.length&&!/^(?:school notes|quarter update|important dates|school lunch|thank you,?)$/i.test(heading(lines[end])))end++;
-        }else{
-          at=lines.findIndex(s=>/^(?:school notes|quarter update|thank you,?)$/i.test(heading(s)));
-          if(at<0)at=lines.length;
-          end=at;
+      let chosenJar=null,busy=false;
+      function ledger(){
+        try{const a=JSON.parse(localStorage.getItem(STARS_KEY)||'[]');return Array.isArray(a)?a:[];}catch(_){return [];}
+      }
+      function writeLedger(values){
+        localStorage.setItem(STARS_KEY,JSON.stringify(values));
+      }
+      const entry=text=>({id:globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2),text,issue:null});
+      function starQueue(){
+        const items=ledger(),pool=candidateStars(items,week.value),pending=pool.filter(r=>!r.issue).length, used=pool.length-pending;
+        $('star-count').textContent=pending?'· '+pending+' ready':used?'· '+used+' in this issue':'· No new shout-outs';
+        const wrap=$('star-queue');wrap.replaceChildren();
+        if(!pool.length)return;
+        const list=document.createElement('ul');
+        for(const r of pool){
+          const li=document.createElement('li');
+          li.append(document.createTextNode(r.text+(r.issue?' (in this issue) ': ' ')));
+          if(!r.issue){
+            const remove=document.createElement('button');remove.type='button';remove.textContent='Remove';remove.setAttribute('aria-label','Remove '+r.text);
+            remove.addEventListener('click',()=>{
+              try{
+                writeLedger(ledger().filter(v=>v.id!==r.id));
+                const parts=spotlightParts(draft.value),at=parts.notes.findIndex(v=>starKey(v)===starKey(r.text));
+                if(at>=0){parts.notes.splice(at,1);draft.value=withSpotlight(draft.value,parts.notes,parts.fun);save();}
+                starQueue();status.textContent='Removed that pending shout-out.';
+              }catch(_){status.textContent='Could not update saved shout-outs on this device.';}
+            });
+            li.append(remove);
+          }
+          list.append(li);
         }
-        const notes=starLines(star.value), fun=starLines(celebrations.value);
-        const first=(notes.length||fun.length)&&at>0&&lines[at-1].trim()?['']:[];
-        lines.splice(at,end-at,...first,...(notes.length||fun.length?['⭐ Classroom spotlight',...(notes.length?['Star Jar',...notes]:[]),...(fun.length?['Class celebrations',...fun]:[]),'']:[]));
-        draft.value=lines.join('\n');save();
+        wrap.append(list);
+      }
+      function queueInput(){
+        const lines=starLines(star.value).filter(v=>!isJarTally(v));
+        if(lines.length){writeLedger([...ledger(),...lines.map(entry)]);star.value='';}
+        starQueue();return lines.length;
+      }
+      function updateStarSection({includePending=true}={}){
+        const items=ledger(), parts=spotlightParts(draft.value), current=resolveStars(items,week.value,parts.notes);
+        const notes=[...current.out];
+        if(includePending){
+          for(const r of candidateStars(items,week.value))if(!current.used.has(r.id))notes.push(r.text);
+        }
+        // Leave typed or directly edited celebrations intact unless the field was changed.
+        const fun=celebrations.value.trim()?starLines(celebrations.value):parts.fun;
+        draft.value=withSpotlight(draft.value,notes,fun);save();
+      }
+      function showPreview(url){
+        if(!preview){
+          preview=document.createElement('dialog');preview.id='td-newsletter-preview';preview.setAttribute('aria-labelledby','td-nlp-title');
+          preview.innerHTML='<header><button class="nl-close" type="button">Back to draft</button><h2 id="td-nlp-title">Newsletter preview</h2><p>Check the actual PDF layout. <a target="_blank" rel="noopener">Open PDF in a new tab</a></p></header><iframe title="Newsletter PDF preview"></iframe>';
+          document.body.append(preview);
+          preview.querySelector('button').addEventListener('click',()=>preview.close());
+          preview.addEventListener('close',()=>{
+            preview.querySelector('iframe').removeAttribute('src');preview.querySelector('a').removeAttribute('href');
+            if(previewURL){URL.revokeObjectURL(previewURL);previewURL='';}
+            dialog.querySelector('[data-act=preview]')?.focus();
+          });
+        }
+        if(previewURL)URL.revokeObjectURL(previewURL);
+        previewURL=url;preview.querySelector('iframe').src=url+'#view=FitH';preview.querySelector('a').href=url;
+        preview.showModal();preview.querySelector('button').focus();
       }
       $('jar-file').addEventListener('change',async e=>{
         const file=e.target.files?.[0];if(!file)return;
@@ -905,44 +1062,79 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
         finally{URL.revokeObjectURL(url);}
       });
       week.value=add(monday(today()),7);
-      star.value=starTally();
-      try{const items=JSON.parse(localStorage.getItem(KEY)||'{}');draft.value=items[week.value]?.draft||'';star.value=items[week.value]?.star||star.value;celebrations.value=items[week.value]?.celebrations||'';}catch(_){}
+      let migrated=false;
+      try{const items=JSON.parse(localStorage.getItem(KEY)||'{}');draft.value=items[week.value]?.draft||'';star.value='';celebrations.value=items[week.value]?.celebrations||'';}catch(_){}
       function save(){try{
-        const d=JSON.parse(localStorage.getItem(KEY)||'{}');d[week.value]={draft:draft.value,star:star.value,celebrations:celebrations.value};
+        const d=JSON.parse(localStorage.getItem(KEY)||'{}');d[week.value]={draft:draft.value,celebrations:celebrations.value};
         const keep=Object.keys(d).sort().slice(-12);localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(keep.map(k=>[k,d[k]]))));
       }catch(_){}}
-      star.addEventListener('input',save);celebrations.addEventListener('input',save);draft.addEventListener('input',save);
-      week.addEventListener('change',()=>{if(!week.value)return;week.value=monday(week.value);let data={};try{data=JSON.parse(localStorage.getItem(KEY)||'{}')[week.value]||{};}catch(_){}draft.value=data.draft||'';star.value=data.star||starTally();celebrations.value=data.celebrations||'';showIdeas(celebrationIdeas(week.value,cache));$('sources').textContent='';status.textContent='Ready for '+range(week.value,add(week.value,4))+'.';});
+      function migrateOld(){
+        if(migrated)return;
+        migrated=true;
+        try{
+          const d=JSON.parse(localStorage.getItem(KEY)||'{}');
+          const names=new Set(ledger().map(r=>starKey(r.text)));
+          const prior=Object.keys(d).sort().slice(-1).flatMap(k=>starLines(d[k].star)).filter(v=>!isJarTally(v)&&!names.has(starKey(v)));
+          if(prior.length)writeLedger([...ledger(),...prior.map(entry)]);
+        }catch(_){}
+      }
+      migrateOld();starQueue();
+      celebrations.addEventListener('input',save);draft.addEventListener('input',save);
+      week.addEventListener('change',()=>{if(!week.value)return;week.value=monday(week.value);let data={};try{data=JSON.parse(localStorage.getItem(KEY)||'{}')[week.value]||{};}catch(_){}draft.value=data.draft||'';star.value='';starQueue();celebrations.value=data.celebrations||'';showIdeas(celebrationIdeas(week.value,cache));$('sources').textContent='';status.textContent='Ready for '+range(week.value,add(week.value,4))+'.';});
       function showIdeas(values){
         const list=$('event-ideas');list.replaceChildren();if(!values.length)return;
         const p=document.createElement('p');p.textContent='From last week’s Team Plans. Add only events that happened:';list.append(p);
         for(const value of values){
           const btn=document.createElement('button');btn.type='button';btn.textContent='+ '+value;
           btn.style.margin='0 5px 5px 0';
-          btn.addEventListener('click',()=>{const lines=starLines(celebrations.value);if(!lines.includes(value))celebrations.value=[...lines,value].join('\n');save();if(draft.value.trim())updateStarSection();btn.disabled=true;});
+          btn.addEventListener('click',()=>{const lines=starLines(celebrations.value);if(!lines.includes(value))celebrations.value=[...lines,value].join('\n');save();if(draft.value.trim())updateStarSection({includePending:false});btn.disabled=true;});
           list.append(btn);
         }
       }
       dialog.addEventListener('click',async e=>{
         const b=e.target.closest('button[data-act]');if(!b)return;
         if(b.dataset.act==='close'){dialog.close();return;}
-        if(b.dataset.act==='stars'){
-          if(!draft.value.trim()){status.textContent='Generate a draft first. Your Spotlight notes are saved for this week.';return;}
-          updateStarSection();status.textContent='Classroom Spotlight updated. Review the draft before downloading.';return;
+        if(busy)return;
+        if(b.dataset.act==='stars'||b.dataset.act==='add-stars'){
+          try{
+            const count=queueInput();
+            if((b.dataset.act==='stars'||count>0)&&draft.value.trim()){
+              updateStarSection();status.textContent='Spotlight updated. Preview when you’re ready.';
+            }else status.textContent=count?'Shout-outs saved for the next issue.':'No new lines to save.';
+          }catch(_){status.textContent='Could not save shout-outs on this device. Your text is still here.';}
+          return;
         }
-        if(b.dataset.act==='pdf'){
-          if(!draft.value.trim()){status.textContent='Generate a newsletter first.';return;}
+        if(b.dataset.act==='pdf'||b.dataset.act==='preview'){
+          if(!draft.value.trim()){status.textContent='Generate or paste a newsletter draft first.';return;}
           if(!week.value||!week.reportValidity())return;
+          if(starLines(star.value).length){$('spotlight').open=true;status.textContent='Use Add shout-outs to save and insert the reasons you typed.';return;}
+          const mode=b.dataset.act,issue=week.value;
+          busy=true;b.disabled=true;
           try{
             const live=noticeJar(true);
             const graphic=chosenJar||(live&&await live)||jarImage;
-            const file=classroomNewsletterPDF(draft.value,'Week of '+range(week.value,add(week.value,4)),{quarter:quarterLine(week.value),jar:graphic});
+            const parts=spotlightParts(draft.value), items=ledger(), resolved=resolveStars(items,issue,parts.notes);
+            const safe=withSpotlight(draft.value,resolved.out,parts.fun);
+            const file=classroomNewsletterPDF(safe,'Week of '+range(issue,add(issue,4)),{quarter:quarterLine(issue),jar:graphic});
             const url=URL.createObjectURL(new Blob([file],{type:'application/pdf'}));
-            const a=document.createElement('a');a.href=url;a.download='Classroom_Newsletter_Week_of_'+week.value+'.pdf';
+            if(mode==='preview'){
+              showPreview(url);
+              return;
+            }
+            const a=document.createElement('a');a.href=url;a.download='Classroom_Newsletter_Week_of_'+issue+'.pdf';
             document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-            status.textContent=graphic?'PDF ready with the Star Jar graphic. Nothing has been posted.':'PDF ready. The Star Jar graphic wasn’t available; open Star Jar in Behavior or choose an image, then download again.';
-            save();
-          }catch(err){status.textContent='Could not download the PDF. Your editable draft is still here; try again.';}
+            let saved=true;
+            if(resolved.used.size||resolved.free.length){
+              // Only the reasons present in this approved export are recorded.
+              try{
+                writeLedger([...ledger().map(r=>resolved.used.has(r.id)?{...r,issue}:r),...resolved.free.map(v=>({...entry(v),issue}))]);
+              }catch(_){saved=false;}
+            }
+            draft.value=safe;starQueue();save();
+            status.textContent=saved?'PDF ready. Included shout-outs are recorded for this issue. Nothing has been posted.':'PDF ready, but this browser did not save which shout-outs were included.';
+            if(!graphic)status.textContent+=' The original Star Jar graphic was unavailable.';
+          }catch(err){status.textContent='Could not open the PDF. Your editable draft is still here.';}
+          finally{busy=false;b.disabled=false;}
           return;
         }
         if(!week.value||!week.reportValidity())return;
@@ -953,7 +1145,9 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
         try{cache=await fetchPlan(pass.value);}
         catch(err){msg=err.message||'Could not read Team Plans.';if(!cache)$('access').open=true;}
         finally{pass.value='';b.disabled=false;}
-        const res=make(start,cache,starLines(star.value).join('\n'),starLines(celebrations.value));
+        let queued=[];
+        try{queueInput();queued=candidateStars(ledger(),start).map(r=>r.text);}catch(_){status.textContent='Could not save Star Jar shout-outs on this device.';return;}
+        const res=make(start,cache,[starTally(),...queued].filter(Boolean).join('\n'),starLines(celebrations.value));
         showIdeas(res.celebrationIdeas);
         if(schoolDays(start)&&!cache){status.textContent=msg||'Connect Team Plans to fill this school week.';return;}
         draft.value=res.draft;
@@ -965,7 +1159,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     dialog.showModal();
   }
   function schoolDays(start){return Array.from({length:5},(_,i)=>add(start,i)).some(k=>!closed(k));}
-  if(typeof module==='object'&&module.exports){module.exports={make,schoolDays,monday,add,classroomNewsletterPDF,celebrationIdeas};return;}
+  if(typeof module==='object'&&module.exports){module.exports={make,schoolDays,monday,add,classroomNewsletterPDF,celebrationIdeas,candidateStars,resolveStars,spotlightParts,withSpotlight};return;}
   let jarScan;
   const watch=new MutationObserver(()=>{mount();clearTimeout(jarScan);jarScan=setTimeout(noticeJar,100);});
   watch.observe(document.documentElement,{childList:true,subtree:true});
