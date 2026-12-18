@@ -21,16 +21,6 @@ self.addEventListener('fetch', e => {
       .catch(() => caches.match('./')));
     return;
   }
-  // Recovery and classroom controls should not be one page load behind the published copy.
-  if (url.pathname.endsWith('/td-recovery-patch.js')) {
-    e.respondWith(fetch(req, { cache: 'no-cache' }).then(res => {
-      if (!res.ok) throw new Error('patch unavailable');
-      const copy = res.clone();
-      caches.open(CACHE).then(c => c.put(req, copy));
-      return res;
-    }).catch(() => caches.match(req)));
-    return;
-  }
   e.respondWith(caches.match(req).then(hit => {
     const net = fetch(req).then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return res; }).catch(() => hit);
     return hit || net;
