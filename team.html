@@ -578,6 +578,7 @@ function glanceHTML(d, cls) {
   return `<table class="glance${cls ? ' ' + cls : ''}">${d.rows.map(r => { const s = r.subj && subs[r.subj];
       // The One City Reads pause ended Dec. 18; keep historical and explicit book notes.
       if (d._k >= '2027-01-05' && /^Read Aloud$/i.test(r.name || '') && /^One City Reads:\s*Fenway and Hattie\s*$/i.test(r.note || '')) r = { ...r, note: 'The Girl in the Locked Room' + (d._k === '2027-01-05' ? ' · start on page 85' : '') };
+      if (d._k === '2027-01-05' && /^Read Aloud$/i.test(r.name || '') && /^The Girl in the Locked Room\s*$/i.test(r.note || '')) r = { ...r, note: 'The Girl in the Locked Room · start on page 85' };
       if (r.kind === 'specials' || /specials/i.test(r.name)) r = { ...r, name: 'Related Arts', note: /no related arts|no specials|e-day/i.test(r.note || '') ? 'No Related Arts today' : /^[A-D]-Day$/.test(r.note || '') ? r.note : '' }; return `<tr class="${r.extra ? 'x' : ''}${s ? ' s' : ''}"${s ? ` style="--sc:${SUBJ[r.subj].c}"` : ''}${s ? ` data-flow="${esc(d._k || '')}|${r.subj}" title="Open the lesson flow"` : ''}><td class="t">${esc(r.time)}</td>
       <td>${esc(r.ico || '')} <b>${esc(r.name)}</b>${s ? ` <span class="gn">· ${et(s.what)}</span>` : r.note ? ` <span class="gn">· ${et(r.note)}</span>` : ''}${mwBtn(r)}</td></tr>`; }).join('')}</table>`;
 }

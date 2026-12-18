@@ -511,9 +511,12 @@ function tdClassroomTools(){
     };
     const teacher=document.getElementById('schedule');
     if(teacher)revise(teacher,/Math Planning \(no specials today, so check if it[’']s still on\)/,'Math Planning (teacher) · Town Hall Assembly (students)');
-    for(const slot of document.querySelectorAll('#kidView #mmView .mm-sched [data-td-start="785"]')){
-      revise(slot,/(?:Specials \(Related Arts\)|Related Arts|Specials)/,'Town Hall Assembly');
-      revise(slot,/(?:No Related Arts today|No specials today|E\s*-\s*Day)/i,'');
+    const slots=[...document.querySelectorAll('#kidView #mmView .mm-sched [data-td-start="785"]')];
+    for(const time of document.querySelectorAll('#kidView .kv-sched .kv-time')){
+      if(time.textContent.trim()==='1:05'&&time.parentElement.querySelector('.kv-what'))slots.push(time.parentElement);
+    }
+    for(const slot of slots){
+      revise(slot,/(?:E\s*-\s*Day\s*·\s*🎨\s*Specials|No Related Arts today|No specials today|🎨\s*Specials(?: \(Related Arts\))?|Specials \(Related Arts\)|Related Arts|Specials)/i,'📣 Town Hall Assembly');
     }
   }
   function tick(){
