@@ -316,6 +316,11 @@ function tdClassroomCss(){
 #kidView .ex-tl .td-lamp-on:nth-child(2) .ex-lw,#kidView .ex-tl .td-lamp-on:nth-child(3) .ex-lw{color:#141b2b}
 #kidView .ex-tl .td-lamp-on .ex-words{color:#fff}
 #kidView .ex-tl .td-lamp-on .ex-words b{text-decoration:underline}
+#kidView .ex-tl .td-lamp-on .ex-lamp.ex-arrow{animation:tdArrowBlink 1s steps(1,end) infinite!important}
+#kidView .ex-tl .td-lamp-on .ex-lamp.ex-arrow .ex-arr{animation:tdArrowGlyph 1s steps(1,end) infinite!important}
+@keyframes tdArrowBlink{0%{background:#123a25;box-shadow:inset 0 0 0 .1em #000,0 0 0 .16em #fff,0 0 .9em .3em #65ffa0}50%{background:#30374b;box-shadow:inset 0 0 0 .14em #000,0 0 0 .14em #77839b}}
+@keyframes tdArrowGlyph{0%{fill:#65ffa0}50%{fill:#41524a}}
+html.tab-hidden #kidView .ex-tl .ex-lamp.ex-arrow,html.tab-hidden #kidView .ex-tl .ex-arr{animation-play-state:paused!important}
 `;
 }
 
