@@ -96,6 +96,13 @@ html[data-theme="dark"],html[data-theme="night"] {background-color:#14243c}
 #kidView .kv-nav > .td-meeting-launch:hover,#kidView .kv-nav > .td-meeting-launch:focus-visible{background:#ffdc88;outline:2px solid #683b13;outline-offset:1px}
 #kidView .kv-nav > .td-meeting-launch .td-meeting-mark{font-size:1.05em;font-weight:900;border:1px solid #99642e;border-radius:.3em;display:grid;place-items:center;width:1.25em;height:1.25em;line-height:1}
 #kidView .kv-today:not(:has(> .kv-c-lemon.kv-span2)){grid-template-areas:"wx day spec lunch" "word day quote quote"}
+body > .hk-cam{top:var(--td-ticker-edge,0px)}
+body > .hk-cam .hk-cam-say{position:relative;z-index:2;box-sizing:border-box}
+body > .hk-cam .hk-dog{z-index:1}
+@media(max-height:550px){
+ body > .hk-cam .hk-dog svg{width:min(65dvh,82vw);max-height:calc(75dvh - var(--td-ticker-edge,0px))}
+ body > .hk-cam .hk-cam-say{font-size:clamp(21px,min(4.4vw,8dvh),40px);padding:.35em .6em}
+}
 #mmView {background-color:#e1e9f4}
 #mmView .td-board-layout {font:inherit;font-size:clamp(12px,.8em,18px);color:#152744;background:#f4f7ff;border:1px solid #9bafd5;border-radius:8px;padding:4px;max-width:100%}
 #td-update-notice {position:fixed;right:clamp(9px,2vw,24px);bottom:55px;z-index:9000;background:#eaf1ff;color:#182e52;border:1px solid #a9beda;border-radius:9px;padding:8px 11px;font:600 12px/1.2 system-ui;box-shadow:0 4px 16px #13264722;cursor:pointer}
@@ -137,6 +144,7 @@ function tdDisplayTools(){
   function place(){
     const m=measure(), kid=document.getElementById('kidView');
     if(kid&&kid.style.getPropertyValue('--td-ticker-edge')!==m.edge+'px')kid.style.setProperty('--td-ticker-edge',m.edge+'px');
+    if(root.style.getPropertyValue('--td-ticker-edge')!==m.edge+'px')root.style.setProperty('--td-ticker-edge',m.edge+'px');
     const b=currentBox();
     if(b){
       const r=b.getBoundingClientRect(),p=bounds(r.left,r.top,r.width,r.height,m);
@@ -383,16 +391,35 @@ function tdClassroomTools(){
     const date=live?dayLabel.format(real):previewLabel.format(new Date(k+'T12:00:00Z'))+' (preview)';
     return {k,hr,min,dow:new Date(k+'T12:00:00Z').getUTCDay(),live,date,time:label.format(real)+' ET',iso:real.toISOString()};
   }
-  function beforeMorningWork(t){
-    const day=typeof CAL==='undefined'?null:CAL[t.k];
-    return !!(t.live&&t.dow>=1&&t.dow<=5&&day&&day.kind!=='closed'&&t.min<565);
+  function morningWorkDate(t){
+    if(!t.live||typeof CAL==='undefined')return '';
+    const school=(k,dow)=>dow>=1&&dow<=5&&CAL[k]&&CAL[k].kind!=='closed';
+    if(t.min<565&&school(t.k,t.dow))return t.k;
+    if(t.min>=990){
+      const d=new Date(t.k+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+1);
+      const k=d.toISOString().slice(0,10);
+      if(school(k,d.getUTCDay()))return k;
+    }
+    return '';
   }
+  function beforeMorningWork(t){return !!morningWorkDate(t);}
   function syncMorning(root,t){
-    const meeting=root.querySelector('#mmView:not([hidden]) .td-mm-meeting');
+    const meeting=root.querySelector('#mmView:not([hidden]) [data-td-mm-day]');
     if(!meeting)return;
+    const target=morningWorkDate(t);
+    if(t.live&&(meeting.dataset.tdMmDay!==t.k||(meeting.classList.contains('td-mm-closed')&&meeting.classList.contains('td-mm-overnight')!==!!target))){
+      if(typeof renderKidView==='function')renderKidView();
+      return;
+    }
     const board=meeting.querySelector('.mm-board'), card=meeting.querySelector('.td-mm-morning');
     if(board&&card){
-      const early=beforeMorningWork(t);
+      const early=!!target;
+      const day=card.querySelector('[data-td-morning-day]');
+      if(day&&target&&day.dataset.tdMorningDay!==target){
+        const n=typeof schoolDayNo==='function'?schoolDayNo(target):0;
+        if(n){day.textContent='Day '+n;day.hidden=false;}
+        day.dataset.tdMorningDay=target;
+      }
       if(board.classList.contains('td-mm-before')!==early){
         board.classList.toggle('td-mm-before',early);
         if(typeof mmFitSoon==='function')mmFitSoon();
@@ -485,10 +512,16 @@ function tdClassroomTools(){
   window.addEventListener('pageshow',()=>{queue();calibrate();});
   window.addEventListener('online',()=>calibrate(true));
   setInterval(tick,250);setInterval(calibrate,300000);
-  return {read,phase,beforeMorningWork};
+  return {read,phase,beforeMorningWork,morningWorkDate};
 }
 function tdClassroomCss(){
   return `
+
+#mmView .td-mm-overnight-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:.75em;min-height:0;padding:.4em .9em .65em}
+#mmView .td-mm-overnight-grid aside{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:.65em;min-height:0}
+#mmView .td-mm-morning [data-td-morning-day][hidden]{display:none!important}
+#kidView .td-wx-stale{font-size:.78em}
+html.mm-tall #mmView .mm-wx .kv-wx-word{display:block;font-size:.86em}
 #mmView .td-mm-meeting .mm-board.td-mm-before {background:#fff9e8;color:#172c4d;border-color:#d2a547;padding:.55em .75em}
 #mmView .td-mm-meeting .mm-board:not(.td-mm-before) .td-mm-morning,
 #mmView .td-mm-meeting .td-mm-before > :not(.td-mm-morning){display:none!important}
@@ -1302,7 +1335,7 @@ function patchPage(html){
   });
   optional('meeting.js',s=>((html,s) => {
     const match=html.match(/<section class="kv-card kv-c-lemon kv-span2"><h2>[^<]*Morning Work<\/h2>[\s\S]*?<\/section>/);
-    const routine=match?match[0].replace('kv-card kv-c-lemon kv-span2','td-mm-morning').replace('<div class="kv-special">Day ${dayNo}</div>','${dayNo ? `<div class="kv-special">Day ${dayNo}</div>` : ""}'):'';
+    const routine=match?match[0].replace('kv-card kv-c-lemon kv-span2','td-mm-morning').replace('<div class="kv-special">Day ${dayNo}</div>','<div class="kv-special" data-td-morning-day hidden></div>'):'';
     function tdMeetingJar(count){
       const n=Math.floor(Math.max(0,Math.min(10,Number(count)||0)));
       const svg=typeof jarSVG==='function'?jarSVG(n,-1)
@@ -1335,13 +1368,38 @@ function patchPage(html){
       if(!Number.isFinite(base))return;
       for(let size=base;size>base*.42&&(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1);size-=.5)el.style.fontSize=(size-.5)+'px';
     }
-    return tdMeetingJar.toString()+'\n'+tdMeetingLunch.toString()+'\n'+tdFitMorning.toString()+'\n'+s;
+    return (routine?'function tdMorningRoutine(){return `'+routine+'`;}\n':'')+tdMeetingJar.toString()+'\n'+tdMeetingLunch.toString()+'\n'+tdFitMorning.toString()+'\n'+s;
   })(html,s));
   optional('meeting.js',s=>s
     .replace('<div class="mm-date">${esc(date)}','<div class="mm-date">${esc(date)}<time class="td-school-clock" data-td-class-clock title="Newport News local time"></time>')
     .replace('"><span class="mm-t">','" data-td-start="${mins(s.start)}" data-td-end="${end}"><span class="mm-t">')
     .replace("const W = innerWidth, H = Math.max(1, innerHeight - top);","const W = Math.max(1,box.clientWidth||innerWidth), H = Math.max(1,box.clientHeight||innerHeight-top);")
     .replace("const tall = W / H < 1.25; r.classList.toggle('mm-tall', tall);","const tall=tdDisplay.stacked(W,H); r.classList.toggle('mm-tall',tall);"));
+  optional('meeting.js',(s)=>{
+ const extra="  const tdMeetingTarget = kvTab==='meeting' ? tdClassroom.morningWorkDate(tdClassroom.read()) : '';\n"
+  +"  if(!school && tdMeetingTarget && typeof tdMorningRoutine==='function'){\n"
+  +"    const overnight = `<div class=\"mm td-mm-meeting td-mm-closed td-mm-overnight\" data-td-mm-day=\"${k}\"><div class=\"mm-trim\"></div>${top}<div class=\"td-mm-overnight-grid\"><section class=\"mm-board td-mm-before\">${tdMorningRoutine()}</section><aside>${mmTile('mm-sky','🌤️','Weather','<div class=\"mm-wx\" data-td-weather></div>')}${mmTile('mm-lemon td-mm-jar','⭐','Star Jar',tdMeetingJar(stars))}</aside></div><div class=\"mm-ruler\"></div></div>`;\n"
+  +"    if(box._html!==overnight){box.classList.add('td-mm-fit');box.innerHTML=overnight;box._html=overnight;}\n"
+  +"    box.hidden=false;mmScale();mmFitSoon();if(typeof kidWeather==='function')kidWeather();return;\n"
+  +"  }\n";
+ return s.replace("  if (!school) {",()=>extra+"  if (!school) {")
+  .replace('const html = `<div class="mm td-mm-meeting"><div class="mm-trim">','const html = `<div class="mm td-mm-meeting" data-td-mm-day="${k}"><div class="mm-trim">')
+  .replace('box.innerHTML = `<div class="mm"><div class="mm-trim"></div>${top}<div class="mm-free">','box.innerHTML = `<div class="mm${kvTab==="meeting" ? " td-mm-closed" : ""}"${kvTab==="meeting" ? ` data-td-mm-day="${k}"` : ""}><div class="mm-trim"></div>${top}<div class="mm-free">')
+  .replace('id="kvWx"','data-td-weather');
+});
+  optional('kidview.js',(s)=>{
+  const a=s.indexOf("async function kidWeather()"),b=s.indexOf("document.addEventListener('click', e => { if (e.target.closest('[data-kv-wx-retry]'))",a);
+  if(a<0||b<0)return s;
+  const body=s.slice(a,b).replace("const box = () => document.getElementById('kvWx'); if (!box()) return;",
+    "const boxes=()=>[...document.querySelectorAll('#kidView #kvWx,#kidView [data-td-weather]')];\n  const put=html=>{for(const node of boxes())if(node.innerHTML!==html)node.innerHTML=html;};\n  let stale=false;if(!boxes().length)return;")
+    .replace("if (box()) box().innerHTML = '<div class=\"kv-wx-main\">⏳ Checking the sky…</div>';","if(!kidWx)put('<div class=\"kv-wx-main\">⏳ Checking the sky…</div>');")
+    .replace(/if \(box\(\)\) box\(\)\.innerHTML = ('<div class="kv-wx-main">🌈 Weather is taking a break[^;]*);/,(_x,html)=>"if(!kidWx)put("+html+");")
+    .replace(/      return;\r?\n    }\r?\n  }\r?\n  if \(!box\(\)\) return;/,"      if(!kidWx)return;stale=true;\n    }\n  }\n  if (!boxes().length) return;")
+    .replace('box().innerHTML = `<div class="kv-wx-main"><span','put(`<div class="kv-wx-main"><span')
+    .replace('<div class="kv-tip">${wxTip(t, hi, rain, code)}</div>`;','<div class="kv-tip">${wxTip(t, hi, rain, code)}</div>${stale ? \'<div class="td-wx-stale">Last available update · <button type="button" class="kv-wx-retry" data-kv-wx-retry>Try again</button></div>\' : ""}`);');
+  if(/\bbox\(\)/.test(body))return s;
+  return s.slice(0,a)+body+s.slice(b);
+});
   optional('vocabticker.js',s=>s
     .replace('vtSize(t); vtFitMeeting();','vtSize(t); vtFitMeeting(); tdExitScene.attachTicker(t,vtLoop);')
     .replace("const now = new Date(), info = CAL[ymd(now)];","const now = tdClassroom.read(), info = CAL[now.k];")
