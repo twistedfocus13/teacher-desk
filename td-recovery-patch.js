@@ -585,6 +585,30 @@ html[data-theme] #kidView .mm-ex .ex-subj,html[data-theme] #kidView .mm-ex .ex-s
 `;
 }
 
+function tdLexiaCss(){
+  return `
+#kidView .kv-timer[data-kv-timer="lexia"]{--lex-ink:#173358;box-sizing:border-box;min-width:0;position:relative;border:1px solid #88b5d4;border-top:4px solid #91d7ed;border-radius:16px;color:var(--lex-ink);background:radial-gradient(circle at 17% 18%,#fff 0 1.5px,transparent 2px) 0 0/31px 24px,linear-gradient(151deg,#edfbff,#d5eafa 58%,#f8fcff);box-shadow:inset 0 1px 0 #fff,0 3px 0 #7298b4,0 5px 12px #243c6138}
+#kidView [data-kv-timer="lexia"] .kv-timer-l{color:var(--lex-ink);font-weight:850}
+#kidView [data-kv-timer="lexia"] .td-lex-schedule{display:block;color:#345776;font:650 .78em/1.25 system-ui;margin-top:.14em}
+#kidView [data-kv-timer="lexia"] .kv-timer-n{color:#15446a;letter-spacing:.02em;font-weight:850;font-variant-numeric:tabular-nums;text-shadow:0 1px 0 #fff}
+#kidView [data-kv-timer="lexia"] .kv-wave{height:1em;background:#c4deed;border:1px solid #b0d2e6;box-shadow:inset 0 2px 4px #23587827;border-radius:999px}
+#kidView [data-kv-timer="lexia"] .kv-wave>div{min-width:0;background:linear-gradient(90deg,#194f77,#287da2,#4e9ebe);animation:none!important;border-radius:999px}
+#kidView [data-kv-timer="lexia"] .kv-wave>div::after{content:"❄";display:block;color:#fff;font-size:.82em;line-height:1;animation:none!important}
+#kidView [data-kv-timer="lexia"] .kv-timer-b button{background:#1b547b;color:#fff;font-weight:750;border:1px solid #2e648c}
+#kidView [data-kv-timer="lexia"] .kv-timer-b [data-kv-t="reset"]{background:#f7fcff;color:#234765;border-color:#8bb2ca}
+#kidView [data-kv-timer="lexia"].done{border-color:#468376;animation:none!important}
+#kidView .ex-subj [data-kv-timer="lexia"]{margin:.4em 0 .18em;padding:.32em .48em;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.2em .5em;align-items:center;text-align:left;flex:none;border-top-width:.19em;border-radius:.7em}
+#kidView .ex-subj [data-kv-timer="lexia"] .kv-timer-l{font-size:.9em;line-height:1.08;white-space:normal}
+#kidView .ex-subj [data-kv-timer="lexia"] .td-lex-schedule{font-size:.73em}
+#kidView .ex-subj [data-kv-timer="lexia"] .kv-timer-n{font-size:1.45em;justify-self:end;white-space:nowrap}
+#kidView .ex-subj [data-kv-timer="lexia"].done .kv-timer-n{font-size:1em}
+#kidView .ex-subj [data-kv-timer="lexia"] .kv-timer-bar{margin:0;height:.5em}
+#kidView .ex-subj [data-kv-timer="lexia"] .kv-timer-b{white-space:nowrap;justify-self:end}
+#kidView .ex-subj [data-kv-timer="lexia"] .kv-timer-b button{font-size:.72em;line-height:1.15;margin:0 0 0 .18em;padding:.27em .5em;border-radius:.42em}
+@media (max-width:560px){#kidView .ex-subj [data-kv-timer="lexia"] .kv-timer-b button{min-height:25px}}
+`;
+}
+
 function patchPage(html){
   const replace=(s,a,b)=>{if(!s.includes(a))throw new Error('Teacher Desk recovery source mismatch: '+a.slice(0,70));return s.replace(a,b);};
   const patchScript=(s,name,fn)=>{
@@ -643,6 +667,14 @@ function patchPage(html){
       "const r = drag.box.getBoundingClientRect(); const {x,y}=tdDisplay.bounds(e.clientX-drag.dx,e.clientY-drag.dy,r.width,r.height);")
     .replace("if (r && !r.hidden && !kvDock && !(typeof kvSpinning", "if (r && !r.hidden && !document.documentElement.classList.contains('mm-on') && !kvDock && !(typeof kvSpinning")
     .replace(")) renderKidView(); }, 60000);", ")) tdDisplay.heartbeat(renderKidView); }, 15000);"));
+  optional('lexia.js',s=>{
+    const marker="let lexDone = '';";
+    const a=s.indexOf(marker);return a<0?s:s.slice(0,a)+marker+'\n'+"function lexTick(){\n  if(typeof kvTimers==='undefined'||typeof CAL==='undefined')return;\n  const now=tdClassroom.read(), info=CAL[now.k], within=now.min>=LEX_START&&now.min<LEX_START+LEX_MIN;\n  let t=kvTimers.lexia;\n  if(now.live&&info&&info.kind!=='closed'&&now.dow>=1&&now.dow<=5&&within&&lexDone!==now.k){\n    lexDone=now.k;\n    const second=new Date(now.iso);\n    const left=Math.max(0,(LEX_START+LEX_MIN-now.min)*60-second.getUTCSeconds()-second.getUTCMilliseconds()/1000);\n    t=kvTimers.lexia={total:LEX_MIN*60,left,end:Date.now()+left*1000};\n  }\n  if(t&&t.end&&Date.now()>=t.end){\n    t.end=0;t.left=0;if(typeof kvBeep==='function')kvBeep();\n  }\n  if(t)lexRedraw();\n}\nfunction lexRedraw(){\n  const t=kvTimers.lexia;if(!t)return;\n  const remaining=kvLeft(t),n=kvFmt(t),label=kvGoLabel(t),progress=(100*(1-remaining/t.total)).toFixed(1)+'%';\n  for(const box of document.querySelectorAll('[data-kv-timer=\"lexia\"]')){\n    const number=box.querySelector('.kv-timer-n'), go=box.querySelector('[data-kv-t=\"go\"]'), wave=box.querySelector('.kv-wave'), fill=wave?.firstElementChild;\n    if(number&&number.textContent!==n)number.textContent=n;\n    if(go&&go.textContent!==label)go.textContent=label;\n    if(fill&&fill.style.width!==progress)fill.style.width=progress;\n    wave?.classList.toggle('run',!!t.end);\n    box.classList.toggle('done',!t.end&&!t.left);\n  }\n}\nsetInterval(lexTick,500);\ndocument.addEventListener('visibilitychange',()=>{if(!document.hidden)lexTick();});\nif(document.readyState==='complete')setTimeout(lexTick,0);else addEventListener('load',lexTick,{once:true});\n";
+  });
+  optional('kidpages.js',s=>s
+    .replace('<div class="kv-timer-l">${label}</div>','<div class="kv-timer-l">${id==="lexia" ? "❄ Lexia Timer<span class=td-lex-schedule>School days · 11:00 a.m. ET</span>" : label}</div>')
+    .replace("document.querySelectorAll('[data-kv-timer]').forEach(box => {","document.querySelectorAll('[data-kv-timer]').forEach(box => { if(box.dataset.kvTimer==='lexia'&&typeof lexRedraw==='function')return;")
+    .replace("  // only timers that HAVE the flip-clock video", "  if(box.dataset.kvTimer==='lexia'&&typeof lexRedraw==='function')lexRedraw();\n  // only timers that HAVE the flip-clock video"));
   optional('workcheck.js',s=>{
     const a=s.indexOf('function wcCharts(subj) {'), b=s.indexOf('function wcSubjects(',a);
     if(a<0||b<a)return s;
@@ -651,7 +683,7 @@ function patchPage(html){
       const unit=acUnitNow(subj,ymd(new Date())), ids=acList().filter(x=>x.subj===subj&&x.unit===unit).map(x=>x.id);
       return `<div class="ex-charts"><button type="button" class="td-ac-launch" data-td-ac-list="${esc(JSON.stringify(ids))}" aria-haspopup="dialog">Anchor Charts</button></div>`;
     }).toString();
-    return s.slice(0,a)+button+'\n'+s.slice(b);
+    return (s.slice(0,a)+button+'\n'+s.slice(b)).replace('${wcCharts(s.tab)}</section>', '${s.tab==="reading" && typeof kvTimerHTML==="function" ? kvTimerHTML("lexia",20,"Lexia Timer","",true) : ""}${wcCharts(s.tab)}</section>');
   });
   optional('meeting.js',s=>s
     .replace('<div class="mm-date">${esc(date)}','<div class="mm-date">${esc(date)}<time class="td-school-clock" data-td-class-clock title="Newport News local time"></time>')
@@ -665,7 +697,7 @@ function patchPage(html){
     .replace("const k = ymd(new Date()), seen = new Set(), out = [];","const k = tdClassroom.read().k, seen = new Set(), out = [];")
     .replace("if (on) { t.style.zoom = (innerWidth / (innerWidth / innerHeight < 1.25 ? 1000 : 1920)).toFixed(3); t._mmz = true; } else if (t._mmz) { t.style.zoom = ''; t._mmz = false; }","if (t._mmz) { t.style.zoom = ''; t._mmz = false; }"));
   const displayInit='<style>html{background:#e1e9f4}</style><script>const tdClassroom=('+tdClassroomTools.toString()+')();const tdDisplay=('+tdDisplayTools.toString()+')();const tdAnchor=('+tdAnchorWindows.toString()+')();const tdExitScene=('+tdExitSceneTools.toString()+')();</'+'script>';
-  if (/<\/head>/i.test(html)) html=html.replace(/<\/head>/i,()=>'<style>'+tdDisplayCss()+tdClassroomCss()+tdAnchorCss()+tdExitSceneCss()+'</style></head>');
+  if (/<\/head>/i.test(html)) html=html.replace(/<\/head>/i,()=>'<style>'+tdDisplayCss()+tdClassroomCss()+tdAnchorCss()+tdExitSceneCss()+tdLexiaCss()+'</style></head>');
   if(/<head[^>]*>/i.test(html)) html=html.replace(/<head[^>]*>/i,a=>a+displayInit);
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+installClassNewsletter.toString()+')(() => typeof data === "undefined" ? null : data);</'+'script></body>');
   return html;
