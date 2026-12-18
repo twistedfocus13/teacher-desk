@@ -871,8 +871,29 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     for(const v of [state.starJarCount,state.classStarJarCount,state.behavior?.starJarCount])if(valid(v))return v;
     return null;
   }
+  // Export the artwork from the Teacher Desk jar itself. This vector fallback uses the
+  // same jar and star paths with the locally read tally, even before Class View is opened.
+  // No classroom counts, task text, or images are saved in the public source.
+  async function jarArtwork(n){
+    if(!Number.isInteger(n)||n<0||n>60)return null;
+    const p='M-2.7 -17.3 Q0 -22 2.7 -17.3 L5.4 -12.5 Q7.1 -9.7 10.2 -9 L15.7 -7.9 Q20.9 -6.8 17.3 -2.8 L13.6 1.3 Q11.4 3.7 11.8 6.9 L12.4 12.4 Q12.9 17.8 8 15.6 L2.9 13.3 Q0 12 -2.9 13.3 L-8 15.6 Q-12.9 17.8 -12.4 12.4 L-11.8 6.9 Q-11.4 3.7 -13.6 1.3 L-17.3 -2.8 Q-20.9 -6.8 -15.7 -7.9 L-10.2 -9 Q-7.1 -9.7 -5.4 -12.5 Z';
+    const pos=[[72,222,-15],[114,226,-8],[156,222,-1],[90,186,6],[136,186,13],[69,153,-12],[113,151,8],[156,151,-7],[91,117,15],[137,116,-9]];
+    const stars=pos.slice(0,n).map(([x,y,r])=>'<g transform="translate('+x+' '+y+') rotate('+r+')"><path d="'+p+'" fill="url(#kvStarG)" stroke="#f59e0b" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="-8" cy="-9" rx="5" ry="2.6" fill="#fff" opacity=".75" transform="rotate(-35 -8 -9)"/><circle cx="-5" cy="-2" r="2.4" fill="#3b2a00"/><circle cx="5" cy="-2" r="2.4" fill="#3b2a00"/><circle cx="-8" cy="3" r="2.2" fill="#fb7185" opacity=".6"/><circle cx="8" cy="3" r="2.2" fill="#fb7185" opacity=".6"/><path d="M-4 3.5 Q0 8 4 3.5" fill="none" stroke="#3b2a00" stroke-width="1.8" stroke-linecap="round"/></g>').join('');
+    const sparks=[[30,40,1],[205,70,.8],[214,190,1.1],[16,170,.7]].map(([x,y,k])=>'<path transform="translate('+x+' '+y+') scale('+k+')" d="M0 -8 L2 -2 L8 0 L2 2 L0 8 L-2 2 L-8 0 L-2 -2Z" fill="#fff8b5"/>').join('');
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="228" height="268" viewBox="0 0 228 268"><defs><linearGradient id="kvGlass" x1="0" x2="1"><stop offset="0" stop-color="#dbeafe" stop-opacity=".75"/><stop offset=".5" stop-color="#eff6ff" stop-opacity=".35"/><stop offset="1" stop-color="#bfdbfe" stop-opacity=".8"/></linearGradient><radialGradient id="kvStarG" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff7ae"/><stop offset=".6" stop-color="#fde047"/><stop offset="1" stop-color="#fbbf24"/></radialGradient></defs><rect x="62" y="10" width="104" height="26" rx="9" fill="#c084fc" stroke="#7e22ce" stroke-width="3"/><rect x="70" y="34" width="88" height="14" rx="5" fill="#e0e7ff" stroke="#93c5fd" stroke-width="3"/><path d="M70 48 Q28 56 26 100 L26 226 Q26 258 62 258 L166 258 Q202 258 202 226 L202 100 Q200 56 158 48 Z" fill="url(#kvGlass)" stroke="#60a5fa" stroke-width="5"/>'+stars+'<path d="M48 96 Q44 150 48 220" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".7"/><path d="M60 80 Q58 86 58 92" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"/>'+sparks+(n>10?'<text x="114" y="95" text-anchor="middle" font-size="17" font-family="sans-serif">'+n+' stars</text>':'')+'</svg>';
+    const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
+    try{return imageData(await fromImageURL(url));}catch(_){return null;}finally{URL.revokeObjectURL(url);}
+  }
   let observedCount=null;
   function readStarCount(){
+    // This is the existing Class View dock, available in both Class and Teacher View.
+    for(const e of document.querySelectorAll('#kvDockJar,[data-kv-dock="jar"]')){
+      const m=clean(e.textContent).match(/([0-9]{1,2})\s*\/\s*([0-9]{1,2})/);
+      if(m&&Number(m[1])<=Number(m[2])&&Number(m[2])<=60)return Number(m[1]);
+    }
+    const svgCount=document.querySelector('svg.kv-jarsvg[aria-label]');
+    const labeled=svgCount?.getAttribute('aria-label')?.match(/^star jar with ([0-9]{1,2}) stars?$/i);
+    if(labeled&&Number(labeled[1])<=60)return Number(labeled[1]);
     const roots=new Set();
     for(const e of document.querySelectorAll('[data-star-jar], [id*="starjar" i], [id*="star-jar" i], [aria-label*="star jar" i]')){
       if(e.closest('#td-newsletter'))continue;
@@ -915,7 +936,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
   }
   function observeStarCount(){
     let stateN=null;try{stateN=appJarCount(getAppState?.());}catch(_){}
-    const n=stateN??readStarCount();if(n!==null)observedCount=n;
+    const n=readStarCount()??stateN;if(n!==null)observedCount=n;
     return observedCount;
   }
   function importedAwards(items,reasons,count,round=1){
@@ -1207,9 +1228,9 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
           const mode=b.dataset.act,issue=week.value;
           busy=true;b.disabled=true;
           try{
-            const live=noticeJar(true);
-            const graphic=chosenJar||(live&&await live)||jarImage;
             syncJar();
+            const live=noticeJar(true),count=observeStarCount()??(jarCount.value===''?null:Number(jarCount.value));
+            const graphic=chosenJar||(live&&await live)||(count!==null&&await jarArtwork(count))||jarImage;
             const parts=spotlightParts(draft.value), items=ledger();
             const current=resolveStars(items,issue,parts.notes);
             const missing=candidateStars(items,issue).filter(r=>!r.issue&&!current.used.has(r.id)&&/^teacher-desk-star-/.test(r.id));
