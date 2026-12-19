@@ -1703,11 +1703,13 @@ function tdUnitVideoTools() {
     const remaining=sources.filter(s=>!cache.has(s.key)).length;
     const checking=remaining>0;
     const kept=new Map(), wanted=new Map();
+    const selectedUnit=sec.querySelector('[name=unit]')?.value;
     for(const x of data.unitVideos||[]){
       if(x.subj!==subj||!x.url)continue;
       const v=videoLink(x.url,true);if(v)kept.set(x.unit+'|'+v.key,true);
     }
     function add(v,s){
+      if(selectedUnit&&v.unit!==selectedUnit)return;
       const key=v.unit+'|'+(v.media?s.id+':':'')+v.key;
       if(!kept.has(key)&&!wanted.has(key)&&(!v.url||videoLink(v.url,true)))wanted.set(key,[v,s]);
     }
@@ -1731,6 +1733,7 @@ function tdUnitVideoTools() {
       let list=units.get(v.unit);
       if(!list){
         const group=el('div',null,'ac-unit');
+        group.dataset.tdResourceUnit=v.unit;group.hidden=!!sec.querySelector('[name=unit]')?.value&&sec.querySelector('[name=unit]').value!==v.unit;
         group.append(el('b',typeof acUnitName==='function'?acUnitName(subj,v.unit):v.unit));
         list=el('ul');group.append(list);host.append(group);units.set(v.unit,list);
       }
@@ -1757,7 +1760,7 @@ function tdUnitVideoTools() {
       const views=visible().map(sec=>({sec,subj:sec.querySelector('[data-uv-subj]')?.dataset.uvSubj})).filter(x=>specs[x.subj]);
       for(const {sec,subj} of views){
         const sources=sourceList(subj);
-        const cur=sec.querySelector('select[name=unit]')?.value;
+        const cur=sec.querySelector('[name=unit]')?.value;
         sources.sort((a,b)=>Number(b.unit===cur)-Number(a.unit===cur));
         draw(sec,subj,sources);
         for(const s of sources){
@@ -1777,6 +1780,7 @@ function tdUnitVideoTools() {
     document.head.append(style);
     document.addEventListener('toggle',e=>{if(e.target.matches?.('details')&&e.target.open&&visible().length)queue();},true);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue();});
+    document.addEventListener('td:manual-unit',queue);
     for(const type of ['change','submit'])document.addEventListener(type,e=>{
       if(e.target.closest?.('.ss-form,.tm-form,[data-rday],[data-mday],[data-vday]')&&visible().length)queue();
     });
@@ -1870,15 +1874,18 @@ function tdInstallEnhancementGuides() {
   });
   watch.observe(document.body,{childList:true,subtree:true});
   document.addEventListener('change',a=>{if(a.target.matches?.('input[type=date]'))schedule();});
+  document.addEventListener('td:manual-unit',a=>{if(a.detail?.subj==='reading')mount();});
   mount();
 }
 
 function tdTeacherManualNav() {
-  const picks=Object.create(null), names={reading:'Reading & Writing',math:'Math',va:'VA Studies'};
+  const picks=Object.create(null), drafts=new Map(), names={reading:'Reading & Writing',math:'Math',va:'VA Studies'};
+  const area='#readingCard .res-grid,#mathCard .res-grid,#vaCard .res-grid';
   const guide=x=>!!x?.tdEnhancementGuide||/enhancement[\s_-]+guide|\bCEG\b/i.test((x?.title||'')+' '+(x?.name||''));
+  let pending;
   function units(s){return Object.keys(ANCHOR_SUBJ[s]?.units()||{});}
   function current(s){return acUnitNow(s,ymd(new Date()));}
-  function get(s){return units(s).includes(picks[s])?picks[s]:current(s);}
+  function get(s){if(s==='writing')s='reading';return units(s).includes(picks[s])?picks[s]:current(s);}
   function set(s,u){
     if(!units(s).includes(u))return false;
     if(u===current(s))delete picks[s];else picks[s]=u;
@@ -1886,44 +1893,105 @@ function tdTeacherManualNav() {
   }
   function head(s,label){
     const all=units(s), c=get(s), i=all.indexOf(c), text=names[s]||label;
+    const options=all.map(u=>'<option value="'+esc(u)+'"'+(u===c?' selected':'')+'>'+esc(acUnitName(s,u))+'</option>').join('');
     const button=(dir,icon,desc,disabled)=>'<button type="button" data-td-manual-step="'+dir+'" aria-label="'+esc(text+' · '+desc)+'" title="'+esc(desc)+'"'+(disabled?' disabled':'')+'>'+icon+'</button>';
-    return '<div class="tm-head td-manual-head"><div><strong>📘 Teacher Manual</strong> <small>'+esc(text)+'</small></div>'+
+    const benchmark=s==='reading'&&typeof TM_BU_URL==='string'?
+      '<a class="td-manual-benchmark" href="'+esc(TM_BU_URL)+'" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">📘</span> Benchmark Universe <span aria-hidden="true">↗</span></a>':'';
+    return '<div class="tm-head td-manual-head"><div class="td-manual-top"><div><strong>📘 Teacher Manual</strong> <small>'+esc(text)+'</small></div>'+benchmark+'</div>'+
       '<div class="td-manual-nav" data-td-manual-subj="'+esc(s)+'" role="group" aria-label="'+esc(text+' unit navigation')+'">'+
-      button(-1,'‹','Previous unit',i<=0)+'<span class="td-manual-selected" tabindex="-1" data-td-manual-label>'+esc(c?acUnitName(s,c):'No unit scheduled')+'</span>'+
+      button(-1,'‹','Previous unit',i<=0)+'<select aria-label="'+esc(text+' teacher manual unit')+'" data-td-manual-unit title="'+esc(c?acUnitName(s,c):'Choose a unit')+'">'+options+'</select>'+
       button(1,'›','Next unit',i<0||i>=all.length-1)+
-      (c!==current(s)?'<button type="button" data-td-manual-current title="Return to the scheduled unit">Current unit</button>':'')+'</div></div>';
+      '<button type="button" data-td-manual-current title="Return to the scheduled unit"'+(c===current(s)?' disabled':'')+'>Current unit</button></div></div>';
   }
-  function redraw(s,action) {
-    renderManuals();
-    const boxes=[...document.querySelectorAll('.td-manual-nav')].filter(n=>n.dataset.tdManualSubj===s&&n.getClientRects().length);
-    const box=boxes[0];
-    const next=action?box?.querySelector(action):null;
-    if(next&&!next.disabled)next.focus({preventScroll:true});
-    else box?.querySelector('[data-td-manual-label]')?.focus({preventScroll:true});
+  function syncResources(){
+    for(const zone of document.querySelectorAll(area)){
+      for(const form of zone.querySelectorAll('form[data-ac-subj],form[data-uv-subj],form[data-ss-subj],form[data-sm-subj],form[data-vb-subj]')){
+        const d=form.dataset, subj=d.acSubj||d.uvSubj||d.ssSubj||d.smSubj||d.vbSubj;
+        const cur=get(subj);if(!cur)continue;
+        const input=form.elements.namedItem('unit');
+        if(d.vbSubj&&input&&input.value!==cur&&typeof vbTeacherHTML==='function'){
+          const words=form.elements.namedItem('words'), old=input.value;
+          if(words&&old){
+            const last=subj+'|'+old, key=subj+'|'+cur;
+            if(words.value!==words.defaultValue)drafts.set(last,words.value);else drafts.delete(last);
+            vbPick[subj]=cur;
+            const temp=document.createElement('template');temp.innerHTML=vbTeacherHTML(subj,names[subj]||'Writing');
+            const standard=temp.content.querySelector('textarea[name=words]')?.value||'';
+            words.defaultValue=standard;words.value=drafts.get(key)??standard;words.scrollTop=0;
+            const ok=form.querySelector('.vb-ok');if(ok)ok.textContent='';
+          }
+        }
+        if(input?.tagName==='SELECT'){
+          const hidden=document.createElement('input');hidden.type='hidden';hidden.name='unit';hidden.value=cur;input.replaceWith(hidden);
+        }else if(input&&input.value!==cur)input.value=cur;
+        const sec=form.closest('details');
+        if(sec)for(const row of sec.querySelectorAll('[data-td-resource-unit]'))row.hidden=row.dataset.tdResourceUnit!==cur;
+      }
+    }
   }
+  function redraw(s,trigger) {
+    const fresh=document.createElement('template');fresh.innerHTML=tmHTML(s,names[s]);
+    const newNav=fresh.content.querySelector('.td-manual-nav');
+    const content=fresh.content.querySelector('.td-manual-learning');
+    for(const box of document.querySelectorAll('.td-manual-nav')){
+      if(box.dataset.tdManualSubj!==s||!newNav)continue;
+      const selected=box.querySelector('[data-td-manual-unit]'), nextSelected=newNav.querySelector('[data-td-manual-unit]');
+      selected.value=nextSelected.value;selected.title=nextSelected.title;
+      for(const selector of ['[data-td-manual-step="-1"]','[data-td-manual-step="1"]','[data-td-manual-current]'])box.querySelector(selector).disabled=newNav.querySelector(selector).disabled;
+      const list=box.closest('.tm-box')?.querySelector('.td-manual-learning');
+      if(list&&content){list.replaceChildren(...[...content.childNodes].map(n=>n.cloneNode(true)));list.scrollTop=0;}
+      if(trigger?.disabled&&box.contains(trigger))selected.focus({preventScroll:true});
+    }
+    syncResources();
+    document.dispatchEvent(new CustomEvent('td:manual-unit',{detail:{subj:s}}));
+  }
+  document.addEventListener('change',e=>{
+    const el=e.target.closest?.('[data-td-manual-unit]'), s=el?.closest('[data-td-manual-subj]')?.dataset.tdManualSubj;
+    if(s&&set(s,el.value))redraw(s,el);
+  });
   document.addEventListener('click',e=>{
     const el=e.target.closest?.('[data-td-manual-step],[data-td-manual-current]');
     const s=el?.closest('[data-td-manual-subj]')?.dataset.tdManualSubj;
     if(!s)return;
     const step=el.dataset.tdManualStep, target=step?units(s)[units(s).indexOf(get(s))+Number(step)]:current(s);
-    if(set(s,target))redraw(s,step?'[data-td-manual-step="'+step+'"]':'[data-td-manual-label]');
+    if(set(s,target))redraw(s,el);
   });
-  return {head,get,guide};
+  function install(){
+    function queue(){if(!pending)pending=setTimeout(()=>{pending=null;syncResources();},45);}
+    const control='.res-grid,.ac-wrap,.uv-box,.ss-box,.sm-box,.vb-box,[data-td-resource-unit],form[data-ac-subj],form[data-uv-subj],form[data-ss-subj],form[data-sm-subj],form[data-vb-subj]';
+    const watch=new MutationObserver(rs=>{
+      if(rs.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches?.(control)||n.querySelector?.(control)))))queue();
+    });
+    watch.observe(document.body,{childList:true,subtree:true});
+    document.addEventListener('change',e=>{if(e.target.matches?.('input[type=date]'))queue();});
+    syncResources();
+  }
+  return {head,get,guide,install};
 }
+
 function tdTeacherManualCompact(subj,label) {
   const unit=tdManualNav.get(subj);
   const rows=tmList(subj).filter(x=>x.unit===unit&&!tdManualNav.guide(x));
   const named=rows.map(x=>'<li><button type="button" class="tm-link" data-tm-open="'+esc(subj+':'+x.id)+'" title="'+esc(x.url||x.name||'')+'"><span>'+esc(tmName(x))+'</span><small aria-hidden="true">↗</small></button></li>').join('');
-  const references=(subj==='reading'&&typeof TM_BU_URL==='string'?[{title:'Benchmark Universe',url:TM_BU_URL}]:[])
-    .concat((typeof TM_ALWAYS!=='undefined'&&TM_ALWAYS[subj])||[])
+  const references=((typeof TM_ALWAYS!=='undefined'&&TM_ALWAYS[subj])||[])
     .filter(x=>x?.title&&/^https?:\/\//i.test(x.url||''));
   const refs=references.length?'<details class="td-manual-refs"><summary>Reference links</summary><ul>'+references.map(x=>'<li><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.title)+' ↗</a></li>').join('')+'</ul></details>':'';
-  return tdManualNav.head(subj,label)+'<div class="tm-body td-manual-content">'+
-    (named?'<ul class="td-manual-list">'+named+'</ul>':'<p class="muted td-manual-none">No manual filed for this unit yet.</p>')+
+  return tdManualNav.head(subj,label)+'<div class="tm-body td-manual-content"><div class="td-manual-learning" aria-label="Selected unit manuals" tabindex="0">'+
+    (named?'<ul class="td-manual-list">'+named+'</ul>':'<p class="muted td-manual-none">No manual filed for this unit yet.</p>')+'</div>'+
     refs+'</div>';
 }
 
 function tdTeacherManualCss(){return `
+.tm-box .td-manual-top{display:flex;align-items:center;justify-content:space-between;gap:.4rem;flex-wrap:wrap;width:100%}
+.tm-box .td-manual-benchmark{display:inline-flex;align-items:center;gap:.28rem;border:1px solid #6677b3;border-radius:.45rem;background:#172c66;color:#fff!important;padding:.26rem .55rem;font-weight:760;line-height:1.2;font-size:.82rem;text-decoration:none}
+.tm-box .td-manual-benchmark:focus-visible,.tm-box .td-manual-nav :focus-visible{outline:2px solid #527dff;outline-offset:2px}
+.tm-box .td-manual-head .td-manual-nav{display:grid;grid-template-columns:2rem minmax(0,1fr) 2rem max-content;width:100%;max-width:min(100%,47rem);min-height:2rem}
+.tm-box .td-manual-nav select{width:100%;min-width:0;max-width:100%;height:2rem;color:inherit;background:var(--card,#fff);padding-inline:.32rem;font-size:.88rem;box-sizing:border-box;border-radius:.38rem;text-overflow:ellipsis}
+.tm-box .td-manual-learning{height:4.4rem;min-height:4.4rem;max-height:4.4rem;overflow:auto;overscroll-behavior:contain;min-width:0;scrollbar-gutter:stable}
+.res-grid [data-td-resource-unit][hidden]{display:none!important}
+#td-enhancement-guides .td-guide-list{height:7.4rem;overflow:auto;min-width:0;scrollbar-gutter:stable;overscroll-behavior:contain}
+@media(max-width:360px){.tm-box .td-manual-head .td-manual-nav{grid-template-columns:1.8rem minmax(0,1fr) 1.8rem max-content;gap:.2rem}.tm-box .td-manual-nav button{min-width:1.8rem}.tm-box .td-manual-nav [data-td-manual-current]{font-size:.72rem;padding-inline:.2rem}}
+
 /* Keep the panels inside their column even when the browser only has half the board. */
 .tm-box,.tm-box .tm-body,.tm-box .tm-head,.tm-box .tm-row,.tm-box .tm-now,.tm-box .tm-btns,.tm-box .tm-more {min-width:0;max-width:100%;box-sizing:border-box}
 .tm-box .tm-row,.tm-box .tm-now,.tm-box .tm-btns,.tm-box .tm-weeks{flex-wrap:wrap;justify-content:flex-start}
@@ -1932,7 +2000,7 @@ function tdTeacherManualCss(){return `
 .tm-box .tm-row .tm-link{justify-content:flex-start;text-align:left}
 .tm-box .tm-head.td-manual-head{display:flex;flex-direction:column;align-items:flex-start;gap:.4rem;grid-column:1/-1}
 .tm-box .td-manual-head small{display:inline;margin-inline-start:.35em}
-.tm-box .td-manual-nav{display:flex;align-items:center;gap:.32rem;min-width:0;max-width:100%;flex-wrap:wrap}
+.tm-box .td-manual-nav{align-items:center;gap:.32rem;min-width:0;max-width:100%}
 .tm-box .td-manual-selected{font-weight:750;font-size:.9rem;line-height:1.25;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .tm-box.tm-reading,.tm-box{min-height:0!important;gap:.3rem;padding:.65rem .75rem!important;grid-template-columns:minmax(0,1fr);align-content:start}
 .tm-box .td-manual-content{display:grid!important;grid-template-columns:minmax(0,1fr);gap:.3rem;min-height:0!important;padding:0!important;margin:0}
@@ -2165,8 +2233,8 @@ function tdSlideshowCharts(files) {
   }
   function draw(sec,subj,sources){
     const found=[];
-    const seen=new Set();
-    for(const s of sources)for(const r of map.get(s.key)?.rows||[]){
+    const seen=new Set(), selectedUnit=sec.querySelector('[name=unit]')?.value;
+    for(const s of sources.filter(s=>!selectedUnit||s.unit===selectedUnit))for(const r of map.get(s.key)?.rows||[]){
       if(r.subj!==subj||already(s,r))continue;
       const key=idFor(s,r);
       if(seen.has(key))continue;seen.add(key);found.push([s,r]);
@@ -2188,7 +2256,7 @@ function tdSlideshowCharts(files) {
     for(const [s,r] of found){
       let rows=units.get(s.unit);
       if(!rows){
-        const g=el('div',null,'ac-unit');g.append(el('b',acUnitName(subj,s.unit)));rows=el('ul');g.append(rows);box.append(g);units.set(s.unit,rows);
+        const g=el('div',null,'ac-unit');g.dataset.tdResourceUnit=s.unit;g.hidden=!!sec.querySelector('[name=unit]')?.value&&sec.querySelector('[name=unit]').value!==s.unit;g.append(el('b',acUnitName(subj,s.unit)));rows=el('ul');g.append(rows);box.append(g);units.set(s.unit,rows);
       }
       const row=el('li'), btn=el('button',r.title,'ac-chip linkish');btn.type='button';btn.onclick=()=>show(s,r);
       row.append(btn,el('small',s.title+' · Slide '+r.page+(r.kind==='slide'?' · Opens in PowerPoint':''),'muted'));rows.append(row);
@@ -2209,7 +2277,7 @@ function tdSlideshowCharts(files) {
     if(running){again=true;return;}running=true;
     try{
       for(const {sec,subj} of views()){
-        const ss=list(subj), cur=sec.querySelector('select[name=unit]')?.value;
+        const ss=list(subj), cur=sec.querySelector('[name=unit]')?.value;
         ss.sort((a,b)=>Number(b.unit===cur)-Number(a.unit===cur));
         draw(sec,subj,ss);
         for(const s of ss){
@@ -2228,12 +2296,120 @@ function tdSlideshowCharts(files) {
     const style=el('style');style.textContent='.td-slide-chart-auto{margin:.7rem 0 .2rem;border:1px solid currentColor;border-radius:.6rem;padding:.55rem .7rem}.td-slide-chart-auto p,.td-slide-chart-auto small{margin:.25em .35em;font-size:.82em}.td-slide-chart-auto ul{margin:.3em 0;padding-inline-start:1em}.td-slide-chart-auto li{margin:.22em 0}.td-slide-chart-auto .ac-chip{white-space:normal;overflow-wrap:anywhere;text-align:left;max-width:100%}.td-slide-chart-dialog{max-width:min(94vw,1100px);max-height:90vh}.td-slide-chart-dialog img{display:block;max-width:100%;max-height:68vh;object-fit:contain;margin:.4rem auto}.td-slide-chart-dialog button{margin-inline-end:.5em}';document.head.append(style);
     document.addEventListener('toggle',e=>{if(e.target.matches?.('details')&&e.target.open&&views().length)queue();},true);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue();});
+    document.addEventListener('td:manual-unit',queue);
     const watch=new MutationObserver(records=>{
       if(records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.('.ac-wrap,.ss-sec,.ac-sec:not(.uv-sec)')||n.querySelector?.('.ac-wrap,.ss-sec,.ac-sec:not(.uv-sec)')))))queue();
     });
     watch.observe(document.body,{childList:true,subtree:true});queue();
   }
   return {install,ppt,pdf,heading,sub};
+}
+
+// A book view over the original resource panels: no duplicate forms and no changes to Class View.
+function tdResourceBook(){
+  const selectors={charts:'.ac-wrap',videos:'.uv-box',materials:'.sm-box',slides:'.ss-box',words:'.vb-box',guides:'.td-enhancement-box'};
+  const tabs={charts:'Anchor Charts',videos:'Videos',materials:'Materials',slides:'Slides',words:'Vocabulary',guides:'Guides'};
+  const ids=['readingCard','mathCard','vaCard'], picked=new Map();
+  let timer;
+  function make(tag,txt,cl){
+    const x=document.createElement(tag);if(txt)x.textContent=txt;if(cl)x.className=cl;return x;
+  }
+  function decoratePage(box,key,paired){
+    for(const pane of box.children){
+      if(pane.tagName!=='DETAILS')continue;
+      if(!pane.open)pane.open=true;
+      const f=pane.querySelector('form');
+      const d=f?.dataset||{};
+      const s=d.acSubj||d.uvSubj||d.ssSubj||d.smSubj||d.vbSubj;
+      if(!pane.matches('#td-enhancement-guides')){
+        if(paired&&['reading','writing'].includes(s)){
+          pane.dataset.tdBookPage=s==='reading'?'Reading':'Writing';
+          pane.setAttribute('aria-label',pane.dataset.tdBookPage+' '+tabs[key]);
+        }else{
+          delete pane.dataset.tdBookPage;pane.setAttribute('aria-label',tabs[key]);
+        }
+      }
+    }
+  }
+  function mount(){
+    for(const id of ids){
+      const grid=document.querySelector('#'+id+' .res-grid');if(!grid)continue;
+      const native=[...grid.children];
+      const list=Object.entries(selectors).map(([k,q])=>[k,native.find(n=>n.matches(q))]).filter(x=>x[1]);
+      if(!list.length)continue;
+      const available=list.map(([k])=>k), active=available.includes(picked.get(id))?picked.get(id):available[0];
+      const sig=available.join(',');
+      grid.classList.add('td-resource-book');
+      let tabBar=grid.querySelector(':scope > .td-book-tabs');
+      if(!tabBar){
+        tabBar=make('div',null,'td-book-tabs');tabBar.setAttribute('role','tablist');
+        tabBar.setAttribute('aria-label',({readingCard:'Reading & Writing',mathCard:'Math',vaCard:'VA Studies'})[id]+' resource book');
+        list[0][1].before(tabBar);
+      }
+      if(tabBar.dataset.tabs!==sig){
+        tabBar.dataset.tabs=sig;
+        tabBar.replaceChildren(...list.map(([k])=>{
+          const b=make('button',tabs[k],'td-book-tab');b.type='button';b.id=id+'-book-tab-'+k;b.dataset.tdBookTab=k;
+          b.setAttribute('role','tab');b.setAttribute('aria-controls',id+'-book-page-'+k);return b;
+        }));
+      }
+      for(const [key,box] of list){
+        // Existing anchor wrapper IDs are part of Teacher Desk's renderer.
+        const b=tabBar.querySelector('[data-td-book-tab="'+key+'"]');
+        if(!box.id)box.id=id+'-book-page-'+key;
+        b.setAttribute('aria-controls',box.id);
+        b.setAttribute('aria-selected',String(key===active));b.tabIndex=key===active?0:-1;
+        box.classList.add('td-book-panel');box.dataset.tdBookPanel=key;
+        const paired=[...box.children].filter(x=>x.tagName==='DETAILS').length===2;
+        box.classList.toggle('td-book-pair',paired);
+        box.hidden=key!==active;
+        box.setAttribute('role','tabpanel');box.setAttribute('aria-labelledby',b.id);
+        if(key===active)decoratePage(box,key,paired);
+      }
+    }
+  }
+  function schedule(){if(!timer)timer=setTimeout(()=>{timer=null;mount();},40);}
+  function move(btn,focus=false){
+    const card=btn.closest('#readingCard,#mathCard,#vaCard');if(!card)return;
+    picked.set(card.id,btn.dataset.tdBookTab);mount();
+    if(focus)document.getElementById(btn.id)?.focus({preventScroll:true});
+  }
+  document.addEventListener('click',e=>{const b=e.target.closest?.('[data-td-book-tab]');if(b)move(b);});
+  document.addEventListener('keydown',e=>{
+    const b=e.target.closest?.('[data-td-book-tab]');if(!b||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+    const all=[...b.parentElement.querySelectorAll('[data-td-book-tab]')], i=all.indexOf(b);
+    const n=e.key==='Home'?0:e.key==='End'?all.length-1:(i+(e.key==='ArrowRight'?1:all.length-1))%all.length;
+    e.preventDefault();move(all[n],true);
+  });
+  const paint=make('style');
+  paint.textContent=`
+.res-grid.td-resource-book{row-gap:.25rem}
+.td-resource-book .td-book-tabs,.td-resource-book .td-book-panel{grid-column:1/-1;min-width:0;max-width:100%;box-sizing:border-box}
+.td-resource-book .td-book-tabs{display:flex;flex-wrap:wrap;gap:.28rem;align-items:flex-end;margin:.4rem .32rem -.29rem;padding:0 .42rem;z-index:1;position:relative}
+.td-resource-book .td-book-tab{background:#edcead;color:#422c2b;border:1px solid #986044;border-bottom:0;border-radius:.52rem .52rem 0 0;box-shadow:inset 0 2px #fff1ce;min-height:2.05rem;padding:.32rem .62rem;font-size:.84rem;font-weight:790}
+.td-resource-book .td-book-tab:nth-child(2){background:#e4d8f7}.td-resource-book .td-book-tab:nth-child(3){background:#e4e9bf}.td-resource-book .td-book-tab:nth-child(4){background:#f2d4da}.td-resource-book .td-book-tab:nth-child(5){background:#d4e7ef}.td-resource-book .td-book-tab:nth-child(6){background:#f5e3ba}
+.td-resource-book .td-book-tab[aria-selected=true]{background:#fff1d7;color:#321f23;border-color:#8e5b46;box-shadow:inset 0 2px #fff8e9;transform:translateY(1px)}
+.td-resource-book .td-book-tab:focus-visible{outline:2px solid #5c37a6;outline-offset:1px}
+.td-resource-book .td-book-panel{display:block!important;margin:0 0 .5rem!important;padding:.68rem .8rem .84rem!important;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;height:clamp(15rem,43vh,30rem);border:1px solid #986044;border-radius:.38rem 1rem .62rem .62rem;background:#fff1d7;color:#332333;box-shadow:inset 0 -4px #ead1ae,inset 0 -7px #fff1d7,0 3px #895745,0 5px #67423d}
+.td-resource-book .td-book-panel[hidden]{display:none!important}
+.td-resource-book .td-book-panel.td-book-pair{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:.85rem;background:linear-gradient(90deg,#fff4dd 0%,#fcebd2 48.8%,#d6ad89 49.8%,#e3bd94 50.2%,#fff1d7 51.25%,#fff5de 100%)}
+.td-resource-book .td-book-panel.td-book-pair[hidden]{display:none!important}
+.td-resource-book .td-book-panel>details{display:block;border:0!important;box-shadow:none!important;background:none!important;color:inherit;min-width:0;padding:.25rem .26rem!important;margin:0!important}
+.td-resource-book .td-book-panel>details>summary{display:none!important}
+.td-resource-book .td-book-panel>details[data-td-book-page]::before{content:attr(data-td-book-page);display:block;color:#4b307f;font-size:1rem;font-weight:850;margin:0 0 .35rem;padding-bottom:.16rem;border-bottom:1px solid #c9a481}
+.td-resource-book .td-book-panel>details[data-td-book-page=Writing]::before{color:#a62259}
+.td-resource-book .td-book-panel .muted{color:#5e483e}
+.td-resource-book .td-book-panel .ac-form,.td-resource-book .td-book-panel .ss-form,.td-resource-book .td-book-panel .sm-form{max-width:100%;min-width:0;flex-wrap:wrap}
+.td-resource-book .td-book-panel input:not([type=hidden]):not([hidden]),.td-resource-book .td-book-panel textarea{min-width:0;max-width:100%}
+@media(max-width:640px){.td-resource-book .td-book-panel.td-book-pair{grid-template-columns:minmax(0,1fr);background:#fff1d7}.td-resource-book .td-book-tabs{padding:0 .1rem;gap:.18rem;margin-inline:.18rem}.td-resource-book .td-book-tab{font-size:.77rem;padding:.3rem .42rem}.td-resource-book .td-book-panel{padding-inline:.55rem!important}}
+`;
+  document.head.append(paint);
+  const lookup=Object.values(selectors).join(',')+',.res-grid,details.ac-sec,#td-enhancement-guides';
+  const mo=new MutationObserver(rs=>{
+    if(rs.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches?.(lookup)||n.querySelector?.(lookup)))))schedule();
+  });
+  mo.observe(document.body,{childList:true,subtree:true});
+  mount();
 }
 
 function patchPage(html){
@@ -2282,6 +2458,9 @@ function patchPage(html){
     const sig='<script>/* '+name+' */\n';
     if(html.includes(sig))try{html=patchScript(html,name,fn);}catch(_){}
   };
+  // Each resource form inherits the single browser-only unit picker in its Teacher Manual.
+  for(const name of ['anchors.js','unitvideos.js','supmats.js','slides.js','vocab.js'])optional(name,s=>
+    s.replaceAll('<div class="ac-unit"><b>${esc(acUnitName(subj, u))}</b>','<div class="ac-unit" data-td-resource-unit="${esc(u)}"><b>${esc(acUnitName(subj, u))}</b>').replaceAll('Pick the unit, then','Use the Teacher Manual unit picker, then'));
   if(lite){
     for(const script of ['husky.js','roampets.js','buddy.js'])optional(script,()=>';');
     optional('ambience.js',s=>s
@@ -2477,6 +2656,8 @@ document.addEventListener('keydown',e=>{
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+installClassNewsletter.toString()+')(() => typeof data === "undefined" ? null : data);</'+'script></body>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>const tdMediaFiles=('+tdUnitVideoTools.toString()+')();tdMediaFiles.install();('+tdSlideshowCharts.toString()+')(tdMediaFiles).install();</'+'script></body>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdInstallEnhancementGuides.toString()+')();</'+'script></body>');
+  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>tdManualNav.install();</'+'script></body>');
+  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdResourceBook.toString()+')();</'+'script></body>');
   return html;
 }
 // Runs only inside the unlocked Teacher Desk view. Does not send or publish drafts.
