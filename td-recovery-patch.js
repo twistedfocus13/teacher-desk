@@ -3681,6 +3681,67 @@ function tdVAUnitSections(){
   queue();
 }
 
+function tdCanvasSubjectTabs(){
+  const card=document.getElementById('readingCard');if(!card)return;
+  const selection=new Map();let serial=0,pending=0;
+  const names=['Reading','Writing'];
+  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text)node.textContent=text;if(cls)node.className=cls;return node;};
+  function mount(){
+    for(const grid of card.querySelectorAll('.ixl-sets > .ixl-cols:not(.td-canvas-tabs)')){
+      const panels=[...grid.children].filter(x=>x.querySelector('.ixl-list')&&x.querySelector('button.copy'));
+      if(panels.length!==2)continue;
+      const key=grid.parentElement.querySelector('summary')?.textContent.trim()||'canvas';
+      const id='td-canvas-assignments-'+(++serial);
+      grid.classList.add('td-canvas-tabs');
+      const rail=make('div',null,'td-canvas-rail');
+      rail.setAttribute('role','tablist');rail.setAttribute('aria-label','Canvas assignments by subject');
+      rail.setAttribute('aria-orientation','vertical');
+      const buttons=names.map((name,i)=>{
+        const b=make('button',name,'td-canvas-tab');b.type='button';b.id=id+'-tab-'+i;
+        b.setAttribute('role','tab');
+        b.setAttribute('aria-controls',id+'-panel-'+i);
+        const panel=panels[i];panel.id=id+'-panel-'+i;panel.classList.add('td-canvas-panel');
+        panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',b.id);panel.tabIndex=0;
+        rail.append(b);return b;
+      });
+      function show(i,focus){
+        selection.set(key,i);
+        for(const [j,b] of buttons.entries()){
+          b.setAttribute('aria-selected',String(j===i));b.tabIndex=j===i?0:-1;
+          panels[j].hidden=j!==i;
+        }
+        if(focus)buttons[i].focus();
+      }
+      buttons.forEach((b,i)=>{
+        b.addEventListener('click',()=>show(i,false));
+        b.addEventListener('keydown',e=>{
+          if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+          e.preventDefault();
+          show(e.key==='Home'?0:e.key==='End'?1:1-i,true);
+        });
+      });
+      const orientation=matchMedia('(max-width: 480px)');
+      rail.setAttribute('aria-orientation',orientation.matches?'horizontal':'vertical');
+      grid.append(rail);show(selection.get(key)??0,false);
+    }
+  }
+  const css=make('style');
+  css.textContent='#readingCard .ixl-cols.td-canvas-tabs{display:grid;grid-template-columns:minmax(5.4rem,8.3rem) minmax(0,1fr);grid-template-rows:auto;column-gap:.5rem;row-gap:.48rem;align-items:start}'+
+    '#readingCard .td-canvas-rail{grid-column:1;grid-row:1;display:grid;gap:.35rem;align-self:start;padding:.34rem;border:1px solid #bfd1e5;border-radius:.56rem;background:#eaf1fa;min-width:0}'+
+    '#readingCard .td-canvas-tab{font:inherit;font-size:.85rem;font-weight:780;text-align:left;color:#304964;background:#f8fbff;border:1px solid #bacde3;border-radius:.4rem;padding:.48rem .55rem;min-height:2.4rem;width:100%;cursor:pointer}'+
+    '#readingCard .td-canvas-tab[aria-selected=true]{background:#cce0fc;color:#163656;border-color:#7aa1cd;box-shadow:inset 3px 0 #477eae}'+
+    '#readingCard .td-canvas-tab:nth-child(2)[aria-selected=true]{background:#efd9e9;color:#642f59;border-color:#bd85ab;box-shadow:inset 3px 0 #9d5a88}'+
+    '#readingCard .td-canvas-tab:focus-visible,#readingCard .td-canvas-panel:focus-visible{outline:2px solid #386da3;outline-offset:2px}'+
+    '#readingCard .td-canvas-panel{grid-column:2;grid-row:1;min-width:0}#readingCard .td-canvas-panel[hidden]{display:none!important}'+
+    '@media(max-width:480px){#readingCard .ixl-cols.td-canvas-tabs{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto}#readingCard .td-canvas-rail{grid-column:1;grid-row:1;grid-template-columns:repeat(2,minmax(0,1fr))}#readingCard .td-canvas-panel{grid-column:1;grid-row:2}}';
+  document.head.append(css);
+  const compact=matchMedia('(max-width: 480px)');
+  compact.addEventListener?.('change',()=>{for(const rail of card.querySelectorAll('.td-canvas-rail'))rail.setAttribute('aria-orientation',compact.matches?'horizontal':'vertical');});
+  const queue=()=>{if(!pending)pending=setTimeout(()=>{pending=0;mount();},48);};
+  new MutationObserver(queue).observe(card,{childList:true,subtree:true});
+  mount();
+}
+
 function tdLinkIxlSkills(){
   const direct={"AML":"https://www.ixl.com/social-studies/grade-4/the-constitution","LRA":"https://www.ixl.com/social-studies/grade-4/the-bill-of-rights","XZT":"https://www.ixl.com/social-studies/grade-4/the-lewis-and-clark-expedition","EQR":"https://www.ixl.com/social-studies/grade-4/the-war-of-1812-causes","LYJ":"https://www.ixl.com/social-studies/grade-4/the-war-of-1812-events-and-effects","NUW":"https://www.ixl.com/social-studies/grade-5/the-constitution","GQX":"https://www.ixl.com/social-studies/grade-5/the-bill-of-rights","AGU":"https://www.ixl.com/social-studies/grade-5/federal-government","DES":"https://www.ixl.com/social-studies/grade-5/checks-and-balances","Y8B":"https://www.ixl.com/social-studies/grade-5/the-louisiana-purchase","G7Z":"https://www.ixl.com/social-studies/grade-5/the-lewis-and-clark-expedition","S2W":"https://www.ixl.com/social-studies/grade-5/the-war-of-1812-causes","YNP":"https://www.ixl.com/social-studies/grade-5/the-war-of-1812-events-and-effects","EBK":"https://www.ixl.com/ela/grade-4/identify-the-narrative-point-of-view","J9E":"https://www.ixl.com/ela/grade-4/to-be-use-the-correct-form","8J3":"https://www.ixl.com/math/grade-4/multiply-unit-fractions-by-whole-numbers-using-models"};
   const codePattern=/^[A-Z0-9]{3}$/;
@@ -3987,7 +4048,7 @@ document.addEventListener('keydown',e=>{
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>tdManualNav.install();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdResourceBook.toString()+')();('+tdDashboardSubjectLayout.toString()+')();('+tdMaterialsPrintTools.toString()+')();('+tdBenchmarkBook.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>const tdFirstSlide=('+tdFirstSlidePreview.toString()+')();'+tdCoverPdf.toString()+';('+tdStartCoverQueue.toString()+')();</'+'script></body>');
-  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdLinkIxlSkills.toString()+')();('+tdVAUnitSections.toString()+')();</'+'script></body>');
+  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdLinkIxlSkills.toString()+')();('+tdVAUnitSections.toString()+')();('+tdCanvasSubjectTabs.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-rw-planning-sections">'+"\n#readingCard .ixl-sets{margin:.74rem 0;padding:.68rem .74rem .75rem;border:1px solid #bed0e4;border-radius:.82rem;background:#f7faff;color:#263650}\n#readingCard .ixl-sets>summary{cursor:pointer;padding:.5rem .65rem;border-radius:.48rem;background:#e5edf8;color:#1c385b;font-weight:800;line-height:1.35}\n#readingCard .ixl-sets>summary:focus-visible{outline:2px solid #3f6793;outline-offset:2px}\n#readingCard .ixl-sets>p{margin:.52rem .24rem;color:#263650}\n#readingCard .ixl-sets>p>a{color:#294f82}\n#readingCard .ixl-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;align-items:start}\n#readingCard .ixl-cols>div{--ix-head:#dbeaff;--ix-line:#b9cdeb;min-width:0;padding:.62rem .7rem;border:1px solid var(--ix-line);border-radius:.65rem;background:#fbfdff;color:#243550}\n#readingCard .ixl-cols>div:nth-child(2){--ix-head:#f2dff0;--ix-line:#d9bdd5;background:#fffafe}\n#readingCard .ixl-cols>div>b{display:inline-block;background:var(--ix-head);padding:.25rem .48rem;border-radius:.37rem;margin:0 .25rem .32rem 0;font-weight:800;line-height:1.3}\n#readingCard .ixl-cols button.copy{display:inline-block;border:1px solid var(--ix-line);border-radius:.4rem;background:#fff;color:#2d4361;cursor:pointer;margin:0 0 .2rem;padding:.22rem .46rem;font-size:.73rem;font-weight:750;vertical-align:baseline}\n#readingCard .ixl-cols .ixl-list{list-style:none;display:grid;gap:.34rem;padding:0;margin:.28rem 0 0}\n#readingCard .ixl-cols .ixl-list>li{padding:.34rem .45rem;border:1px solid var(--ix-line);border-radius:.4rem;background:#fff;line-height:1.35;overflow-wrap:anywhere}\n#readingCard .ixl-cols .ixl-list>li .muted{display:inline-block;margin-left:.1rem;padding:.04rem .32rem;border-radius:.28rem;background:#edf2f8;color:#405778;font-size:.73rem}\n#rwUnits .unit{margin:.92rem 0;padding:.75rem .78rem;border:1px solid #bccfe4;border-radius:.78rem;background:#f9fcff;color:#253650}\n#rwUnits .unit>h3{margin:0 0 .55rem;padding:.48rem .62rem;border-radius:.46rem;background:#e4eefc;color:#19375c;font-weight:800}\n#rwUnits .unit>div:first-of-type{padding:.45rem .6rem;border:1px solid #c8d9ec;border-left:4px solid #638cc2;border-radius:.45rem;background:#eff6ff;line-height:1.65}\n#rwUnits .unit>dl{display:grid;grid-template-columns:minmax(5.7rem,max-content) minmax(0,1fr);gap:.36rem 0;margin:.56rem 0}\n#rwUnits .unit>dl>dt,#rwUnits .unit>dl>dd{min-width:0;margin:0;padding:.36rem .52rem;border-block:1px solid #d4e1ee;background:#fff;color:#253650;overflow-wrap:anywhere}\n#rwUnits .unit>dl>dt{border-left:1px solid #d4e1ee;border-radius:.42rem 0 0 .42rem;background:#edf4fc;font-weight:790}\n#rwUnits .unit>dl>dd{border-right:1px solid #d4e1ee;border-radius:0 .42rem .42rem 0}\n#rwUnits .unit>details{margin:.48rem 0;padding:.43rem .64rem;border:1px solid #ccdaeb;border-radius:.50rem;background:#fff;color:#243650}\n#rwUnits .unit>details>summary{cursor:pointer;font-weight:780;line-height:1.42;color:#2c4b77}\n#rwUnits .unit>details:has(.eq){border-color:#d7c0dd;background:#fbf5fd}\n#rwUnits .unit .eq{display:grid;gap:.34rem;margin:.4rem 0 .1rem;padding:0;list-style:none}\n#rwUnits .unit .eq>li{margin:0;padding:.34rem .52rem;border:1px solid #e3d4ea;border-left:3px solid #a574b3;border-radius:.38rem;background:#fff;line-height:1.42}\n@media(max-width:760px){#readingCard .ixl-cols{grid-template-columns:minmax(0,1fr);gap:.58rem}}\n@media(max-width:470px){#rwUnits .unit>dl{grid-template-columns:minmax(0,1fr);gap:0}#rwUnits .unit>dl>dt{border:1px solid #d4e1ee;border-radius:.42rem .42rem 0 0}#rwUnits .unit>dl>dd{margin-bottom:.34rem;border:1px solid #d4e1ee;border-top:0;border-radius:0 0 .42rem .42rem}}\n"+'</style></body>');
   return html;
 }
