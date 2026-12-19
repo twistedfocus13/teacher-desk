@@ -421,7 +421,17 @@
     reminder.classList.add('tdi-reminder-launch');reminder.setAttribute('aria-expanded',String(configuring));reminder.setAttribute('aria-controls','tdi-reminder-form');
     actions.append(reminder);
     if(!item.auto)actions.append(act('Edit',()=>{editing=item.date;status('');render();View.querySelector('textarea')?.focus();}));
-    View.append(heading,el('p',item.project+' · '+pretty(item.date)),el('div',item.body,'tdi-body'),actions);
+    const isVocabulary=item.auto&&item.project==='Teacher Desk'&&item.rowId.startsWith('auto:vocab-')&&item.body.startsWith('TEACHER_VOCAB_REVIEW_V1\n');
+    if(isVocabulary){
+      const review=window.tdVocabularyInboxReview, batch=review?.describe(item.body);
+      const info=batch?batch.words+' '+(batch.words===1?'word':'words')+' · '+batch.choices+' '+(batch.choices===1?'web picture':'web pictures')+'. Uploaded slides will also be checked. Only approved pictures appear in Class View.':'These picture cards aren’t ready to open. Refresh Teacher Desk and try again.';
+      const reviewPanel=el('section','','tdi-body');
+      reviewPanel.append(el('p',info));
+      if(batch)reviewPanel.append(act('Review vocabulary pictures',()=>{
+        if(!teacherVisible()||!review.open(item.body))status('Could not open the picture cards. Refresh Teacher Desk and try again.');
+      },true));
+      View.append(heading,el('p',item.project+' · '+pretty(item.date)),reviewPanel,actions);
+    }else View.append(heading,el('p',item.project+' · '+pretty(item.date)),el('div',item.body,'tdi-body'),actions);
     if(configuring)View.append(reminderForm(item));
   }
   button=act('📬',()=>{

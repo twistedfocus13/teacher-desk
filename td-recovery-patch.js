@@ -5125,6 +5125,39 @@ function tdVocabularyVisualReview(){
   };
   const defs=e=>e?.nodeType===1?e.textContent.trim():'';
   const norm=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ');
+  const batchHosts={image:new Set(['upload.wikimedia.org','thumb.wikimedia.org','openstax.org','cdn.openstax.org']),source:new Set(['commons.wikimedia.org','openstax.org','www.openstax.org','loc.gov','www.loc.gov','www.archives.gov','www.nps.gov','si.edu','www.si.edu'])};
+  function batchText(value,max){return typeof value==='string'&&value.trim()&&value.length<=max&&!/[\u0000-\u001f\u007f]/.test(value)?value.trim():'';}
+  function batchURL(value,kind){
+    try{
+      if(typeof value!=='string'||value.length>1500)return '';
+      const u=new URL(value);
+      return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&u.pathname!=='/'&&batchHosts[kind].has(u.hostname)?u.href:'';
+    }catch(_){return '';}
+  }
+  function batchChoice(o){
+    if(!o||typeof o!=='object')return null;
+    const image=batchURL(o.image,'image'),source=batchURL(o.source,'source'),credit=batchText(o.credit,200),alt=batchText(o.alt,320);
+    return image&&source&&credit&&alt?{image,source,credit,alt}:null;
+  }
+  function parseBatch(body){
+    const marker='TEACHER_VOCAB_REVIEW_V1\n';
+    if(typeof body!=='string'||body.length>40000||!body.startsWith(marker))return null;
+    try{
+      const o=JSON.parse(body.slice(marker.length));
+      const label=batchText(o?.label,140),unit=o?.unit,subject=o?.subject;
+      if(!label||typeof unit!=='string'||!/^U[1-9]\d{0,2}$/.test(unit)||!['benchmark','math','va','reading','writing'].includes(subject)||!Array.isArray(o.words)||!o.words.length||o.words.length>120)return null;
+      const seen=new Set(),words=[];
+      for(const row of o.words){
+        const word=batchText(row?.word,100),key=norm(word);
+        const definition=row?.definition===''?'':batchText(row?.definition,500);
+        if(!word||['__proto__','prototype','constructor'].includes(key)||seen.has(key)||!Array.isArray(row.choices)||row.choices.length>3)return null;
+        const choices=row.choices.map(batchChoice);
+        if(choices.some(x=>!x)||new Set(choices.map(x=>x.image)).size!==choices.length)return null;
+        words.push({word,key,definition,choices});seen.add(key);
+      }
+      return {subject,unit,label,words};
+    }catch(_){return null;}
+  }
   const decisionKey='tdVocabVisuals', uploadKey='tdVocabLocalPictures-v1';
   const localPictures=new Map();
   try{
@@ -5169,11 +5202,16 @@ function tdVocabularyVisualReview(){
   const safeSlide=m=>m&&typeof m.id==='string'&&/^ss-[\w-]+$/.test(m.id)&&mediaRoot.test(m.media||'')&&Number.isInteger(m.page)&&m.page>0&&typeof m.title==='string';
   const slideKey=m=>'uploaded-slide:'+m.id+':'+m.page+':'+m.media+':'+(m.version||'');
   const record=(term,m)=>[slideKey(m),null,'Uploaded slideshow · '+m.title+' · slide '+m.page,'Original slideshow picture for '+term+'.',m];
+  let inboxBatch=null;
+  const fromInbox=o=>[o.image,o.source,o.credit,o.alt];
   const getOptions=k=>{
     const m=state()[k]?.tdSlideSource, known=safeSlide(m)?record(k,m):null, candidate=slideFound.get(k);
     const picked=localPictures.get(k);
     const upload=picked?[picked.id,null,'Your upload · this browser','Uploaded example for '+k+'.',null,picked.src]:null;
-    return [...(upload?[upload]:[]),...(candidate?[candidate]:[]),...(known&&known[0]!==candidate?.[0]?[known]:[]),...(has(options,k)?options[k]:[])];
+    const stored=batchChoice(state()[k]?.tdInboxApprovedPicture);
+    const pending=inboxBatch?.words.find(row=>row.key===k)?.choices||[];
+    const entries=[...(upload?[upload]:[]),...(candidate?[candidate]:[]),...(known&&known[0]!==candidate?.[0]?[known]:[]),...pending.map(fromInbox),...(stored?[fromInbox(stored)]:[]),...(has(options,k)?options[k]:[])];
+    const seen=new Set();return entries.filter(entry=>{if(seen.has(entry[0]))return false;seen.add(entry[0]);return true;});
   };
   let dialog, active, pinnedCard=null, closeTimer=0, refreshTimer=0;
   const tags=(doc,name)=>doc?[...doc.getElementsByTagNameNS('*',name)]:[];
@@ -5189,10 +5227,10 @@ function tdVocabularyVisualReview(){
     if(zips.size>3)zips.delete(zips.keys().next().value);
     return job;
   }
-  async function scanVocabSlides(group,terms){
+  async function scanVocabSlides(group,terms,unit){
     if(typeof tdMediaFiles==='undefined')return;
     const subjects=group==='story'?['reading','writing']:group==='va'?['va']:['math'];
-    const wanted=group==='math' ? ['U5'] : group==='math6' ? ['U6'] : group==='va'?['U7','U6']:['U4','U3'];
+    const wanted=unit?[unit]:group==='math' ? ['U5'] : group==='math6' ? ['U6'] : group==='va'?['U7','U6']:['U4','U3'];
     const files=[...new Map(subjects.flatMap(tdMediaFiles.batchSources).filter(x=>x.upload&&x.id.startsWith('ss-')&&/^(pptx|ppsx|potx)$/.test(x.ext)&&wanted.includes(x.unit)).map(x=>[x.id,x])).values()];
     files.sort((a,b)=>wanted.indexOf(a.unit)-wanted.indexOf(b.unit));
     const set=new Set(terms);
@@ -5255,6 +5293,9 @@ function tdVocabularyVisualReview(){
     const url=hasChoice[0], prev=state()[word]||{}, next={...prev,[url]:status};
     if(status==='approved')for(const n of Object.keys(next))if(n!==url&&next[n]==='approved')next[n]='pending';
     if(safeSlide(hasChoice[4]))next.tdSlideSource=hasChoice[4];
+    const supplied=inboxBatch?.words.find(row=>row.key===word)?.choices.find(o=>o.image===url);
+    if(status==='approved'&&supplied)next.tdInboxApprovedPicture=supplied;
+    else if(next.tdInboxApprovedPicture&&(status==='approved'||next.tdInboxApprovedPicture.image===url))delete next.tdInboxApprovedPicture;
     data[decisionKey]={...state(),[word]:next};
     save();queue();return true;
   }
@@ -5284,15 +5325,17 @@ function tdVocabularyVisualReview(){
     img.addEventListener('load',show);host.prepend(img);if(img.complete)show();
   };
   function button(text,cl){const n=el('button',text,cl);n.type='button';return n;}
-  function openReview(){
-    if(document.querySelector('#kidView:not([hidden])'))return;
+  function openReview(batch=null){
+    if(document.querySelector('#kidView:not([hidden])'))return false;
+    inboxBatch=batch?.words?batch:null;
     if(!dialog){
       dialog=el('dialog',null,'td-vv-review');document.body.append(dialog);
       dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
+      dialog.addEventListener('close',()=>{if(!dialog.open)inboxBatch=null;});
     }
     const header=el('div',null,'td-vv-review-header');
     const close=button('Close','td-vv-neutral');close.onclick=()=>dialog.close();
-    const title=el('h2','Vocabulary Pictures');title.id='td-vv-review-title';
+    const title=el('h2',inboxBatch?inboxBatch.label+' · Vocabulary Pictures':'Vocabulary Pictures');title.id='td-vv-review-title';
     dialog.setAttribute('aria-labelledby',title.id);header.append(title,close);
     const main=el('div',null,'td-vv-review-body');
     main.append(el('p','Review web-sourced examples before Class View can show them. Only the picture you approve for a word appears. Approval can be undone.'));
@@ -5301,7 +5344,8 @@ function tdVocabularyVisualReview(){
     const units=el('div',null,'td-vv-math-units');units.setAttribute('role','group');units.setAttribute('aria-label','Math units');
     const subjectDefs=[['reading','Reading'],['writing','Writing'],['math','Math'],['va','VA Studies']];
     const mathDefs=[['math','Fraction Action'],['math6','Multiply, Divide, Conquer!']];
-    let activeSubject='math',mathUnit='math';
+    let activeSubject=inboxBatch?(inboxBatch.subject==='benchmark'?'reading':inboxBatch.subject):'math',mathUnit=inboxBatch?.unit==='U6'?'math6':'math';
+    if(inboxBatch)tabs.style.display='none';
     const selectedGroup=()=>activeSubject==='math'?mathUnit:activeSubject==='va'?'va':'story';
     const subjectButtons=subjectDefs.map(([id,name])=>{
       const b=button(name,'td-vv-subject-tab');b.id='td-vv-tab-'+id;b.setAttribute('role','tab');b.setAttribute('aria-controls','td-vv-subject-panel');tabs.append(b);
@@ -5382,10 +5426,10 @@ function tdVocabularyVisualReview(){
     const vaSeed=['union','west virginia','secession','slavery','underground railroad','civil war','confederacy','battle','raid','abolitionist','harpers ferry'];
     const vaListed=Array.from(document.querySelectorAll('#kvTicker .vt-set:first-of-type .vt-item')).filter(x=>x.querySelector('.vt-ico')?.textContent.replace(/\uFE0F/g,'').trim()==='🏛').map(x=>norm(x.querySelector('b')?.textContent||'')).filter(Boolean);
     const vaWords=[...new Set(vaListed.length?vaListed:vaSeed)];
-    const list=()=>{const group=selectedGroup();return group==='math'?words.slice(0,first):group==='math6'?math6:group==='va'?vaWords:words.slice(first);};
+    const list=()=>{if(inboxBatch)return inboxBatch.words.map(row=>row.key);const group=selectedGroup();return group==='math'?words.slice(0,first):group==='math6'?math6:group==='va'?vaWords:words.slice(first);};
     function tabState(){
       subjectButtons.forEach((b,i)=>{const on=subjectDefs[i][0]===activeSubject;b.tabIndex=on?0:-1;b.setAttribute('aria-selected',String(on));if(on)subjectPanel.setAttribute('aria-labelledby',b.id);});
-      units.hidden=activeSubject!=='math';
+      units.hidden=Boolean(inboxBatch)||activeSubject!=='math';
       mathButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(mathDefs[i][0]===mathUnit)));
     }
     function resetGroup(){cursor=0;alt=0;direction=0;reviewStatus.textContent='';tabState();draw();findSlides();}
@@ -5414,13 +5458,15 @@ function tdVocabularyVisualReview(){
       if(entry)row.dataset.optionKey=entry[0];
       if(direction)row.classList.add(direction>0?'td-vv-from-right':'td-vv-from-left');
       direction=0;
-      const heading=el('div',null,'td-vv-word-card-heading'),chip=el('small',null,'td-vv-badge'),word=el('h3',term,'td-vv-word-title');
+      const heading=el('div',null,'td-vv-word-card-heading'),chip=el('small',null,'td-vv-badge'),word=el('h3',inboxBatch?.words[cursor]?.word||term,'td-vv-word-title');
       function label(){
         const flags=candidates.map(entry=>status(term,entry)),review=flags.includes('approved')?'approved':flags.length&&flags.every(x=>x==='rejected')?'rejected':'pending';
         chip.textContent=!flags.length?'No picture yet':review==='approved'?'Approved':review==='rejected'?'Not approved':'Ready to review';
         chip.dataset.status=review;
       }
       word.tabIndex=-1;heading.append(word,chip);row.append(heading);label();
+      const definition=inboxBatch?.words[cursor]?.definition;
+      if(definition)row.append(el('p',definition,'td-vv-definition'));
       if(!entry){
         row.append(el('p','There’s no verified picture for this word yet. Unapproved images won’t appear in Class View.'));
         deck.replaceChildren(row);return;
@@ -5481,9 +5527,10 @@ function tdVocabularyVisualReview(){
     previous.onclick=()=>move(-1);next.onclick=()=>move(1);
     function findSlides(){
       const group=selectedGroup(), subject=activeSubject, words=list();looking.textContent='Checking uploaded slides…';
-      let job=slideJobs.get(group);
+      const unit=inboxBatch?.unit,jobKey=group+':'+(unit||'default');
+      let job=slideJobs.get(jobKey);
       if(!job){
-        job=scanVocabSlides(group,words).finally(()=>slideJobs.delete(group));slideJobs.set(group,job);
+        job=scanVocabSlides(group,words,unit).finally(()=>slideJobs.delete(jobKey));slideJobs.set(jobKey,job);
       }
       job.then(()=>{
         if(!dialog.open||!looking.isConnected||selectedGroup()!==group||activeSubject!==subject)return;
@@ -5497,13 +5544,18 @@ function tdVocabularyVisualReview(){
     dialog.replaceChildren(header,main);tabState();draw();
     if(!dialog.open)dialog.showModal();
     findSlides();
+    return true;
   }
+  window.tdVocabularyInboxReview=Object.freeze({
+    describe(body){const b=parseBatch(body);return b?{label:b.label,words:b.words.length,choices:b.words.reduce((n,w)=>n+w.choices.length,0)}:null;},
+    open(body){const b=parseBatch(body);return Boolean(b&&openReview(b));}
+  });
   function reviewMount(){
     const anchor=document.getElementById('td-subject-launch');
     if(anchor&&!document.getElementById('td-vocab-pictures')){
       const b=button('','tile td-vv-launch');b.id='td-vocab-pictures';b.style.setProperty('--tc','#a78bfa');
       const icon=el('span','🖼️','ti');icon.setAttribute('aria-hidden','true');b.append(icon,document.createTextNode('Vocabulary Pictures'));
-      b.addEventListener('click',openReview);anchor.after(b);
+      b.addEventListener('click',()=>openReview());anchor.after(b);
     }
   }
   const getTip=()=>{
@@ -6071,7 +6123,7 @@ document.addEventListener('keydown',e=>{
     '<p><cite>Fenway and Hattie</cite> by Victoria J. Coe · Finished · One City Reads</p></details>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+installClassNewsletter.toString()+')(() => typeof data === "undefined" ? null : data);</'+'script></body>');
   // The lock screen writes a fresh document; append the inbox after its teacher shell is in place.
-  if(!lite&&html.includes('</body>')) html=html.replace('</body>',()=>'<script>(()=>{const load=()=>{if(!document.querySelector("#deskUI > nav"))return;const s=document.createElement("script");s.src="td-teacher-inbox.js?v=20261219-5";document.body.append(s);};if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",load,{once:true});else load();})();</'+'script></body>');
+  if(!lite&&html.includes('</body>')) html=html.replace('</body>',()=>'<script>(()=>{const load=()=>{if(!document.querySelector("#deskUI > nav"))return;const s=document.createElement("script");s.src="td-teacher-inbox.js?v=20261219-6";document.body.append(s);};if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",load,{once:true});else load();})();</'+'script></body>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>'+tdSourceResourceCard.toString()+'\n'+tdAnchorIdeas.toString()+'\n('+tdSourceResourceCSS.toString()+')();\nconst tdMediaFiles=('+tdUnitVideoTools.toString()+')();tdMediaFiles.install();const tdChartFinder=('+tdSlideshowCharts.toString()+')(tdMediaFiles);tdChartFinder.install();('+tdAllSubjectMedia.toString()+')(tdMediaFiles,tdChartFinder);('+tdClassChartDock.toString()+')();</'+'script><style id="td-class-anchor-current">#kidView .td-class-anchor-chart{padding:.65em;margin:.55em 0 .65em;border:1px solid #b9a9de;border-radius:.75em;background:#f8f3ff;color:#302149} #kidView .td-class-anchor-chart h3{margin:.17em 0;font-size:1.2em;color:#302149} #kidView .td-class-anchor-chart p{margin:.23em 0} #kidView .td-class-anchor-date,#kidView .td-class-anchor-source,#kidView .td-class-anchor-reference{font-size:.82em} #kidView .td-class-anchor-date{font-weight:850} #kidView .td-class-anchor-reference{margin-top:.55em!important;color:#4d3e69} #kidView .td-class-anchor-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:.36em;margin:.42em 0} #kidView .td-class-anchor-steps div{border:1px solid #d9c8eb;border-radius:.56em;background:#fff1e4;padding:.38em .44em;line-height:1.23} #kidView .td-class-anchor-steps div:nth-child(2){background:#e7f4ff} #kidView .td-class-anchor-steps div:nth-child(3){background:#e7f6ec} #kidView .td-class-anchor-steps strong,#kidView .td-class-anchor-steps span{display:block}</style></body>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdInstallEnhancementGuides.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>tdManualNav.install();</'+'script></body>');
