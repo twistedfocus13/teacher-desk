@@ -938,11 +938,14 @@ html[data-theme] #kidView .mm-ex :is(.ex-subj,.ex-side){
 #kidView .mm-ex .td-stage-controls button{color:var(--ex-accent)}
 #kidView .mm-ex .td-pet-stage{background:linear-gradient(155deg,color-mix(in srgb,var(--ex-hero-a) 75%,var(--ex-card)),var(--ex-card));color:var(--ex-ink);border-color:var(--ex-line);box-shadow:inset 0 .1em .24em var(--ex-shadow)}
 #kidView .mm-ex .td-stage-foot{background:repeating-linear-gradient(0deg,color-mix(in srgb,var(--ex-hero-a) 50%,var(--ex-card)) 0 .65em,color-mix(in srgb,var(--ex-hero-b) 68%,var(--ex-card)) .65em .72em);border-color:var(--ex-line);box-shadow:inset 0 .12em .3em var(--ex-shadow)}
-#kidView .mm-ex .td-library-top{background:linear-gradient(135deg,color-mix(in srgb,var(--ex-hero-a) 72%,#fff),var(--ex-hero-b));border-color:#859aca;color:#172449;box-shadow:inset 0 1px #ffffffd0,0 .12em .16em #35436b42}
-#kidView .mm-ex .td-library-table-number{color:#24385c}
-#kidView .mm-ex .td-library-table::before,#kidView .mm-ex .td-library-table::after{background:#617bad;border-color:#425c8d}
-#kidView .mm-ex .td-library-seat-chair{background:linear-gradient(145deg,#9fadd4,#667bb0);border-color:#4a6596}
-#kidView .mm-ex .td-library-seat-chair::after{background:#617bac;border-color:#496295}
+/* Honey-oak desktops read clearly against the winter floor. Scale sprites from their seated feet. */
+#kidView .mm-ex .td-library-top{background:repeating-linear-gradient(105deg,#fff0 0 7px,#60300d12 8px 9px,#fff0 10px 14px),linear-gradient(135deg,#f7cd89,#cd884b 62%,#ae6434);border:2px solid #77401f;color:#321b12;box-shadow:inset 0 1px #ffe9b9,inset 0 -.15em #85451742,0 .17em .23em #56391f5c}
+#kidView .mm-ex .td-library-table-number{color:#3c2116}
+#kidView .mm-ex .td-library-table::before,#kidView .mm-ex .td-library-table::after{background:#9d5c34;border-color:#60371f}
+#kidView .mm-ex .td-library-seat-chair{background:linear-gradient(145deg,#b48453,#795238);border-color:#54341e}
+#kidView .mm-ex .td-library-seat-chair::after{background:#775039;border-color:#523520}
+#kidView .mm-ex .td-library-table .td-stage-pet{transform:scale(calc(var(--td-face,1) * 1.55),1.55);transform-origin:50% 90%;filter:drop-shadow(0 2px 1px #34203465) drop-shadow(0 0 1px #fff8)}
+@media(max-width:850px){#kidView .mm-ex .td-library-table .td-stage-pet{transform:scale(calc(var(--td-face,1) * 1.4),1.4)}}
 #kidView .mm-ex .td-stage-bubble{background:#f7f8ff;color:#172449;border-color:#8396bf}
 #kidView .mm-ex .td-stage-bubble::after{border-top-color:#8396bf}
 #kidView .mm-ex .td-stage-bubble.td-tip-up::after{border-top-color:transparent;border-bottom-color:#8396bf}
