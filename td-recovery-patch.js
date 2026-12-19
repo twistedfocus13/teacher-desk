@@ -3454,6 +3454,56 @@ function tdStartCoverQueue(){
   queue();
 }
 
+function tdLinkIxlSkills(){
+  const skills={"AML":[4,"The Constitution","https://www.ixl.com/social-studies/grade-4/the-constitution"],"LRA":[4,"The Bill of Rights","https://www.ixl.com/social-studies/grade-4/the-bill-of-rights"],"XZT":[4,"The Lewis and Clark Expedition","https://www.ixl.com/social-studies/grade-4/the-lewis-and-clark-expedition"],"EQR":[4,"The War of 1812: causes","https://www.ixl.com/social-studies/grade-4/the-war-of-1812-causes"],"LYJ":[4,"The War of 1812: events and effects","https://www.ixl.com/social-studies/grade-4/the-war-of-1812-events-and-effects"],"NUW":[5,"The Constitution","https://www.ixl.com/social-studies/grade-5/the-constitution"],"GQX":[5,"The Bill of Rights","https://www.ixl.com/social-studies/grade-5/the-bill-of-rights"],"AGU":[5,"Federal government","https://www.ixl.com/social-studies/grade-5/federal-government"],"DES":[5,"Checks and balances","https://www.ixl.com/social-studies/grade-5/checks-and-balances"],"Y8B":[5,"The Louisiana Purchase","https://www.ixl.com/social-studies/grade-5/the-louisiana-purchase"],"G7Z":[5,"The Lewis and Clark Expedition","https://www.ixl.com/social-studies/grade-5/the-lewis-and-clark-expedition"],"S2W":[5,"The War of 1812: causes","https://www.ixl.com/social-studies/grade-5/the-war-of-1812-causes"],"YNP":[5,"The War of 1812: events and effects","https://www.ixl.com/social-studies/grade-5/the-war-of-1812-events-and-effects"]};
+  const codePattern=/\b(?:AML|LRA|XZT|EQR|LYJ|NUW|GQX|AGU|DES|Y8B|G7Z|S2W|YNP)\b/;
+  const badges='span,b,strong,code,small';
+  const style=document.createElement('style');
+  style.textContent='.td-ixl-skill{cursor:pointer;text-decoration:underline;text-underline-offset:.12em}.td-ixl-skill:focus-visible{outline:2px solid #14532d;outline-offset:3px}.td-ixl-skill:hover{filter:brightness(.88)}';
+  document.head.append(style);
+  function link(badge){
+    if(!badge.isConnected||badge.closest('a,button,[contenteditable=true]')||badge.querySelector(badges))return;
+    const code=badge.textContent.trim(),skill=Object.prototype.hasOwnProperty.call(skills,code)?skills[code]:null;
+    if(!skill)return;
+    const [grade,title,href]=skill;
+    // Match the named skill near its badge as well as the code; never guess a destination.
+    const normalize=value=>value.replace(/\s+/g,' ').trim().toLowerCase();
+    let found=false;
+    for(let row=badge.parentElement,depth=0;row&&row!==document.body&&depth<4;row=row.parentElement,depth++){
+      const value=row.textContent;
+      if(value.length>1800)break;
+      const label=value.match(/^\s*IXL skills\s*\(Grade ([45])\)/i);
+      if(label&&Number(label[1])!==grade)return;
+      if(normalize(value).includes(normalize(title)))found=true;
+      if(label)break;
+    }
+    if(!found)return;
+    const a=document.createElement('a');
+    a.className=badge.className;
+    a.style.cssText=badge.style.cssText;
+    a.classList.add('td-ixl-skill');
+    a.href=href;a.target='_blank';a.rel='noopener noreferrer';
+    a.textContent=code;
+    a.title=title+' · IXL Grade '+grade;
+    a.setAttribute('aria-label',a.title+' · '+code+' (opens in a new tab)');
+    badge.replaceWith(a);
+  }
+  function scan(node){
+    if(!node||node.nodeType!==1||node.closest('script,style,textarea,article[contenteditable=true]')||!codePattern.test(node.textContent))return;
+    if(node.matches(badges))link(node);
+    for(const badge of node.querySelectorAll(badges))link(badge);
+  }
+  if(!document.body)return;
+  scan(document.body);
+  new MutationObserver(records=>{
+    const roots=new Set();
+    for(const mutation of records)for(const node of mutation.addedNodes){
+      if(node.nodeType===1&&!node.matches('a,script,style'))roots.add(node);
+      else if(node.nodeType===3&&codePattern.test(node.textContent))roots.add(node.parentElement);
+    }
+    for(const node of roots)scan(node);
+  }).observe(document.body,{childList:true,subtree:true});
+}
 function patchPage(html){
   const lite=typeof location!=='undefined'&&new URLSearchParams(location.search).get('board')==='lite';
   const replace=(s,a,b)=>{if(!s.includes(a))throw new Error('Teacher Desk recovery source mismatch: '+a.slice(0,70));return s.replace(a,b);};
@@ -3713,6 +3763,7 @@ document.addEventListener('keydown',e=>{
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>tdManualNav.install();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdResourceBook.toString()+')();('+tdDashboardSubjectLayout.toString()+')();('+tdMaterialsPrintTools.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>const tdFirstSlide=('+tdFirstSlidePreview.toString()+')();'+tdCoverPdf.toString()+';('+tdStartCoverQueue.toString()+')();</'+'script></body>');
+  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdLinkIxlSkills.toString()+')();</'+'script></body>');
   return html;
 }
 // Runs only inside the unlocked Teacher Desk view. Does not send or publish drafts.
