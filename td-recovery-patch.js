@@ -1110,6 +1110,24 @@ html[data-theme] #kidView .mm-ex .mm-trim{background:linear-gradient(90deg,#a4bb
 html[data-theme] #kidView .mm-ex .ex-subj,html[data-theme] #kidView .mm-ex .ex-side{background:linear-gradient(155deg,var(--td-face),#fff 72%);border:1px solid var(--td-edge);border-top:.27em solid var(--td-edge);border-radius:1em;box-shadow:inset 0 .13em 0 #ffffffc9,.18em .29em 0 var(--td-depth),.3em .52em .8em #0b142f87}
 #kidView .mm-ex .ex-grid .mm-th,#kidView .mm-ex .ex-side h2{font-weight:800}
 #kidView .mm-ex .ex-tkt textarea{background:#fff;border:1px solid var(--td-edge);box-shadow:inset 0 .13em .35em #17244919}
+
+/* Center the lenses and their directions in one winter signal housing. All four native steps still cycle. */
+#kidView .mm-ex .ex-tl{--td-signal-size:clamp(2.2em,min(6.7vh,5.2vw),3.85em);display:flex!important;flex-direction:column;align-items:stretch;justify-content:space-evenly;gap:.46em;padding:.62em .48em;box-sizing:border-box;position:relative;isolation:isolate;border:2px solid #8e9ed3;border-radius:1.28em;background:radial-gradient(ellipse at 25% 2%,#535579,transparent 52%),linear-gradient(160deg,#282e50,#171d37 80%);color:#f8fbff}
+#kidView .mm-ex .ex-tl::before{content:"";position:absolute;inset:.27em;border:1px solid #d5ddf647;border-radius:1.03em;z-index:-1;pointer-events:none;background:radial-gradient(circle at 14% 16%,#b6c9ed68 0 .085em,transparent .13em),radial-gradient(circle at 86% 31%,#e5e4ff69 0 .12em,transparent .17em),radial-gradient(circle at 13% 62%,#d2dcf36c 0 .09em,transparent .15em),radial-gradient(circle at 87% 82%,#dcecff71 0 .10em,transparent .14em)}
+#kidView .mm-ex .ex-tl::after{content:none}
+#kidView .mm-ex .ex-tl > *{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto;justify-items:center;align-content:center;gap:.24em;min-width:0;min-height:0;box-sizing:border-box;text-align:center;padding:0 .12em .12em;background:none;border:0}
+#kidView .mm-ex .ex-tl > :nth-child(1){--td-lens-base:#54354c;--td-lens-glint:#b96387}
+#kidView .mm-ex .ex-tl > :nth-child(2){--td-lens-base:#564936;--td-lens-glint:#b9974d}
+#kidView .mm-ex .ex-tl > :nth-child(3){--td-lens-base:#26493f;--td-lens-glint:#5aa58a}
+#kidView .mm-ex .ex-tl > :nth-child(4){--td-lens-base:#253f43;--td-lens-glint:#53948a}
+#kidView .mm-ex .ex-tl > * .ex-lamp{box-sizing:border-box;width:var(--td-signal-size)!important;height:var(--td-signal-size)!important;margin:0!important;grid-area:auto!important;align-self:center;justify-self:center;border-radius:50%;position:relative;left:auto;right:auto;top:auto;bottom:auto;display:grid;place-items:center;border:2px solid #a9b6dc88}
+#kidView .mm-ex .ex-tl > :not(.td-lamp-on) .ex-lamp{background:radial-gradient(ellipse at 36% 28%,var(--td-lens-glint),transparent 48%),var(--td-lens-base);box-shadow:inset 0 -.27em .35em #111731a0}
+#kidView .mm-ex .ex-tl .ex-words{grid-area:auto!important;position:static;text-align:center;min-width:0;margin:0;max-width:100%;color:#e6eaff;line-height:1.13}
+#kidView .mm-ex .ex-tl .ex-words b{display:block;font-weight:850;color:#f3f6ff}
+#kidView .mm-ex .ex-tl .ex-words small{font-size:.76em;color:#d0daf5;line-height:1.14}
+#kidView .mm-ex .ex-tl .ex-words a{color:#c2dcff}
+#kidView .mm-ex .ex-tl .td-lamp-on .ex-words b{color:#fff9d4}
+@media(max-height:600px){#kidView .mm-ex .ex-tl{--td-signal-size:clamp(1.75em,5.4vh,2.7em);gap:.24em;padding:.45em .36em}#kidView .mm-ex .ex-tl > *{gap:.1em}}
 #kidView .mm-ex .ex-tl{box-shadow:inset 0 .2em .6em #090f26aa,0 .17em 0 #ffffffa1}
 #kidView .mm-ex .ex-dlist li{box-shadow:0 .13em 0 #448d7344,inset 0 .06em 0 #fff}
 #mmView .mm-ex .td-ac-launch{box-shadow:0 .13em 0 #694eb094}
@@ -1376,9 +1394,15 @@ function tdPetStageTools(){
   function mount(){
     const kid=document.getElementById('kidView');
     const next=kid&&!kid.hidden?kid.querySelector('#mmView:not([hidden]) .mm-ex .ex-done'):null;
-    if(next===panel)return;
-    stop();release();panel=next;stage=null;cards=[];options=[];
+    if(next===panel&&(!next||stage?.isConnected))return;
+    stop();release();
+    if(panel){
+      for(const el of panel.querySelectorAll(':scope > .td-stage-controls, :scope > .td-pet-stage'))el.remove();
+      const oldList=panel.querySelector('.ex-dlist');if(oldList)oldList.hidden=false;
+    }
+    panel=next;stage=null;cards=[];options=[];
     if(!next)return;
+    for(const el of next.querySelectorAll(':scope > .td-stage-controls, :scope > .td-pet-stage'))el.remove();
     list=next.querySelector('.ex-dlist');if(!list||!list.children.length)return;
     options=[...list.children].map(li=>({icon:li.querySelector('.ex-ico')?.textContent||'✦',title:li.querySelector('b')?.textContent||'',note:li.querySelector('small')?.textContent||''}));
     const controls=document.createElement('div');controls.className='td-stage-controls';
