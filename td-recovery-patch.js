@@ -201,10 +201,10 @@ html:is([data-theme=night],[data-theme=dark]) #kidView .kv-wkcard .wk-day:nth-ch
  border:1px solid var(--td-day-edge);border-radius:999px;padding:.13em .36em;line-height:1
 }
 #kidView .kv-wkcard .td-week-lunch{
- background:var(--td-week-btn)!important;border-color:var(--td-day-edge)!important;color:var(--td-week-ink);
- border-radius:.56em;box-shadow:inset 2px 0 var(--td-day-strong);padding:.27em .4em .27em .51em;font-size:.79em
+ background:var(--td-week-btn)!important;border-color:var(--td-day-edge)!important;
+ border-radius:.56em;box-shadow:inset 2px 0 var(--td-day-strong);padding:.27em .4em .27em .51em
 }
-#kidView .kv-wkcard .td-week-lunch>b{color:var(--td-week-muted);font-weight:850}
+html:is([data-theme=night],[data-theme=dark]) #kidView .kv-wkcard .td-week-lunch{color:var(--td-week-ink)}
 #kidView .kv-wkcard .wk-list>li{border-color:var(--td-day-edge);color:var(--td-week-ink)}
 #kidView .kv-wkcard .wk-list :is(.wk-letter,.wk-off){color:var(--td-week-muted);font-weight:840}
 #kidView .kv-wkcard .wk-note,#kidView .kv-wkcard .wk-wx{color:var(--td-week-muted)}
