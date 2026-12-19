@@ -148,6 +148,67 @@ html:is([data-theme=night],[data-theme=dark]) #kidView{--td-nav-ink:#f3f2ff;--td
 #td-week-details button{color:#243457;background:#fff;border:1px solid #a5add0;border-radius:.4em;padding:.32em .58em;cursor:pointer}
 @media(max-width:720px){#kidView .kv-wkcard .wk-grid{grid-template-columns:repeat(3,minmax(0,1fr))}#kidView .kv-wkcard .wk-head{grid-template-columns:1fr}}
 @media(max-width:420px){#kidView .kv-wkcard .wk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#kidView .kv-wkcard .wk-form{font-size:.68em}}
+/* Week: same frosted pastels, navy type and soft seasonal art as the class boards. */
+#kidView .kv-wkcard,#td-week-details{
+ --td-week-ink:#182e54;--td-week-muted:#465c80;--td-week-edge:#b7c7e3;
+ --td-week-glass:#f4f2ff;--td-week-paper:#fbfdff;--td-week-btn:#f8fbff;--td-week-active:#62539c;
+ --td-week-flakes:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22120%22%20height%3D%2296%22%20viewBox%3D%220%200%20120%2096%22%20fill%3D%22none%22%3E%3Cg%20stroke%3D%22%237089bf%22%20stroke-opacity%3D%22.19%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M17%209v15m-6-11%2012%207m0-7-12%207m77%2041v18m-8-13%2016%209m0-9-16%209%22%2F%3E%3Cpath%20d%3D%22M58%2031v9m-4-7%208%205m0-5-8%205%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%239682c1%22%20fill-opacity%3D%22.17%22%3E%3Ccircle%20cx%3D%2242%22%20cy%3D%2273%22%20r%3D%222%22%2F%3E%3Ccircle%20cx%3D%22103%22%20cy%3D%2226%22%20r%3D%221.7%22%2F%3E%3Ccircle%20cx%3D%2217%22%20cy%3D%2266%22%20r%3D%221.3%22%2F%3E%3Ccircle%20cx%3D%22113%22%20cy%3D%2280%22%20r%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+}
+html[data-theme=winter] #kidView .kv-wkcard{--td-week-glass:#e8f1ff;--td-week-paper:#f9fbff;--td-week-edge:#bbcee8}
+html[data-theme=fall] :is(#kidView .kv-wkcard,#td-week-details){--td-week-glass:#fff2de;--td-week-paper:#fffaf1;--td-week-edge:#dfc7a7;--td-week-ink:#422b22;--td-week-muted:#644637;--td-week-btn:#fff9ee;--td-week-active:#8d532e;--td-week-flakes:none}
+html[data-theme=ocean] :is(#kidView .kv-wkcard,#td-week-details){--td-week-glass:#dff3ff;--td-week-paper:#f7fdff;--td-week-edge:#a4cadf;--td-week-active:#306d91}
+html:is([data-theme=night],[data-theme=dark]) :is(#kidView .kv-wkcard,#td-week-details){--td-week-glass:#253354;--td-week-paper:#192746;--td-week-edge:#52638a;--td-week-ink:#f0f4ff;--td-week-muted:#c9d5ef;--td-week-btn:#2d3b60;--td-week-active:#cebcff}
+#kidView .kv-wkcard{
+ color:var(--td-week-ink);border-color:var(--td-week-edge)!important;
+ background:linear-gradient(145deg,var(--td-week-glass),var(--td-week-paper) 56%)!important;
+ box-shadow:inset 0 1px 0 #fff8,0 .2em .65em #36518224;
+}
+#kidView .kv-wkcard>h2{color:var(--td-week-ink);font-weight:880;letter-spacing:.01em}
+#kidView .kv-wkcard .wk-title{
+ color:var(--td-week-ink);padding:.23em .62em;border:1px solid var(--td-week-edge);
+ border-radius:999px;background:var(--td-week-glass);font-weight:800
+}
+#kidView .kv-wkcard .wk-nav button,#kidView .kv-wkcard .wk-form :is(button,input,select),#kidView .kv-wkcard .td-week-more,#td-week-details button{
+ background:var(--td-week-btn)!important;color:var(--td-week-ink)!important;border:1px solid var(--td-week-edge)!important;
+ border-radius:.62em;box-shadow:inset 0 1px 0 #ffffff47;
+}
+#kidView .kv-wkcard .wk-nav [data-wk-go="0"]{background:var(--td-week-glass)!important}
+#kidView .kv-wkcard button:focus-visible,#td-week-details button:focus-visible{outline:2px solid var(--td-week-active);outline-offset:1px}
+#kidView .kv-wkcard .wk-day{--td-day-tint:#f0e7ff;--td-day-strong:#9c84c7;--td-day-edge:#cebee9;
+ border:1px solid var(--td-day-edge)!important;border-radius:.85em;
+ background:var(--td-week-flakes) repeat,linear-gradient(160deg,var(--td-day-tint) 0%,var(--td-week-paper) 52%)!important;
+ box-shadow:0 .12em .32em #45659b20;isolation:isolate
+}
+#kidView .kv-wkcard .wk-day:nth-child(1){--td-day-tint:#fae8f0;--td-day-strong:#d397ac;--td-day-edge:#e4bfd0}
+#kidView .kv-wkcard .wk-day:nth-child(2){--td-day-tint:#fff1d5;--td-day-strong:#d2a457;--td-day-edge:#e4c99a}
+#kidView .kv-wkcard .wk-day:nth-child(3){--td-day-tint:#e1f5eb;--td-day-strong:#6caf9d;--td-day-edge:#acd4c7}
+#kidView .kv-wkcard .wk-day:nth-child(4){--td-day-tint:#e2effd;--td-day-strong:#7fa7d2;--td-day-edge:#b5cde7}
+html:is([data-theme=night],[data-theme=dark]) #kidView .kv-wkcard .wk-day{--td-day-tint:#342b4f;--td-day-strong:#a990d2;--td-day-edge:#655784}
+html:is([data-theme=night],[data-theme=dark]) #kidView .kv-wkcard .wk-day:nth-child(1){--td-day-tint:#473346;--td-day-strong:#ce91b1;--td-day-edge:#795c77}
+html:is([data-theme=night],[data-theme=dark]) #kidView .kv-wkcard .wk-day:nth-child(2){--td-day-tint:#463d38;--td-day-strong:#c9a668;--td-day-edge:#7c6952}
+html:is([data-theme=night],[data-theme=dark]) #kidView .kv-wkcard .wk-day:nth-child(3){--td-day-tint:#203f43;--td-day-strong:#7dbeb0;--td-day-edge:#436f71}
+html:is([data-theme=night],[data-theme=dark]) #kidView .kv-wkcard .wk-day:nth-child(4){--td-day-tint:#233857;--td-day-strong:#85aee0;--td-day-edge:#4c6692}
+#kidView .kv-wkcard .wk-day.closed{--td-day-tint:var(--td-week-glass);--td-day-edge:var(--td-week-edge);opacity:1}
+#kidView .kv-wkcard .wk-day.today{border-color:var(--td-week-active)!important;box-shadow:inset 0 0 0 1px var(--td-week-active),0 .17em .37em #4c528b38}
+#kidView .kv-wkcard .wk-head{
+ background:linear-gradient(105deg,var(--td-day-tint),var(--td-week-paper))!important;
+ border-bottom:1px solid var(--td-day-edge);box-shadow:inset 0 3px var(--td-day-strong);
+ color:var(--td-week-ink);padding-top:.44em
+}
+#kidView .kv-wkcard .wk-head>b{font-weight:850}
+#kidView .kv-wkcard .wk-date{
+ color:var(--td-week-muted);opacity:1;background:var(--td-week-paper);
+ border:1px solid var(--td-day-edge);border-radius:999px;padding:.13em .36em;line-height:1
+}
+#kidView .kv-wkcard .td-week-lunch{
+ background:var(--td-week-btn)!important;border-color:var(--td-day-edge)!important;color:var(--td-week-ink);
+ border-radius:.56em;box-shadow:inset 2px 0 var(--td-day-strong);padding:.27em .4em .27em .51em;font-size:.79em
+}
+#kidView .kv-wkcard .td-week-lunch>b{color:var(--td-week-muted);font-weight:850}
+#kidView .kv-wkcard .wk-list>li{border-color:var(--td-day-edge);color:var(--td-week-ink)}
+#kidView .kv-wkcard .wk-list :is(.wk-letter,.wk-off){color:var(--td-week-muted);font-weight:840}
+#kidView .kv-wkcard .wk-note,#kidView .kv-wkcard .wk-wx{color:var(--td-week-muted)}
+#td-week-details{background:linear-gradient(160deg,var(--td-week-glass),var(--td-week-paper))!important;color:var(--td-week-ink)!important;border-color:var(--td-week-edge);box-shadow:0 1em 2.8em #1a284960}
 #kidView .kv-today:not(:has(> .kv-c-lemon.kv-span2)){grid-template-areas:"wx day spec lunch" "word day quote quote"}
 body > .hk-cam{top:var(--td-ticker-edge,0px)}
 body > .hk-cam .hk-cam-say{position:relative;z-index:2;box-sizing:border-box}
