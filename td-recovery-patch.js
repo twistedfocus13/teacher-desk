@@ -4036,6 +4036,7 @@ function tdDashboardSubjectLayout(){
 @media screen{
  html:not(.calm) body > main > #weekCard{grid-area:3 / 1 / auto / -1!important;order:0!important}
  html:not(.calm) body > main > #tileCard{grid-area:4 / 1 / auto / -1!important;order:0!important}
+ body:not(.dplanning) > main > #tileCard{display:none!important}
 }
 @media screen and (min-width:1051px){
  html:not(.calm) body:not(.dplanning) > main > #schedCard{grid-area:2 / 1 / auto / 3}
