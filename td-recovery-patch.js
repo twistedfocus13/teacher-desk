@@ -3682,43 +3682,40 @@ function tdVAUnitSections(){
 }
 
 function tdLinkIxlSkills(){
-  const skills={"AML":[4,"The Constitution","https://www.ixl.com/social-studies/grade-4/the-constitution"],"LRA":[4,"The Bill of Rights","https://www.ixl.com/social-studies/grade-4/the-bill-of-rights"],"XZT":[4,"The Lewis and Clark Expedition","https://www.ixl.com/social-studies/grade-4/the-lewis-and-clark-expedition"],"EQR":[4,"The War of 1812: causes","https://www.ixl.com/social-studies/grade-4/the-war-of-1812-causes"],"LYJ":[4,"The War of 1812: events and effects","https://www.ixl.com/social-studies/grade-4/the-war-of-1812-events-and-effects"],"NUW":[5,"The Constitution","https://www.ixl.com/social-studies/grade-5/the-constitution"],"GQX":[5,"The Bill of Rights","https://www.ixl.com/social-studies/grade-5/the-bill-of-rights"],"AGU":[5,"Federal government","https://www.ixl.com/social-studies/grade-5/federal-government"],"DES":[5,"Checks and balances","https://www.ixl.com/social-studies/grade-5/checks-and-balances"],"Y8B":[5,"The Louisiana Purchase","https://www.ixl.com/social-studies/grade-5/the-louisiana-purchase"],"G7Z":[5,"The Lewis and Clark Expedition","https://www.ixl.com/social-studies/grade-5/the-lewis-and-clark-expedition"],"S2W":[5,"The War of 1812: causes","https://www.ixl.com/social-studies/grade-5/the-war-of-1812-causes"],"YNP":[5,"The War of 1812: events and effects","https://www.ixl.com/social-studies/grade-5/the-war-of-1812-events-and-effects"]};
-  const codePattern=/\b(?:AML|LRA|XZT|EQR|LYJ|NUW|GQX|AGU|DES|Y8B|G7Z|S2W|YNP)\b/;
-  const badges='span,b,strong,code,small';
+  const direct={"AML":"https://www.ixl.com/social-studies/grade-4/the-constitution","LRA":"https://www.ixl.com/social-studies/grade-4/the-bill-of-rights","XZT":"https://www.ixl.com/social-studies/grade-4/the-lewis-and-clark-expedition","EQR":"https://www.ixl.com/social-studies/grade-4/the-war-of-1812-causes","LYJ":"https://www.ixl.com/social-studies/grade-4/the-war-of-1812-events-and-effects","NUW":"https://www.ixl.com/social-studies/grade-5/the-constitution","GQX":"https://www.ixl.com/social-studies/grade-5/the-bill-of-rights","AGU":"https://www.ixl.com/social-studies/grade-5/federal-government","DES":"https://www.ixl.com/social-studies/grade-5/checks-and-balances","Y8B":"https://www.ixl.com/social-studies/grade-5/the-louisiana-purchase","G7Z":"https://www.ixl.com/social-studies/grade-5/the-lewis-and-clark-expedition","S2W":"https://www.ixl.com/social-studies/grade-5/the-war-of-1812-causes","YNP":"https://www.ixl.com/social-studies/grade-5/the-war-of-1812-events-and-effects","EBK":"https://www.ixl.com/ela/grade-4/identify-the-narrative-point-of-view","J9E":"https://www.ixl.com/ela/grade-4/to-be-use-the-correct-form","8J3":"https://www.ixl.com/math/grade-4/multiply-unit-fractions-by-whole-numbers-using-models"};
+  const codePattern=/^[A-Z0-9]{3}$/;
+  const areas='.ixl-list,.ixl-sug,.ixl-day,.va-ixl,.td-va-ixl4,.td-va-ixl5,.ixl-sets';
+  const candidates=areas.split(',').flatMap(x=>[x+' code',x+' .ixl-code',x+' .skill-code']).join(',')
+    +',#vwUnits dd code,#vwUnits dd .ixl-code';
   const style=document.createElement('style');
-  style.textContent='a.td-ixl-skill,a.td-ixl-skill:visited{display:inline-block;vertical-align:baseline;cursor:pointer;border-radius:999px;background:#15803d!important;color:#fff!important;padding:.015rem .26rem;font:750 .70rem/1.17 system-ui,sans-serif;letter-spacing:.025em;text-decoration:none!important;white-space:nowrap}a.td-ixl-skill:focus-visible{outline:2px solid #14532d;outline-offset:2px}a.td-ixl-skill:hover{background:#166534!important}';
+  style.textContent='a.td-ixl-skill,a.td-ixl-skill:visited{display:inline-block;vertical-align:baseline;cursor:pointer;border-radius:999px;background:#15803d!important;color:#fff!important;padding:.015rem .26rem;font:750 .70rem/1.17 system-ui,sans-serif;letter-spacing:.025em;text-decoration:none!important;white-space:nowrap}a.td-ixl-skill:focus-visible{outline:2px solid #14532d;outline-offset:2px}a.td-ixl-skill:hover{background:#166534!important}'+
+    'a.td-ixl-skill>code,a.td-ixl-skill>.ixl-code,a.td-ixl-skill>.skill-code{background:transparent!important;color:inherit!important;padding:0!important;font:inherit!important;text-decoration:none!important}';
   document.head.append(style);
+  function denoted(badge){
+    if(badge.closest(areas))return true;
+    const def=badge.closest('#vwUnits dd');
+    return !!def&&/^IXL skills\b/i.test(def.previousElementSibling?.textContent.trim()||'');
+  }
   function link(badge){
-    if(!badge.isConnected||badge.closest('a,button,[contenteditable=true]')||badge.querySelector(badges))return;
-    const code=badge.textContent.trim(),skill=Object.prototype.hasOwnProperty.call(skills,code)?skills[code]:null;
-    if(!skill)return;
-    const [grade,title,href]=skill;
-    // Match the named skill near its badge as well as the code; never guess a destination.
-    const normalize=value=>value.replace(/\s+/g,' ').trim().toLowerCase();
-    let found=false;
-    for(let row=badge.parentElement,depth=0;row&&row!==document.body&&depth<4;row=row.parentElement,depth++){
-      const value=row.textContent;
-      if(value.length>1800)break;
-      const label=value.match(/^\s*IXL skills\s*\(Grade ([45])\)/i);
-      if(label&&Number(label[1])!==grade)return;
-      if(normalize(value).includes(normalize(title)))found=true;
-      if(label)break;
-    }
-    if(!found)return;
+    const code=badge.textContent.trim();
+    if(!badge.isConnected||!codePattern.test(code)||!/^[A-Z0-9]*[A-Z]/.test(code)||!denoted(badge)||
+      badge.closest('a,button,[contenteditable=true]')||badge.querySelector('a,button'))return;
     const a=document.createElement('a');
-    a.className=badge.className;
-    a.style.cssText=badge.style.cssText;
-    a.classList.add('td-ixl-skill');
-    a.href=href;a.target='_blank';a.rel='noopener noreferrer';
-    a.textContent=code;
-    a.title=title+' · IXL Grade '+grade;
-    a.setAttribute('aria-label',a.title+' · '+code+' (opens in a new tab)');
-    badge.replaceWith(a);
+    a.className='td-ixl-skill';
+    // IXL's public code search resolves unique results directly; otherwise it displays the exact ID match.
+    a.href=direct[code]||('https://www.ixl.com/search?q='+encodeURIComponent(code));
+    a.target='_blank';a.rel='noopener noreferrer';
+    const first=badge.previousSibling;
+    const topic=first?.textContent?.trim().replace(/^·\s*/,'').slice(0,100);
+    const label='Open '+(topic&&topic.length>3?topic+' · ':'')+'IXL skill '+code;
+    a.title=label;
+    a.setAttribute('aria-label',label+' (opens in a new tab)');
+    badge.replaceWith(a);a.append(badge);
   }
   function scan(node){
-    if(!node||node.nodeType!==1||node.closest('script,style,textarea,article[contenteditable=true]')||!codePattern.test(node.textContent))return;
-    if(node.matches(badges))link(node);
-    for(const badge of node.querySelectorAll(badges))link(badge);
+    if(!node||node.nodeType!==1||!node.isConnected||node.closest('script,style,textarea,a'))return;
+    if(node.matches(candidates))link(node);
+    for(const badge of node.querySelectorAll(candidates))link(badge);
   }
   if(!document.body)return;
   scan(document.body);
@@ -3726,11 +3723,11 @@ function tdLinkIxlSkills(){
     const roots=new Set();
     for(const mutation of records)for(const node of mutation.addedNodes){
       if(node.nodeType===1&&!node.matches('a,script,style'))roots.add(node);
-      else if(node.nodeType===3&&codePattern.test(node.textContent))roots.add(node.parentElement);
     }
     for(const node of roots)scan(node);
   }).observe(document.body,{childList:true,subtree:true});
 }
+
 function patchPage(html){
   const lite=typeof location!=='undefined'&&new URLSearchParams(location.search).get('board')==='lite';
   const replace=(s,a,b)=>{if(!s.includes(a))throw new Error('Teacher Desk recovery source mismatch: '+a.slice(0,70));return s.replace(a,b);};
