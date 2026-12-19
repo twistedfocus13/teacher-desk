@@ -3999,6 +3999,28 @@ function tdHabitatGlass(){
     const exact=matches.filter(m=>m.exact);if(exact.length===1)return exact[0];
     return matches.length===1?matches[0]:null;
   }
+  if(new URLSearchParams(location.search).get('tdStarAudit')==='1'){
+    const show=()=>{
+      const describe=x=>x&&typeof x==='object'?Object.fromEntries(Object.keys(x).filter(k=>/date|time|hatch|born|created|at$|since|star|round|earned|log|history|award|id$/i.test(k)).map(k=>{
+        const v=x[k];return [k,v&&typeof v==='object'?{keys:Object.keys(v).slice(0,12),length:Array.isArray(v)?v.length:undefined}:typeof v==='number'||typeof v==='boolean'||typeof v==='string'&&/^[\w: .+\-TZ/]{1,45}$/.test(v)?v:typeof v];
+      })):{};
+      const rows=native()||[], current=typeof pet==='function'?pet():null;
+      const d=typeof data==='object'&&data?data:{};
+      const related={};
+      for(const k of Object.keys(d).filter(k=>/star|jar|pet|zoo|todo|task|award/i.test(k))){
+        const v=d[k];
+        if(Array.isArray(v)){
+          const found=v.filter(x=>/give the class dojo points\s*\(star|\bstar jar\b/i.test(String(x?.text??x?.title??x?.name??x?.label??'')));
+          related[k]={count:v.length,rowKeys:Object.keys(v.find(x=>x&&typeof x==='object')||{}),starEntries:found.slice(0,30).map(describe)};
+        }else if(v&&typeof v==='object')related[k]={keys:Object.keys(v).slice(0,35),record:describe(v)};
+      }
+      const panel=make('details',null,'td-star-audit');panel.open=true;
+      const summary=make('summary','Star and hatch record check'), pre=make('pre');
+      pre.textContent=JSON.stringify({pets:rows.slice(0,18).map(p=>({kind:p.kind,keys:Object.keys(p),times:describe(p)})),active:current?{fields:Object.keys(current),times:describe(current)}:null,related},null,2);
+      panel.append(summary,pre);document.body.append(panel);
+    };
+    setTimeout(show,700);
+  }
   const EMPTY='No habitat recorded';
   function rooms(hab){
     const out=new Map();
