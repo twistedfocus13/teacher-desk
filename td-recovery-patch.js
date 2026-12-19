@@ -603,6 +603,81 @@ function tdClassroomTools(){
       revise(slot,/(?:E\s*-\s*Day\s*·\s*🎨\s*Specials|No Related Arts today|No specials today|🎨\s*Specials(?: \(Related Arts\))?|Specials \(Related Arts\)|Related Arts|Specials)/i,'📣 Town Hall Assembly');
     }
   }
+  const vocabSource={reading:'📖',writing:'✍',math:'🧮',va:'🏛'};
+  let vocabSet=null,vocabID=0,vocabCache={};
+  function wordsFromTicker(kid){
+    const set=kid.querySelector('#kvTicker .vt-set');
+    if(vocabSet===set)return;
+    vocabSet=set;vocabID++;
+    vocabCache=Object.fromEntries(Object.keys(vocabSource).map(k=>[k,[]]));
+    for(const item of set?.querySelectorAll('.vt-item')||[]){
+      const icon=item.querySelector('.vt-ico')?.textContent.replace(/\uFE0F/g,'').trim();
+      const k=Object.keys(vocabSource).find(x=>vocabSource[x]===icon), word=item.querySelector('b')?.textContent.trim(), def=item.querySelector('i')?.textContent.trim();
+      if(k&&word&&def&&!vocabCache[k].some(x=>x[0].toLowerCase()===word.toLowerCase()))vocabCache[k].push([word,def]);
+    }
+  }
+  function exitVocabulary(kid,subs,want){
+    wordsFromTicker(kid);
+    function el(tag,txt,cl){const n=document.createElement(tag);if(txt)n.textContent=txt;if(cl)n.className=cl;return n;}
+    for(const card of subs.children){
+      const k=card.querySelector('[data-mm-go]')?.getAttribute('data-mm-go');
+      if(!vocabSource[k])continue;
+      const host=card.querySelector('.ex-tkt')||card;
+      let panel=host.querySelector(':scope > .td-ex-vocab');
+      if(!panel){
+        panel=el('details',null,'td-ex-vocab');const summary=el('summary','Vocabulary','td-ex-vocab-toggle');
+        summary.append(el('small',null,'td-ex-vocab-count'));
+        const area=el('div',null,'kv-vocab td-ex-vocab-words');
+        panel.append(summary,area);host.append(panel);
+        panel.addEventListener('toggle',()=>{if(typeof exFit==='function')try{exFit();}catch(_){}});
+      }
+      const rows=vocabCache[k]||[];
+      if(panel.dataset.vocabID!==String(vocabID)){
+        panel.dataset.vocabID=String(vocabID);
+        const area=panel.querySelector('.td-ex-vocab-words'), list=el('ul',null,'kv-vlist');
+        for(const [word,def] of rows){
+          const li=el('li');li.append(el('b',word),el('span',def));list.append(li);
+        }
+        area.replaceChildren(rows.length?list:el('p','No vocabulary is listed for this subject on the board yet.'));
+        panel.querySelector('.td-ex-vocab-count').textContent=rows.length?String(rows.length)+' words':'';
+      }
+      const on=want===k;
+      if(panel.dataset.tdScheduled!==String(on)){panel.dataset.tdScheduled=String(on);panel.open=on;}
+    }
+  }
+  function timeText(min){
+    const h=Math.floor(min/60),m=min%60;
+    return (h%12||12)+':'+String(m).padStart(2,'0')+(h>=12?' PM':' AM');
+  }
+  function exitTimeControl(subs,t){
+    const bar=subs.closest('.mm-ex')?.querySelector('.mm-banner');if(!bar)return;
+    let control=bar.querySelector('.td-ex-time-control');
+    if(!control){
+      const el=(tag,txt,cl)=>{const n=document.createElement(tag);if(txt)n.textContent=txt;if(cl)n.className=cl;return n;};
+      control=el('details',null,'td-ex-time-control');const caption=el('summary','Preview time','td-ex-time-button');
+      const form=el('form',null,'td-ex-time-form'),label=el('label','Preview a class time (Eastern)'),input=el('input');
+      input.type='time';input.required=true;input.step='60';label.append(input);
+      const row=el('div',null,'td-ex-time-actions'),submit=el('button','Preview'),now=el('button','Live time');
+      submit.type='submit';now.type='button';row.append(submit,now);
+      form.append(label,row,el('small','Changes the board preview only. It does not start timers or change the schedule.'));
+      control.append(caption,form);
+      const apply=value=>{
+        const url=new URL(location.href);if(value)url.searchParams.set('tdtime',value);else url.searchParams.delete('tdtime');
+        history.replaceState(history.state,'',url.href);control.open=false;tick();
+      };
+      form.onsubmit=e=>{e.preventDefault();if(/^\d{2}:\d{2}$/.test(input.value))apply(input.value);};
+      now.onclick=()=>apply('');
+      control.addEventListener('toggle',()=>{if(control.open){
+        const current=fakeMin()??read().min;
+        input.value=String(Math.floor(current/60)).padStart(2,'0')+':'+String(current%60).padStart(2,'0');input.focus();
+      }});
+      const back=bar.querySelector('.mm-back');if(back)back.before(control);else bar.append(control);
+    }
+    const selected=fakeMin(),cap=control.querySelector('summary');
+    const text=selected===null?'Preview time':'Preview · '+timeText(selected);
+    if(cap.textContent!==text)cap.textContent=text;
+    control.dataset.preview=String(selected!==null);
+  }
   function tick(){
     const root=document.querySelector('#kidView:not([hidden])');
     if(document.hidden){signalStart=null;jarMotion.sync(null);return;}
@@ -612,7 +687,9 @@ function tdClassroomTools(){
     syncMorning(root,t);
     if(!tdLiteBoard)jarMotion.sync(root);
     for(const clock of root.querySelectorAll('[data-td-class-clock]')){
-      if(clock.textContent!==t.time){clock.textContent=t.time;clock.dateTime=t.iso;}
+      const vt=clock.closest('.mm-ex')?fakeMin():null;
+      const val=vt===null?t.time:'Preview · '+timeText(vt)+' ET';
+      if(clock.textContent!==val){clock.textContent=val;if(vt===null)clock.dateTime=t.iso;else clock.removeAttribute('datetime');}
     }
     const light=root.querySelector('#mmView:not([hidden]) .ex-tl');
     if(light){
@@ -633,6 +710,8 @@ function tdClassroomTools(){
     if(subs){
       const want=focusSubj(t);
       lessonPoster.sync(subs,t,want);
+      exitVocabulary(root,subs,want);
+      exitTimeControl(subs,t);
       syncWatermarks(subs);
       if(subs.dataset.tdFocus!==want){
         subs.dataset.tdFocus=want;subs.classList.toggle('td-focus',!!want);
@@ -650,11 +729,13 @@ function tdClassroomTools(){
     const v=new URLSearchParams(location.search).get('tdtime');if(!v)return null;
     const m=/^(\d{1,2}):?(\d{2})\s*(am|pm)?$/i.exec(v.trim());if(!m)return null;
     let h=+m[1];const ap=(m[3]||'').toLowerCase();
-    if(ap==='pm'&&h<12)h+=12;if(ap==='am'&&h===12)h=0;if(!ap&&h>=1&&h<=6)h+=12;
-    return h*60+(+m[2]);
+    const tickMin=+m[2];if(tickMin>59||h>23||ap&&(h<1||h>12))return null;
+    if(ap==='pm'&&h<12)h+=12;if(ap==='am'&&h===12)h=0;if(!ap&&m[1].length===1&&h>=1&&h<=6)h+=12;
+    return h*60+tickMin;
   }
   function focusSubj(t){
     if(typeof SCHEDULE==='undefined')return '';
+    if(typeof CAL!=='undefined'&&CAL[t.k]?.kind==='closed')return '';
     const fake=fakeMin();let min=t.min;
     if(fake!==null)min=fake;else if(!t.live||t.dow===0||t.dow===6)return '';
     const mins=x=>{const n=String(x||'').split(':').map(Number);return n[0]*60+n[1];};
@@ -761,6 +842,25 @@ html.mm-tall #mmView .td-mm-meeting:has(.td-mm-before) .mm-grid{grid-template-ro
 @keyframes tdArrowBlink{0%{background:#123a25;box-shadow:inset 0 0 0 .1em #000,0 0 0 .16em #fff,0 0 .9em .3em #65ffa0}50%{background:#30374b;box-shadow:inset 0 0 0 .14em #000,0 0 0 .14em #77839b}}
 @keyframes tdArrowGlyph{0%{fill:#65ffa0}50%{fill:#41524a}}
 html.tab-hidden #kidView .ex-tl .ex-lamp.ex-arrow,html.tab-hidden #kidView .ex-tl .ex-arr{animation-play-state:paused!important}
+
+#kidView .td-ex-vocab{width:100%;min-width:0;margin:.3em 0 0}
+#kidView .td-ex-vocab-toggle{display:flex;justify-content:space-between;align-items:center;gap:.45em;cursor:pointer;color:#2c3061;background:#eeedfc;border:1px solid #c7bceb;padding:.28em .52em;border-radius:.46em;list-style:none;font-weight:830}
+#kidView .td-ex-vocab-toggle::-webkit-details-marker,#kidView .td-ex-time-button::-webkit-details-marker{display:none}
+#kidView .td-ex-vocab-toggle small{font-size:.76em;color:#594c81;white-space:nowrap}
+#kidView .td-ex-vocab[open]>.td-ex-vocab-toggle{background:#e3dbf7;border-color:#a58bd1}
+#kidView .td-ex-vocab-words{padding:.38em .22em .15em;min-width:0;max-height:min(26vh,15rem);overflow:auto;overscroll-behavior:contain}
+#kidView .td-ex-vocab-words .kv-vlist{grid-template-columns:repeat(auto-fit,minmax(min(100%,7.1em),1fr));gap:.3em}
+#kidView .td-ex-vocab-words .kv-vlist>li{padding:.27em .36em}
+#kidView .td-ex-vocab-words p{margin:.35em .15em}
+#kidView .td-ex-time-control{position:relative;flex:0 0 auto;z-index:25;color:#263650}
+#kidView .td-ex-time-button{display:block;list-style:none;cursor:pointer;background:#f0f5ff;border:1px solid #bdc9e0;border-radius:.43em;padding:.26em .46em;white-space:nowrap;font-weight:800;font-size:.78em}
+#kidView .td-ex-time-control[data-preview="true"] .td-ex-time-button{background:#ffe7aa;border-color:#d0a84d;color:#402e04}
+#kidView .td-ex-time-form{position:absolute;right:0;top:100%;margin:.28em 0 0;min-width:min(11.5rem,70vw);max-width:70vw;border:1px solid #abbade;border-radius:.5em;padding:.58em;background:#fbfdff;box-shadow:0 .22em .7em #28365440;font-size:.86em}
+#kidView .td-ex-time-form label,#kidView .td-ex-time-form small{display:block;line-height:1.2}
+#kidView .td-ex-time-form label{font-weight:800}
+#kidView .td-ex-time-form input{box-sizing:border-box;display:block;width:100%;margin:.35em 0;color:#203556;background:white;border:1px solid #acbad2;border-radius:.3em;font:inherit}
+#kidView .td-ex-time-actions{display:flex;flex-wrap:wrap;gap:.38em;margin:.35em 0}
+#kidView .td-ex-time-actions button{padding:.22em .45em;font:inherit;font-weight:750;border:1px solid #a1b9dd;border-radius:.4em;color:#243b62;background:#e8f1fe;cursor:pointer}
 #kidView .ex-subs.td-focus{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)!important;grid-template-rows:repeat(3,minmax(0,1fr))!important}
 #kidView .ex-subs.td-focus>.td-focus-big{grid-column:1;grid-row:1/span 3;order:-1;box-shadow:0 0 0 .2em #fff,0 0 0 .38em #f5c518,0 .4em 1.2em #0005}
 #kidView .ex-subs.td-focus>.td-focus-big>*{font-size:1.3em}
