@@ -3836,6 +3836,37 @@ function tdBenchmarkBook(){
   queue();
 }
 
+function tdDeskAuditFollowup(){
+  function paint(){
+    const b=document.getElementById('kidToggle');
+    if(b&&!tdLiteBoard&&!document.getElementById('td-viewsonic-link')){
+      const a=document.createElement('a');a.id='td-viewsonic-link';a.textContent='Open on ViewSonic';
+      const u=new URL(location.pathname,location.origin);
+      u.searchParams.set('board','lite');
+      a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';
+      a.title='Open the lighter classroom dashboard for ViewSonic';
+      b.after(a);
+    }
+    for(const dd of document.querySelectorAll('#mathCard dd')){
+      if(/^Not added yet\.\s*Send Peeko the Unit 6 plan for daily lessons, targets and standards\.?$/i.test(dd.textContent.trim())){
+        dd.textContent='Unit 6 materials are available: open Teacher Manual or Materials for the slides, homework PDFs, and print list. A day-by-day outline of lessons, targets, and standards is not shown in this overview yet.';
+      }
+    }
+  }
+  let queued=false;
+  const queue=()=>{if(queued)return;queued=true;setTimeout(()=>{queued=false;paint();},0);};
+  function start(){
+    const s=document.createElement('style');
+    s.textContent='#td-viewsonic-link{display:inline-flex;align-items:center;min-height:2.2em;padding:.22em .55em;margin-inline:.18em;border:1px solid currentColor;border-radius:.52em;color:inherit;font-size:.85em;font-weight:700;text-decoration:none;white-space:nowrap}#td-viewsonic-link:is(:hover,:focus-visible){text-decoration:underline}';
+    document.head.append(s);
+    paint();
+    const card=document.getElementById('mathCard');
+    if(card)new MutationObserver(queue).observe(card,{subtree:true,childList:true,characterData:true});
+    for(const name of ['td:manual-unit','td:resource-view'])document.addEventListener(name,queue);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+}
+
 function tdMaterialsPrintTools(mathMaterials){
   const subjects=['reading','writing','math','va'], memo=new WeakMap(), date=new Intl.DateTimeFormat('en-US',{weekday:'long',month:'short',day:'numeric',timeZone:'UTC'});
   let timer,checked=0,loading=false;
@@ -6011,7 +6042,7 @@ document.addEventListener('keydown',e=>{
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>'+tdSourceResourceCard.toString()+'\n'+tdAnchorIdeas.toString()+'\n('+tdSourceResourceCSS.toString()+')();\nconst tdMediaFiles=('+tdUnitVideoTools.toString()+')();tdMediaFiles.install();const tdChartFinder=('+tdSlideshowCharts.toString()+')(tdMediaFiles);tdChartFinder.install();('+tdAllSubjectMedia.toString()+')(tdMediaFiles,tdChartFinder);('+tdClassChartDock.toString()+')();</'+'script><style id="td-class-anchor-current">#kidView .td-class-anchor-chart{padding:.65em;margin:.55em 0 .65em;border:1px solid #b9a9de;border-radius:.75em;background:#f8f3ff;color:#302149} #kidView .td-class-anchor-chart h3{margin:.17em 0;font-size:1.2em;color:#302149} #kidView .td-class-anchor-chart p{margin:.23em 0} #kidView .td-class-anchor-date,#kidView .td-class-anchor-source,#kidView .td-class-anchor-reference{font-size:.82em} #kidView .td-class-anchor-date{font-weight:850} #kidView .td-class-anchor-reference{margin-top:.55em!important;color:#4d3e69} #kidView .td-class-anchor-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:.36em;margin:.42em 0} #kidView .td-class-anchor-steps div{border:1px solid #d9c8eb;border-radius:.56em;background:#fff1e4;padding:.38em .44em;line-height:1.23} #kidView .td-class-anchor-steps div:nth-child(2){background:#e7f4ff} #kidView .td-class-anchor-steps div:nth-child(3){background:#e7f6ec} #kidView .td-class-anchor-steps strong,#kidView .td-class-anchor-steps span{display:block}</style></body>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdInstallEnhancementGuides.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>tdManualNav.install();</'+'script></body>');
-  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdResourceBook.toString()+')();('+tdDashboardSubjectLayout.toString()+')();('+tdMaterialsPrintTools.toString()+')('+JSON.stringify(tdMathMaterials())+');('+tdBenchmarkBook.toString()+')();</'+'script></body>');
+  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdResourceBook.toString()+')();('+tdDashboardSubjectLayout.toString()+')();('+tdMaterialsPrintTools.toString()+')('+JSON.stringify(tdMathMaterials())+');('+tdBenchmarkBook.toString()+')();('+tdDeskAuditFollowup.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>const tdFirstSlide=('+tdFirstSlidePreview.toString()+')();'+tdCoverPdf.toString()+';('+tdStartCoverQueue.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdLinkIxlSkills.toString()+')();('+tdVAUnitSections.toString()+')();('+tdCanvasSubjectTabs.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-rw-planning-sections">'+"\n#readingCard .ixl-sets{margin:.74rem 0;padding:.68rem .74rem .75rem;border:1px solid #bed0e4;border-radius:.82rem;background:#f7faff;color:#263650}\n#readingCard .ixl-sets>summary{cursor:pointer;padding:.5rem .65rem;border-radius:.48rem;background:#e5edf8;color:#1c385b;font-weight:800;line-height:1.35}\n#readingCard .ixl-sets>summary:focus-visible{outline:2px solid #3f6793;outline-offset:2px}\n#readingCard .ixl-sets>p{margin:.52rem .24rem;color:#263650}\n#readingCard .ixl-sets>p>a{color:#294f82}\n#readingCard .ixl-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;align-items:start}\n#readingCard .ixl-cols>div{--ix-head:#dbeaff;--ix-line:#b9cdeb;min-width:0;padding:.62rem .7rem;border:1px solid var(--ix-line);border-radius:.65rem;background:#fbfdff;color:#243550}\n#readingCard .ixl-cols>div:nth-child(2){--ix-head:#f2dff0;--ix-line:#d9bdd5;background:#fffafe}\n#readingCard .ixl-cols>div>b{display:inline-block;background:var(--ix-head);padding:.25rem .48rem;border-radius:.37rem;margin:0 .25rem .32rem 0;font-weight:800;line-height:1.3}\n#readingCard .ixl-cols button.copy{display:inline-block;border:1px solid var(--ix-line);border-radius:.4rem;background:#fff;color:#2d4361;cursor:pointer;margin:0 0 .2rem;padding:.22rem .46rem;font-size:.73rem;font-weight:750;vertical-align:baseline}\n#readingCard .ixl-cols .ixl-list{list-style:none;display:grid;gap:.34rem;padding:0;margin:.28rem 0 0}\n#readingCard .ixl-cols .ixl-list>li{padding:.34rem .45rem;border:1px solid var(--ix-line);border-radius:.4rem;background:#fff;line-height:1.35;overflow-wrap:anywhere}\n#readingCard .ixl-cols .ixl-list>li .muted{display:inline-block;margin-left:.1rem;padding:.04rem .32rem;border-radius:.28rem;background:#edf2f8;color:#405778;font-size:.73rem}\n#rwUnits .unit{margin:.92rem 0;padding:.75rem .78rem;border:1px solid #bccfe4;border-radius:.78rem;background:#f9fcff;color:#253650}\n#rwUnits .unit>h3{margin:0 0 .55rem;padding:.48rem .62rem;border-radius:.46rem;background:#e4eefc;color:#19375c;font-weight:800}\n#rwUnits .unit>div:first-of-type{padding:.45rem .6rem;border:1px solid #c8d9ec;border-left:4px solid #638cc2;border-radius:.45rem;background:#eff6ff;line-height:1.65}\n#rwUnits .unit>dl{display:grid;grid-template-columns:minmax(5.7rem,max-content) minmax(0,1fr);gap:.36rem 0;margin:.56rem 0}\n#rwUnits .unit>dl>dt,#rwUnits .unit>dl>dd{min-width:0;margin:0;padding:.36rem .52rem;border-block:1px solid #d4e1ee;background:#fff;color:#253650;overflow-wrap:anywhere}\n#rwUnits .unit>dl>dt{border-left:1px solid #d4e1ee;border-radius:.42rem 0 0 .42rem;background:#edf4fc;font-weight:790}\n#rwUnits .unit>dl>dd{border-right:1px solid #d4e1ee;border-radius:0 .42rem .42rem 0}\n#rwUnits .unit>details{margin:.48rem 0;padding:.43rem .64rem;border:1px solid #ccdaeb;border-radius:.50rem;background:#fff;color:#243650}\n#rwUnits .unit>details>summary{cursor:pointer;font-weight:780;line-height:1.42;color:#2c4b77}\n#rwUnits .unit>details:has(.eq){border-color:#d7c0dd;background:#fbf5fd}\n#rwUnits .unit .eq{display:grid;gap:.34rem;margin:.4rem 0 .1rem;padding:0;list-style:none}\n#rwUnits .unit .eq>li{margin:0;padding:.34rem .52rem;border:1px solid #e3d4ea;border-left:3px solid #a574b3;border-radius:.38rem;background:#fff;line-height:1.42}\n@media(max-width:760px){#readingCard .ixl-cols{grid-template-columns:minmax(0,1fr);gap:.58rem}}\n@media(max-width:470px){#rwUnits .unit>dl{grid-template-columns:minmax(0,1fr);gap:0}#rwUnits .unit>dl>dt{border:1px solid #d4e1ee;border-radius:.42rem .42rem 0 0}#rwUnits .unit>dl>dd{margin-bottom:.34rem;border:1px solid #d4e1ee;border-top:0;border-radius:0 0 .42rem .42rem}}\n"+'</style></body>');
