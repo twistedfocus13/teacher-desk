@@ -221,6 +221,12 @@ body > .hk-cam .hk-dog{z-index:1}
 #td-drill-bar{display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:4px;min-width:0;padding:3px 6px;background:#182649;color:#fff;border-left:1px solid #53638a}
 #kidView > #td-drill-bar{position:sticky;top:0;z-index:66;box-sizing:border-box;min-height:40px}
 #td-drill-bar button{display:grid;place-items:center;box-sizing:border-box;flex:none;width:clamp(29px,4vw,36px);height:32px;padding:0;border:1px solid #6d7da3;border-radius:8px;background:#293d65;color:#fff;font:inherit;font-size:18px;line-height:1;cursor:pointer}
+#kidView #kvFull{display:none!important}
+#td-drill-bar>.td-ticker-cog{margin-inline-start:2px}
+#kidView:has(#td-drill-bar .td-ticker-cog) #kvCogPop{
+ top:calc(var(--td-ticker-edge,40px) + 7px)!important;right:clamp(6px,1vw,15px)!important;left:auto!important;
+ max-width:calc(100vw - 18px);max-height:calc(100vh - var(--td-ticker-edge,40px) - 18px);overflow:auto;z-index:2400;
+}
 #td-drill-bar button:hover{background:#3e5380} #td-drill-bar button:focus-visible{outline:2px solid #ffd975;outline-offset:-2px}
 @media(max-width:480px){#td-drill-bar{gap:2px;padding-inline:4px}#td-drill-bar button{font-size:16px}#kidView #kvTicker .vt-nowtag{display:none}}
 #kidView #kvDrill:not([hidden]){top:var(--td-ticker-edge,0px);padding:clamp(6px,1.6vmin,16px);box-sizing:border-box}
@@ -332,7 +338,7 @@ function tdDisplayTools(){
     if(!kid||typeof DRILLS==='undefined'||typeof drillShow!=='function')return;
     if(!drillBar){
       drillBar=document.createElement('div');drillBar.id='td-drill-bar';
-      drillBar.setAttribute('role','group');drillBar.setAttribute('aria-label','Drill reflections');
+      drillBar.setAttribute('role','group');drillBar.setAttribute('aria-label','Classroom shortcuts');
       for(const [id,kind] of Object.entries(DRILLS)){
         const btn=document.createElement('button');btn.type='button';btn.dataset.drill=id;
         btn.title=kind.name+' reflection';btn.setAttribute('aria-label',btn.title);
@@ -341,6 +347,15 @@ function tdDisplayTools(){
       }
     }
     const ticker=kid.querySelector('#kvTicker');
+    const cog=kid.querySelector('.kv-head button[data-kv-cog]');
+    if(cog){
+      drillBar.querySelector('button[data-kv-cog]')?.remove();
+      cog.textContent='⚙️';cog.classList.add('td-ticker-cog');
+      cog.setAttribute('aria-label','Settings');cog.setAttribute('aria-controls','kvCogPop');
+      drillBar.append(cog);
+    }
+    const existing=drillBar.querySelector('.td-ticker-cog'),pop=kid.querySelector('#kvCogPop');
+    if(existing)existing.setAttribute('aria-expanded',String(!!pop&&!pop.hidden));
     if(drillBar.parentElement!==(ticker||kid)){
       if(ticker)ticker.append(drillBar);else kid.prepend(drillBar);
       if(typeof vtFitMeeting==='function')vtFitMeeting();
