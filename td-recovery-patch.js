@@ -2212,6 +2212,12 @@ function tdSlideshowCharts(files) {
   }
   function referencePanel(d,s,r) {
     const section=el('section',null,'td-chart-reference');
+    if(s.rawId==='mxtpaa0k90cn'&&r.page===31){
+      const intro=el('p','Closest earlier resource: the new fictional scene checklist is on slide 29.');
+      const link=el('button','Open slide 29 · New fictional scene checklist');link.type='button';
+      link.onclick=()=>show(s,{page:29,title:'New fictional scene checklist',kind:'pdf',subj:'writing',contextOnly:true});
+      section.append(intro,link);
+    }
     section.append(el('strong','This slide refers to a chart; it isn’t the chart itself.'));
     const summary=el('p','Checking earlier slides from this deck…');summary.setAttribute('role','status');section.append(summary);
     if(s.ext!=='pdf'){summary.textContent='Open the original PowerPoint to check earlier slides.';return section;}
@@ -2520,6 +2526,20 @@ function tdFirstSlidePreview(){
   return {render};
 }
 
+async function tdCoverPdf(file){
+  const lib=await tdMediaFiles.timed(pvPdfjs(),6500);
+  const task=lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false});
+  try{
+    return await tdMediaFiles.timed(task.promise.then(async doc=>{
+      const page=await doc.getPage(1), natural=page.getViewport({scale:1});
+      const viewport=page.getViewport({scale:Math.min(1.4,680/Math.max(natural.width,natural.height))});
+      const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+      await page.render({canvasContext:canvas.getContext('2d',{alpha:false}),viewport}).promise;
+      return new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    }),12000);
+  }finally{task.destroy().catch(()=>{});}
+}
+
 function tdStartCoverQueue(){
   if(typeof pvDecorate!=='function')return;
   let pending,busy=false,again=false;
@@ -2541,8 +2561,29 @@ function tdStartCoverQueue(){
         checked.add(it.k);
         if(hint)hint.textContent='Loading slide one…';
         let url='';
-        try{url=await tdMediaFiles.timed(pvMake(it),30000);}catch(_){}
+        try{
+          const {x,k}=it, n=x.name||'';
+          chip.dataset.tdCover='checking';
+          if(x.url){
+            url=await tdMediaFiles.timed(pvMake(it),12000);
+          }else{
+            let image=await tdMediaFiles.timed(inboxGet('td-first-v2-'+k),3000).catch(()=>null)
+              ||await tdMediaFiles.timed(inboxGet('pv-'+k),3000).catch(()=>null);
+            if(!image){
+              const file=await tdMediaFiles.blobFor({id:k});
+              chip.dataset.tdCover=file?'reading-file':'file-unavailable';
+              if(file&&(/pdf/i.test(x.type||'')||/\.pdf$/i.test(n)))image=await tdCoverPdf(file);
+              else if(file&&/\.(pptx|ppsx|potx)$/i.test(n)){
+                image=await pvZipPic(file).catch(()=>null);
+                if(!image&&!tdLiteBoard)image=await tdFirstSlide.render(file);
+              }else if(file)image=await pvZipPic(file).catch(()=>null);
+              if(image)tdMediaFiles.timed(inboxPut('td-first-v2-'+k,image),3000).catch(()=>{});
+            }
+            if(image)url=URL.createObjectURL(image);
+          }
+        }catch(e){chip.dataset.tdCover='preview-error';chip.querySelector('.pv-thumb').title=btn.title+' · '+String(e?.message||'Preview unavailable').slice(0,90);}
         if(url){
+          chip.dataset.tdCover='ready';
           pvUrls[it.k]=url;
           for(const tile of document.querySelectorAll('.ss-box .pv-card'))if(tile.dataset.pvKey===it.k)pvShow(tile,url);
         }else if(hint)hint.textContent='Open slideshow';
@@ -2815,7 +2856,7 @@ document.addEventListener('keydown',e=>{
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdInstallEnhancementGuides.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>tdManualNav.install();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdResourceBook.toString()+')();</'+'script></body>');
-  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>const tdFirstSlide=('+tdFirstSlidePreview.toString()+')();('+tdStartCoverQueue.toString()+')();</'+'script></body>');
+  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>const tdFirstSlide=('+tdFirstSlidePreview.toString()+')();'+tdCoverPdf.toString()+';('+tdStartCoverQueue.toString()+')();</'+'script></body>');
   return html;
 }
 // Runs only inside the unlocked Teacher Desk view. Does not send or publish drafts.
