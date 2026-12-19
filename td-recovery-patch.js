@@ -1895,8 +1895,20 @@ function tdTeacherManualNav() {
     const all=units(s), c=get(s), i=all.indexOf(c), text=names[s]||label;
     const options=all.map(u=>'<option value="'+esc(u)+'"'+(u===c?' selected':'')+'>'+esc(acUnitName(s,u))+'</option>').join('');
     const button=(dir,icon,desc,disabled)=>'<button type="button" data-td-manual-step="'+dir+'" aria-label="'+esc(text+' · '+desc)+'" title="'+esc(desc)+'"'+(disabled?' disabled':'')+'>'+icon+'</button>';
-    const benchmark=s==='reading'&&typeof TM_BU_URL==='string'?
-      '<a class="td-manual-benchmark" href="'+esc(TM_BU_URL)+'" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">📘</span> Benchmark Universe <span aria-hidden="true">↗</span></a>':'';
+    let benchmark='';
+    if(s==='reading'&&typeof TM_BU_URL==='string'){
+      // Preserve the original, branded Benchmark link, not a separate imitation.
+      try {
+        const native=document.createElement('template');
+        native.innerHTML=tdNativeManualHTML(s,label||text);
+        const expected=new URL(TM_BU_URL,document.baseURI);
+        const links=[...native.content.querySelectorAll('a[href]')];
+        const exact=links.filter(a=>a.href===expected.href);
+        const branded=exact.find(a=>a.querySelector('img,svg,picture'))||exact[0];
+        if(branded)benchmark=branded.outerHTML;
+      } catch (_) {}
+      if(!benchmark)benchmark='<a class="td-manual-benchmark" href="'+esc(TM_BU_URL)+'" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">📘</span> Benchmark Universe <span aria-hidden="true">↗</span></a>';
+    }
     return '<div class="tm-head td-manual-head"><div class="td-manual-top"><div><strong>📘 Teacher Manual</strong> <small>'+esc(text)+'</small></div>'+benchmark+'</div>'+
       '<div class="td-manual-nav" data-td-manual-subj="'+esc(s)+'" role="group" aria-label="'+esc(text+' unit navigation')+'">'+
       button(-1,'‹','Previous unit',i<=0)+'<select aria-label="'+esc(text+' teacher manual unit')+'" data-td-manual-unit title="'+esc(c?acUnitName(s,c):'Choose a unit')+'">'+options+'</select>'+
@@ -2628,7 +2640,7 @@ function patchPage(html){
     s=s.replace("file: 1, at: Date.now() };", "file: 1, at: Date.now(), ...(f.hasAttribute('data-td-guide') ? {tdEnhancementGuide:true} : {}) };");
     s=s.replace("x.unit === unit && !TM_NOT_PLAN.test", "x.unit === unit && !x.tdEnhancementGuide && !TM_NOT_PLAN.test");
     const start=s.indexOf('function tmHTML(subj, label) {'), close=s.indexOf('\n}',start);
-    if(start>=0&&close>start)s=s.slice(0,start)+tdTeacherManualCompact.toString().replace('function tdTeacherManualCompact(subj,label)','function tmHTML(subj, label)')+s.slice(close+2);
+    if(start>=0&&close>start)s=s.slice(0,start)+s.slice(start,close+2).replace('function tmHTML(subj, label)','function tdNativeManualHTML(subj, label)')+'\n'+tdTeacherManualCompact.toString().replace('function tdTeacherManualCompact(subj,label)','function tmHTML(subj, label)')+s.slice(close+2);
     s='const tdManualNav=('+tdTeacherManualNav.toString()+')();\n'+s;
 
     return s;
