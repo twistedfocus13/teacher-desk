@@ -2989,6 +2989,112 @@ function tdAllSubjectMedia(video,chart){
 }
 
 // A book view over the original resource panels: no duplicate forms and no changes to Class View.
+function tdBenchmarkBook(){
+  const bank={
+    U4:{
+      url:'https://bubba-production.benchmarkuniverse.com/clever/nnva/X79757',
+      // Title/lesson pairs shown in the Benchmark bank or on the matching Teacher Desk Print List.
+      materials:[
+        ['reading',1,1,'Build Knowledge Words Chart'],
+        ['reading',1,2,'Short Read 1 Vocabulary Words Chart'],
+        ['writing',1,3,'Mentor Writing Prompt'],
+        ['writing',1,3,'Mentor Text'],
+        ['reading',1,4,'Short Read 1 Activity'],
+        ['writing',1,9,'Two Column Chart: Character Traits'],
+        ['writing',1,11,'Three Column Chart: Details and Voice'],
+        ['reading',3,7,'Close Reading Questions Response Frame']
+      ],
+      vocabulary:[
+        [1,'Here, Boy',['concerned','skidded']],
+        [1,'Something Uneasy in the Air',['contraption','involuntarily']],
+        [2,'Ready to Race',['dangled','dank','rein','taken down a peg']],
+        [3,'Training',['accustomed','breaking in','weariness','coaxing']]
+      ]
+    }
+  };
+  const sources='https://www.hcps.org/departments/docs/Curriculum/RELA/4th%20Grade%20Units%20Scope%20and%20Sequence--Benchmark.pdf#page=4';
+  function make(tag,text,cls){
+    const n=document.createElement(tag);
+    if(text)n.textContent=text;
+    if(cls)n.className=cls;
+    return n;
+  }
+  function link(text,href,cls){
+    const a=make('a',text,cls);
+    a.href=href;a.target='_blank';a.rel='noopener noreferrer';return a;
+  }
+  function materialBox(box,record,subject,unit){
+    const rows=record.materials.filter(r=>r[0]===subject);
+    box.append(make('h4','Benchmark Additional Materials · Unit '+unit.slice(1)),
+      make('p','These links open the unit’s bank. Expand the week and select the listed lesson. School sign-in may be required.'));
+    box.append(link('Open the Unit '+unit.slice(1)+' materials bank ↗',record.url,'td-material-print-open'));
+    for(const week of [...new Set(rows.map(r=>r[1]))].sort((a,b)=>a-b)){
+      const group=make('details',null,'td-bench-week');
+      group.open=week===1;
+      group.append(make('summary','Week '+week));
+      const list=make('ul');
+      for(const [_,w,lesson,title] of rows.filter(r=>r[1]===week)){
+        const item=make('li');
+        item.append(make('span','Lesson '+lesson+' · '+title));
+        list.append(item);
+      }
+      group.append(list);box.append(group);
+    }
+    box.append(make('p','Only confirmed lesson entries are listed here. Open the bank for the full list.'));
+  }
+  function vocabularyBox(box,record,unit){
+    box.append(make('h4','Benchmark Story Vocabulary · Unit '+unit.slice(1)),
+      make('p','Target words by story, kept separate from your editable vocabulary list.'));
+    for(const [week,title,words] of record.vocabulary){
+      const card=make('div',null,'td-bench-story');
+      card.append(make('strong','Week '+week+' · '+title));
+      const group=make('ul',null,'td-bench-terms');
+      for(const word of words)group.append(make('li',word));
+      card.append(group);box.append(card);
+    }
+    box.append(link('Benchmark Grade 4 scope and sequence ↗',sources,'td-bench-source'));
+  }
+  function update(){
+    for(const f of document.querySelectorAll('#readingCard .td-book-panel[data-td-book-panel="materials"]:not([hidden]) form[data-sm-subj],#readingCard .td-book-panel[data-td-book-panel="words"]:not([hidden]) form[data-vb-subj="reading"]')){
+      const vocabulary=f.matches('form[data-vb-subj]');
+      const subject=vocabulary?'reading':f.dataset.smSubj;
+      if(subject!=='reading'&&subject!=='writing')continue;
+      const pane=f.closest('details');
+      if(!pane||!pane.getClientRects().length)continue;
+      const selected=document.querySelector('#readingCard select[data-td-manual-unit]')?.value;
+      const unit=f.querySelector('[name=unit]')?.value||selected||'';
+      const record=bank[unit];
+      let box=pane.querySelector('.td-bench-additional');
+      if(!record){box?.remove();continue;}
+      if(box?.dataset.key===unit)continue;
+      if(!box){
+        box=make('section',null,'td-bench-additional td-material-print');
+        box.setAttribute('aria-label',vocabulary?'Benchmark story vocabulary':'Benchmark additional materials');
+        if(vocabulary)pane.append(box);else f.after(box);
+      }
+      box.dataset.key=unit;box.replaceChildren();
+      if(vocabulary)vocabularyBox(box,record,unit);else materialBox(box,record,subject,unit);
+    }
+  }
+  const css=make('style');
+  css.textContent='.td-bench-additional{border-color:#9ebacc;background:#f5fbff}'+
+    '.td-bench-additional>a{display:inline-block;margin:.2rem 0 .45rem}'+
+    '.td-bench-week{margin:.42rem 0;padding:.4rem .55rem;border:1px solid #bfd3e2;border-radius:.45rem;background:#fffeff}'+
+    '.td-bench-week summary{cursor:pointer;font-weight:750;color:#294c6d}'+
+    '.td-bench-story{background:#fff;border:1px solid #ccdaed;border-radius:.45rem;padding:.44rem .58rem;margin:.45rem 0;overflow-wrap:anywhere}'+
+    '.td-bench-additional .td-bench-terms{display:flex;flex-wrap:wrap;gap:.3rem}'+
+    '.td-bench-additional .td-bench-terms li{display:inline-block;background:#e8f1ff;padding:.17rem .46rem;font-size:.82rem}'+
+    '.td-bench-source{font-size:.77rem;color:#204f79}';
+  document.head.append(css);
+  let pending;
+  function queue(){
+    if(!pending)pending=setTimeout(()=>{pending=0;update();},85);
+  }
+  document.addEventListener('td:resource-view',queue);
+  document.addEventListener('td:manual-unit',queue);
+  queue();
+}
+
 function tdMaterialsPrintTools(){
   const subjects=['reading','writing','math','va'], memo=new WeakMap(), date=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
   let timer,checked=0,loading=false;
@@ -3761,7 +3867,7 @@ document.addEventListener('keydown',e=>{
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>'+tdSourceResourceCard.toString()+'\n'+tdAnchorIdeas.toString()+'\n('+tdSourceResourceCSS.toString()+')();\nconst tdMediaFiles=('+tdUnitVideoTools.toString()+')();tdMediaFiles.install();const tdChartFinder=('+tdSlideshowCharts.toString()+')(tdMediaFiles);tdChartFinder.install();('+tdAllSubjectMedia.toString()+')(tdMediaFiles,tdChartFinder);</'+'script></body>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdInstallEnhancementGuides.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>tdManualNav.install();</'+'script></body>');
-  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdResourceBook.toString()+')();('+tdDashboardSubjectLayout.toString()+')();('+tdMaterialsPrintTools.toString()+')();</'+'script></body>');
+  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdResourceBook.toString()+')();('+tdDashboardSubjectLayout.toString()+')();('+tdMaterialsPrintTools.toString()+')();('+tdBenchmarkBook.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>const tdFirstSlide=('+tdFirstSlidePreview.toString()+')();'+tdCoverPdf.toString()+';('+tdStartCoverQueue.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdLinkIxlSkills.toString()+')();</'+'script></body>');
   return html;
