@@ -92,6 +92,20 @@ html[data-theme="dark"],html[data-theme="night"] {background-color:#14243c}
 #kvDockPop .td-fit-window {white-space:nowrap}
 #kvDockPop.full .td-fit-window {display:none}
 
+/* Classroom navigation: snow-glazed buttons with a clear selected state. */
+#kidView{--td-nav-ink:#25365d;--td-nav-edge:#a19ccf;--td-nav-fill:linear-gradient(145deg,#f9fcff,#eee9fb 70%,#e3effc);--td-nav-sel:linear-gradient(145deg,#ded8ff,#e7ebfa 62%,#d2eaff);--td-nav-focus:#5e4fa6;--td-nav-shadow:#8390b34b}
+html:is([data-theme=night],[data-theme=dark]) #kidView{--td-nav-ink:#f3f2ff;--td-nav-edge:#7779ad;--td-nav-fill:linear-gradient(145deg,#334568,#343354);--td-nav-sel:linear-gradient(145deg,#4e5088,#3b547c);--td-nav-focus:#cfc5ff;--td-nav-shadow:#0b152a80}
+#kidView .kv-nav button[data-kv-tab="work"], #kidView #mmView .mm.mm-ex>.mm-banner button.mm-back{
+  color:var(--td-nav-ink)!important;background:var(--td-nav-fill)!important;border:1px solid var(--td-nav-edge)!important;border-radius:.86em;
+  font-weight:800;white-space:nowrap;box-shadow:inset 0 1px 0 #ffffff59,0 .13em 0 var(--td-nav-shadow)!important;text-shadow:none!important;
+}
+#kidView .kv-nav button[data-kv-tab="work"].on,
+#kidView .kv-nav button[data-kv-tab="work"][aria-selected="true"],
+#kidView .kv-nav button[data-kv-tab="work"]:hover,
+#kidView #mmView .mm.mm-ex>.mm-banner button.mm-back:hover{background:var(--td-nav-sel)!important;border-color:var(--td-nav-focus)!important}
+#kidView .kv-nav button[data-kv-tab="work"].on{box-shadow:inset 0 -.16em 0 var(--td-nav-focus),0 .1em 0 var(--td-nav-shadow)!important}
+#kidView .kv-nav button[data-kv-tab="work"]:focus-visible,
+#kidView #mmView .mm.mm-ex>.mm-banner button.mm-back:focus-visible{outline:2px solid var(--td-nav-focus)!important;outline-offset:2px}
 #kidView .kv-nav > .td-meeting-launch{display:inline-flex;align-items:center;justify-content:center;gap:.5em;align-self:stretch;flex:0 0 auto;background:linear-gradient(145deg,#fff4b8,#ffcc72);color:#3a260c;border:2px solid #a36415;border-radius:12px;box-shadow:0 2px 0 #85511d;padding-inline:.85em;transform:none}
 #kidView .kv-nav > .td-meeting-launch:hover,#kidView .kv-nav > .td-meeting-launch:focus-visible{background:#ffdc88;outline:2px solid #683b13;outline-offset:1px}
 #kidView .kv-nav > .td-meeting-launch .td-meeting-mark{font-size:1.05em;font-weight:900;border:1px solid #99642e;border-radius:.3em;display:grid;place-items:center;width:1.25em;height:1.25em;line-height:1}
@@ -254,6 +268,13 @@ function tdDisplayTools(){
       b.addEventListener('click',fitWindow);
       const x=tools.querySelector('.kv-dock-x');if(x)tools.insertBefore(b,x);else tools.append(b);
       const full=tools.querySelector('[data-kv-look=full]');if(full){full.textContent='Fill pane';full.title='Fill this pane below the ticker';}
+    }
+    // Move the actual tab group so touch, keyboard, and screen-reader order agree.
+    const nav=document.querySelector('#kidView .kv-nav');
+    if(nav){
+      const work=nav.querySelector('button[data-kv-tab="work"]')?.closest('.kv-ng');
+      const end=nav.querySelector('button[data-kv-tab="dismiss"]')?.closest('.kv-ng');
+      if(work&&end&&work!==end&&work.parentElement===nav&&end.parentElement===nav&&work.nextElementSibling!==end)end.before(work);
     }
     // Keep the date tabs together and style the presentation launcher as a separate control.
     const dayTabs=document.querySelector('#kidView .kv-nav .kv-g-day');
