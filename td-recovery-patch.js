@@ -1509,6 +1509,16 @@ function tdSourceResourceCSS(){
 .td-book-panel .td-source-title{display:block;font-size:.88rem;font-weight:750;line-height:1.28;color:#3a2467}
 .td-book-panel .td-source-detail{display:block;font-size:.76rem;line-height:1.35;color:#534764;margin:.18rem 0 0;white-space:normal}
 .td-book-panel .td-chart-references>div{margin:.4rem 0}
+.td-book-panel .td-video-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,10rem),1fr));align-items:stretch;gap:.55rem}
+.td-book-panel .td-video-grid>li{display:block;min-width:0}
+.td-book-panel .td-video-grid .td-video-tile{display:flex;flex-direction:column;align-items:stretch;height:100%;gap:0;padding:0;overflow:hidden;border-radius:.65rem;box-shadow:0 2px 3px #58477d18}
+.td-video-tile .td-video-art{display:grid;place-items:center;aspect-ratio:16/9;min-width:0;overflow:hidden;position:relative;background:linear-gradient(145deg,#e6d4f6,#f6e8d7);color:#583582}
+.td-video-art img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;background:#201b2c}
+.td-video-play-mark{position:relative;z-index:1;background:#34244d;box-shadow:0 1px 3px #17112169;border-radius:50%;width:2.2rem;height:2.2rem;display:grid;place-items:center;color:#fff;font-size:1rem}
+.td-video-art-label{position:absolute;bottom:.35rem;right:.38rem;background:#fffcf7;border-radius:.25rem;padding:.16rem .32rem;font-size:.68rem;line-height:1.2;font-weight:750}
+.td-book-panel .td-video-tile .td-source-copy{padding:.55rem .58rem .64rem}
+.td-book-panel .td-video-tile .td-source-title{font-size:.86rem;line-height:1.28}
+.td-book-panel .td-video-tile .td-source-detail{font-size:.72rem;line-height:1.25}
 .td-anchor-idea{position:relative;isolation:isolate;min-width:0;overflow:hidden;margin:.6rem 0 .95rem;padding:.85rem .72rem 1rem;border:1px solid #ccbbe2;border-radius:1.18rem;background:linear-gradient(135deg,#f6ecff,#fff4e7 60%,#e5f8ef);color:#38244d}
 .td-idea-shapes{position:absolute;inset:0;z-index:-1;pointer-events:none}
 .td-idea-shapes span{position:absolute;line-height:1;font-size:1.85rem;font-weight:800;color:#ae8bc9}
@@ -1753,14 +1763,66 @@ function tdUnitVideoTools() {
   function el(tag,text,cls){
     const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;
   }
+  const ytMeta=new Map(),ytTasks=[];
+  let ytActive=0, ytObserver;
+  function titlesInView(){
+    while(ytActive<3&&ytTasks.length){
+      const item=ytTasks.shift();
+      if(!item.nodes.some(n=>n.isConnected)){ytMeta.delete(item.id);continue;}
+      ytActive++;
+      const url=new URL('https://www.youtube.com/oembed');
+      url.searchParams.set('url','https://www.youtube.com/watch?v='+item.id);
+      url.searchParams.set('format','json');
+      const controller=new AbortController();
+      timed(fetch(url.href,{credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal})
+        .then(r=>{if(!r.ok)throw Error('Title unavailable');return r.json();}),5500,()=>controller.abort())
+        .then(m=>{
+          const title=typeof m.title==='string'?m.title.trim().slice(0,260):'';
+          if(!title||!/^youtube$/i.test(m.provider_name||''))throw Error('Title unavailable');
+          item.title=title;
+          for(const n of item.nodes)if(n.isConnected)n.textContent=title;
+          try{localStorage.setItem('td-yt-title:'+item.id,JSON.stringify([Date.now(),title]));}catch(_){}
+        }).catch(()=>{}).finally(()=>{item.nodes=[];ytActive--;titlesInView();});
+    }
+  }
+  function requestTitle(card,id){
+    const n=card.querySelector('.td-source-title');let saved;
+    try{saved=JSON.parse(localStorage.getItem('td-yt-title:'+id)||'null');}catch(_){}
+    if(saved?.[1]&&Date.now()-saved[0]<2592000000){n.textContent=saved[1];return;}
+    let item=ytMeta.get(id);
+    if(!item){item={id,nodes:[n]};ytMeta.set(id,item);ytTasks.push(item);titlesInView();}
+    else if(item.title)n.textContent=item.title;
+    else item.nodes.push(n);
+  }
+  function videoCard(tag,v,s,source){
+    const id=/^yt:([\w-]{11})$/.exec(v.key||'')?.[1];
+    const a=tdSourceResourceCard(tag,v.label,source,'video');a.classList.add('td-video-tile');
+    const art=el('span',null,'td-video-art');art.setAttribute('aria-hidden','true');
+    const mark=el('span','▶','td-video-play-mark');art.append(mark);
+    if(id){
+      const img=el('img');img.alt='';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';
+      img.addEventListener('error',()=>img.remove(),{once:true});
+      img.src='https://i.ytimg.com/vi/'+id+'/mqdefault.jpg';art.prepend(img);
+      a.dataset.tdYouTube=id;
+      if(typeof IntersectionObserver==='function'){
+        if(!ytObserver)ytObserver=new IntersectionObserver(entries=>{
+          for(const e of entries)if(e.isIntersecting){ytObserver.unobserve(e.target);requestTitle(e.target,e.target.dataset.tdYouTube);}
+        },{rootMargin:'260px'});
+        ytObserver.observe(a);
+      }else queueMicrotask(()=>requestTitle(a,id));
+    }else{
+      art.append(el('span',v.media?'Embedded video':v.label.includes('Benchmark')?'Benchmark':'Video link','td-video-art-label'));
+    }
+    a.querySelector('.td-source-icon').replaceWith(art);return a;
+  }
   function playable(v,s) {
     const source=s.title+(v.page?' · '+(s.ext==='pdf'?'page ':'slide ')+v.page:'');
     if(v.url){
-      const a=tdSourceResourceCard('a',v.label,source,'video');
+      const a=videoCard('a',v,s,source);
       a.href=v.url;a.target='_blank';a.rel='noopener noreferrer';
       return a;
     }
-    const a=tdSourceResourceCard('button',v.label,source,'video');
+    const a=videoCard('button',v,s,source);
     a.type='button';
     a.onclick=async()=>{
       a.disabled=true;
@@ -1820,7 +1882,7 @@ function tdUnitVideoTools() {
         const group=el('div',null,'ac-unit');
         group.dataset.tdResourceUnit=v.unit;group.hidden=!!sec.querySelector('[name=unit]')?.value&&sec.querySelector('[name=unit]').value!==v.unit;
         group.append(el('b',typeof acUnitName==='function'?acUnitName(subj,v.unit):v.unit));
-        list=el('ul',null,'td-source-items');group.append(list);host.append(group);units.set(v.unit,list);
+        list=el('ul',null,'td-source-items td-video-grid');group.append(list);host.append(group);units.set(v.unit,list);
       }
       const li=el('li');li.append(playable(v,s));
       list.append(li);
