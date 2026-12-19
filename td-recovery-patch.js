@@ -6071,7 +6071,7 @@ document.addEventListener('keydown',e=>{
     '<p><cite>Fenway and Hattie</cite> by Victoria J. Coe · Finished · One City Reads</p></details>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+installClassNewsletter.toString()+')(() => typeof data === "undefined" ? null : data);</'+'script></body>');
   // The lock screen writes a fresh document; append the inbox after its teacher shell is in place.
-  if(!lite&&html.includes('</body>')) html=html.replace('</body>',()=>'<script>(()=>{const load=()=>{if(!document.querySelector("#deskUI > nav"))return;const s=document.createElement("script");s.src="td-teacher-inbox.js?v=20261219-2";document.body.append(s);};if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",load,{once:true});else load();})();</'+'script></body>');
+  if(!lite&&html.includes('</body>')) html=html.replace('</body>',()=>'<script>(()=>{const load=()=>{if(!document.querySelector("#deskUI > nav"))return;const s=document.createElement("script");s.src="td-teacher-inbox.js?v=20261219-3";document.body.append(s);};if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",load,{once:true});else load();})();</'+'script></body>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>'+tdSourceResourceCard.toString()+'\n'+tdAnchorIdeas.toString()+'\n('+tdSourceResourceCSS.toString()+')();\nconst tdMediaFiles=('+tdUnitVideoTools.toString()+')();tdMediaFiles.install();const tdChartFinder=('+tdSlideshowCharts.toString()+')(tdMediaFiles);tdChartFinder.install();('+tdAllSubjectMedia.toString()+')(tdMediaFiles,tdChartFinder);('+tdClassChartDock.toString()+')();</'+'script><style id="td-class-anchor-current">#kidView .td-class-anchor-chart{padding:.65em;margin:.55em 0 .65em;border:1px solid #b9a9de;border-radius:.75em;background:#f8f3ff;color:#302149} #kidView .td-class-anchor-chart h3{margin:.17em 0;font-size:1.2em;color:#302149} #kidView .td-class-anchor-chart p{margin:.23em 0} #kidView .td-class-anchor-date,#kidView .td-class-anchor-source,#kidView .td-class-anchor-reference{font-size:.82em} #kidView .td-class-anchor-date{font-weight:850} #kidView .td-class-anchor-reference{margin-top:.55em!important;color:#4d3e69} #kidView .td-class-anchor-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:.36em;margin:.42em 0} #kidView .td-class-anchor-steps div{border:1px solid #d9c8eb;border-radius:.56em;background:#fff1e4;padding:.38em .44em;line-height:1.23} #kidView .td-class-anchor-steps div:nth-child(2){background:#e7f4ff} #kidView .td-class-anchor-steps div:nth-child(3){background:#e7f6ec} #kidView .td-class-anchor-steps strong,#kidView .td-class-anchor-steps span{display:block}</style></body>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdInstallEnhancementGuides.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>tdManualNav.install();</'+'script></body>');
@@ -7013,6 +7013,10 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     tile.style.setProperty('--tc','#a78bfa');
     const icon=document.createElement('span');icon.className='ti';icon.textContent='📰';icon.setAttribute('aria-hidden','true');
     tile.append(icon,document.createTextNode('Class Newsletter'));tile.addEventListener('click',open);
+    tile.addEventListener('td-newsletter-inline',e=>{
+      if(!(e.detail?.host instanceof HTMLElement)||!e.detail.host.closest('#td-teacher-inbox[open]'))return;
+      open(e.detail);e.preventDefault();
+    });
     // Place the newsletter before its Classroom peers in both visual and keyboard order.
     let first=inbox;
     while(first.parentElement!==grid)first=first.parentElement;
@@ -7093,10 +7097,20 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     // Resolve history against the exact reasons supplied to the renderer.
     return resolveStars(items,issue,featured);
   }
-  let dialog, cache, preview, previewURL='';
-  function open(){
-    if(dialog?.open)return;
-    noticeJar();
+  let dialog, cache, preview, previewURL='', inlinePreview, inlineURL='';
+  function clearInlinePreview(){
+    if(inlineURL){URL.revokeObjectURL(inlineURL);inlineURL='';}
+    if(inlinePreview){
+      inlinePreview.querySelector('iframe').removeAttribute('src');
+      inlinePreview.hidden=true;
+    }
+    dialog?.classList.remove('td-nl-previewing');
+  }
+  function open(options){
+    const host=options?.host||document.body;
+    const isInline=host!==document.body;
+    if(dialog?.open&&dialog.parentElement!==host){dialog.close();clearInlinePreview();}
+    if(!dialog?.open)noticeJar();
     if(!dialog){
       dialog=document.createElement('dialog');dialog.id='td-newsletter';
       dialog.setAttribute('aria-labelledby','td-nl-title');
@@ -7128,6 +7142,13 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
 #td-newsletter-preview{width:min(960px,calc(100% - 18px))}
 #td-newsletter-preview iframe{display:block;border:0;width:100%;height:75dvh;background:#edf0f5}
 #td-newsletter .nl-meta{font-size:13px;color:#4c405f}
+#td-newsletter.td-nl-inline{position:static;width:auto;max-width:none;max-height:none;overflow:visible;margin:12px 18px;border-radius:12px}
+#td-newsletter .td-nl-inline-preview[hidden]{display:none}
+#td-newsletter .td-nl-inline-preview{padding:12px}
+#td-newsletter .td-nl-inline-preview h3{margin:0 0 8px}
+#td-newsletter .td-nl-inline-preview iframe{width:100%;height:clamp(260px,62dvh,680px);display:block;border:0;margin:8px 0;background:#edeaf4}
+#td-newsletter.td-nl-previewing>.nl-body,#td-newsletter.td-nl-previewing>.nl-actions{display:none}
+@media(max-width:560px){#td-newsletter.td-nl-inline{margin:8px}}
 @media(max-width:560px){#td-newsletter header,#td-newsletter .nl-body,#td-newsletter .nl-actions{padding:10px}#td-newsletter .nl-actions button{flex:1}#td-newsletter #td-nl-draft{height:13em}}
 </style>
 <header><button type="button" class="nl-close" data-act="close">Close</button><h2 id="td-nl-title">Class Newsletter</h2><p>Generate, edit, and preview the finished newsletter. Nothing is posted automatically.</p></header>
@@ -7222,7 +7243,25 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
         const fun=celebrations.value.trim()?starLines(celebrations.value):parts.fun;
         draft.value=withSpotlight(draft.value,featuredStarReasons(notes),fun);save();
       }
-      function showPreview(url){
+      function showPreview(url,fromInbox){
+        if(fromInbox){
+          if(!dialog.open||!dialog.classList.contains('td-nl-inline')||!dialog.closest('#td-teacher-inbox[open]')){URL.revokeObjectURL(url);return;}
+          clearInlinePreview();
+          if(!inlinePreview){
+            inlinePreview=document.createElement('section');inlinePreview.className='td-nl-inline-preview';
+            inlinePreview.setAttribute('aria-label','Newsletter PDF preview');
+            inlinePreview.innerHTML='<h3>Newsletter preview</h3><button type="button">Back to draft</button><iframe title="Newsletter PDF preview"></iframe>';
+            inlinePreview.querySelector('button').addEventListener('click',()=>{
+              clearInlinePreview();dialog.querySelector('[data-act=preview]')?.focus();
+            });
+            dialog.append(inlinePreview);
+          }
+          inlineURL=url;
+          inlinePreview.querySelector('iframe').src=url+'#view=FitH';
+          inlinePreview.hidden=false;dialog.classList.add('td-nl-previewing');
+          inlinePreview.querySelector('button').focus({preventScroll:true});
+          return;
+        }
         if(!preview){
           preview=document.createElement('dialog');preview.id='td-newsletter-preview';preview.setAttribute('aria-labelledby','td-nlp-title');
           preview.innerHTML='<header><button class="nl-close" type="button">Back to draft</button><h2 id="td-nlp-title">Newsletter preview</h2><p>Check the actual PDF layout. <a target="_blank" rel="noopener">Open PDF in a new tab</a></p></header><iframe title="Newsletter PDF preview"></iframe>';
@@ -7278,9 +7317,10 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
           list.append(btn);
         }
       }
+      dialog.addEventListener('close',()=>{if(!dialog.open)clearInlinePreview();});
       dialog.addEventListener('click',async e=>{
         const b=e.target.closest('button[data-act]');if(!b)return;
-        if(b.dataset.act==='close'){dialog.close();return;}
+        if(b.dataset.act==='close'){clearInlinePreview();dialog.close();return;}
         if(busy)return;
         if(b.dataset.act==='stars'||b.dataset.act==='add-stars'||b.dataset.act==='jar-sync'){
           try{
@@ -7296,7 +7336,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
           if(!draft.value.trim()){status.textContent='Generate or paste a newsletter draft first.';return;}
           if(!week.value||!week.reportValidity())return;
           if(starLines(star.value).length){$('spotlight').open=true;status.textContent='Use Add shout-outs to save and insert the reasons you typed.';return;}
-          const mode=b.dataset.act,issue=week.value;
+          const mode=b.dataset.act,issue=week.value,fromInbox=dialog.classList.contains('td-nl-inline');
           busy=true;b.disabled=true;
           try{
             const live=noticeJar(true),count=observeStarCount()??(jarCount.value===''?null:Number(jarCount.value));
@@ -7309,7 +7349,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
             const file=classroomNewsletterPDF(safe,'Week of '+range(issue,add(issue,4)),{quarter:quarterLine(issue),jar:graphic});
             const url=URL.createObjectURL(new Blob([file],{type:'application/pdf'}));
             if(mode==='preview'){
-              showPreview(url);
+              showPreview(url,fromInbox);
               return;
             }
             const a=document.createElement('a');a.href=url;a.download='Classroom_Newsletter_Week_of_'+issue+'.pdf';
@@ -7348,7 +7388,17 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
         save();
       });
     }
-    dialog.showModal();
+    if(dialog.parentElement!==host)host.append(dialog);
+    dialog.classList.toggle('td-nl-inline',isInline);
+    dialog.querySelector('[data-act=close]').textContent=isInline?'Back to inbox':'Close';
+    if(!dialog.open){
+      if(isInline)dialog.show();else dialog.showModal();
+    }
+    if(isInline){
+      clearInlinePreview();
+      if(options.preview)dialog.querySelector('[data-act=preview]').click();
+      else dialog.querySelector('#td-nl-date').focus({preventScroll:true});
+    }
   }
   function schoolDays(start){return Array.from({length:5},(_,i)=>add(start,i)).some(k=>!closed(k));}
   if(typeof module==='object'&&module.exports){module.exports={make,schoolDays,monday,add,classroomNewsletterPDF,celebrationIdeas,candidateStars,resolveStars,spotlightParts,withSpotlight,taskStarReasons,importedAwards,appJarCount,featuredStarReasons};return;}

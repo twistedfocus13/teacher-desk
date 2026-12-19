@@ -50,9 +50,10 @@
   function showNewsletter(openPreview=false){
     const t=document.getElementById('td-newsletter-tile');
     if(!t){status('The Class Newsletter editor is not ready. Wait for the page to finish loading and try again.');return;}
-    dialog.close();
-    t.click();
-    if(openPreview)document.querySelector('#td-newsletter[open] button[data-act="preview"]')?.click();
+    const host=dialog.querySelector('.tdi-newsletter-host');
+    const accepted=!t.dispatchEvent(new CustomEvent('td-newsletter-inline',{cancelable:true,detail:{host,preview:openPreview}}));
+    if(!accepted){status('The inline newsletter view is not ready. Refresh Teacher Desk and try again.');return;}
+    dialog.scrollTop=0;status('');
   }
   function init(){
     dialog=el('dialog');
@@ -100,7 +101,7 @@
 '#td-teacher-inbox .tdi-view h3{color:#18334e}'+
 '@media(max-width:580px){#td-teacher-inbox .tdi-head,#td-teacher-inbox .tdi-quick{padding-top:8px;padding-bottom:8px}#td-teacher-inbox .tdi-quick{gap:6px}#td-teacher-inbox .tdi-quick button{font-size:.86rem;min-height:34px;padding:4px 7px}}'+
 '</style><div class="tdi-global"><div class="tdi-head"><div><h2 id="tdi-title">📬 Teacher Inbox</h2><p>Friday briefings and your family newsletter review.</p></div></div>'+
-'<div class="tdi-quick"></div></div><div class="tdi-tabs" role="group" aria-label="Filter messages"></div>'+
+'<div class="tdi-quick"></div></div><div class="tdi-newsletter-host"></div><div class="tdi-tabs" role="group" aria-label="Filter messages"></div>'+
 '<div class="tdi-grid"><div class="tdi-list" aria-label="Saved briefings"></div><section class="tdi-view" aria-label="Message"></section></div>'+
 '<p class="tdi-status" role="status"></p>';
     const close=act('Close',()=>dialog.close());close.autofocus=true;
@@ -109,7 +110,7 @@
     quick.append(el('strong','Family newsletter','tdi-label'),act('Preview saved newsletter',()=>showNewsletter(true),true),act('Open newsletter editor',()=>showNewsletter()),
       el('p','Preview or edit before you approve. Nothing is sent automatically.'));
     List=dialog.querySelector('.tdi-list');View=dialog.querySelector('.tdi-view');
-    dialog.addEventListener('close',()=>{editing='';View.replaceChildren();List.replaceChildren();});
+    dialog.addEventListener('close',()=>{dialog.querySelector('.tdi-newsletter-host dialog[open]')?.close();editing='';View.replaceChildren();List.replaceChildren();});
     document.body.append(dialog);
   }
   function render(){
