@@ -1481,6 +1481,37 @@ function tdLunchMenus(){
   return {ready,get:k=>menus[k]||[]};
 }
 // Derive teacher-only video shortcuts from existing unit resources, without rewriting the uploads.
+// All extracted charts and videos share the same readable card layout.
+function tdSourceResourceCard(tag,title,source,kind){
+  const card=document.createElement(tag);card.className='td-source-resource';card.dataset.kind=kind;
+  if(tag==='button')card.type='button';
+  const icon=document.createElement('span');icon.className='td-source-icon';icon.setAttribute('aria-hidden','true');
+  icon.textContent=kind==='video'?'▶':kind==='reference'?'↗':'▤';
+  const text=document.createElement('span');text.className='td-source-copy';
+  const name=document.createElement('strong');name.className='td-source-title';name.textContent=title;
+  const detail=document.createElement('span');detail.className='td-source-detail';detail.textContent=source;
+  text.append(name,detail);card.append(icon,text);return card;
+}
+function tdSourceResourceCSS(){
+  const sheet=document.createElement('style');
+  sheet.textContent=`
+.td-unit-video-auto,.td-slide-chart-auto{max-width:100%;min-width:0;box-sizing:border-box;overflow-wrap:break-word}
+.td-book-panel .td-source-items{display:grid;gap:.45rem;list-style:none;padding:0;margin:.45rem 0 .65rem}
+.td-book-panel .td-source-items>li{min-width:0;margin:0;padding:0;list-style:none}
+.td-book-panel .td-source-resource{box-sizing:border-box;width:100%;min-width:0;max-width:100%;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:.58rem;text-align:left;white-space:normal;margin:0;padding:.62rem .7rem;border:1px solid #d5bfdc;border-radius:.55rem;background:#fffcf8;color:#382857;line-height:1.35;font:inherit;text-decoration:none;cursor:pointer;min-height:2.55rem}
+.td-book-panel .td-source-resource[data-kind=video]{border-color:#c7b1de;background:#fcf8ff}
+.td-book-panel .td-source-resource:hover{border-color:#7851a3;background:#f5ecf8}
+.td-book-panel .td-source-resource:focus-visible{outline:2px solid #68429c;outline-offset:2px}
+.td-book-panel .td-source-resource:disabled{opacity:.62;cursor:wait}
+.td-book-panel .td-source-icon{display:grid;place-items:center;border-radius:.3rem;width:1.4rem;height:1.4rem;background:#eee0f7;color:#522d85;font-size:.72rem;line-height:1}
+.td-book-panel .td-source-copy{display:block;min-width:0;overflow-wrap:anywhere}
+.td-book-panel .td-source-title{display:block;font-size:.88rem;font-weight:750;line-height:1.28;color:#3a2467}
+.td-book-panel .td-source-detail{display:block;font-size:.76rem;line-height:1.35;color:#534764;margin:.18rem 0 0;white-space:normal}
+.td-book-panel .td-chart-references>div{margin:.4rem 0}
+`;
+  document.head.append(sheet);
+}
+
 function tdUnitVideoTools() {
   const videoExt=/\.(mp4|m4v|webm|mov|ogv)(?:[?#]|$)/i;
   const linkRx=/https?:\/\/[^\s<>"']+/gi;
@@ -1696,13 +1727,13 @@ function tdUnitVideoTools() {
     const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;
   }
   function playable(v,s) {
-    const text='🎬 '+v.label;
+    const source=s.title+(v.page?' · '+(s.ext==='pdf'?'page ':'slide ')+v.page:'');
     if(v.url){
-      const a=el('a',text,'ac-chip linkish');
+      const a=tdSourceResourceCard('a',v.label,source,'video');
       a.href=v.url;a.target='_blank';a.rel='noopener noreferrer';
       return a;
     }
-    const a=el('button',text,'ac-chip linkish');
+    const a=tdSourceResourceCard('button',v.label,source,'video');
     a.type='button';
     a.onclick=async()=>{
       a.disabled=true;
@@ -1762,9 +1793,9 @@ function tdUnitVideoTools() {
         const group=el('div',null,'ac-unit');
         group.dataset.tdResourceUnit=v.unit;group.hidden=!!sec.querySelector('[name=unit]')?.value&&sec.querySelector('[name=unit]').value!==v.unit;
         group.append(el('b',typeof acUnitName==='function'?acUnitName(subj,v.unit):v.unit));
-        list=el('ul');group.append(list);host.append(group);units.set(v.unit,list);
+        list=el('ul',null,'td-source-items');group.append(list);host.append(group);units.set(v.unit,list);
       }
-      const li=el('li');li.append(playable(v,s),el('small',s.title+(v.page?' · '+(s.ext==='pdf'?'page ':'slide ')+v.page:''),'muted'));
+      const li=el('li');li.append(playable(v,s));
       list.append(li);
     }
     if(not)host.append(el('p','Some linked or older files can’t be scanned here. Upload a PowerPoint or PDF copy, or add its video link above.','muted'));
@@ -2393,17 +2424,18 @@ function tdSlideshowCharts(files) {
     for(const [s,r] of found){
       let rows=units.get(s.unit);
       if(!rows){
-        const g=el('div',null,'ac-unit');g.dataset.tdResourceUnit=s.unit;g.hidden=!!sec.querySelector('[name=unit]')?.value&&sec.querySelector('[name=unit]').value!==s.unit;g.append(el('b',acUnitName(subj,s.unit)));rows=el('ul');g.append(rows);box.append(g);units.set(s.unit,rows);
+        const g=el('div',null,'ac-unit');g.dataset.tdResourceUnit=s.unit;g.hidden=!!sec.querySelector('[name=unit]')?.value&&sec.querySelector('[name=unit]').value!==s.unit;g.append(el('b',acUnitName(subj,s.unit)));rows=el('ul',null,'td-source-items');g.append(rows);box.append(g);units.set(s.unit,rows);
       }
-      const row=el('li'), btn=el('button',r.title,'ac-chip linkish');btn.type='button';btn.onclick=()=>show(s,r);
-      row.append(btn,el('small',s.title+' · Slide '+r.page+(r.kind==='slide'?' · Opens in PowerPoint':''),'muted'));rows.append(row);
+      const row=el('li');
+      const btn=tdSourceResourceCard('button',r.title,s.title+' · Slide '+r.page+(r.kind==='slide'?' · Opens in PowerPoint':''),'chart');
+      btn.onclick=()=>show(s,r);row.append(btn);rows.append(row);
     }
     if(references.length){
       const row=el('details',null,'td-chart-references');
       row.append(el('summary','Chart references, not charts ('+references.length+')'));
       for(const [s,r] of references){
-        const line=el('div'), b=el('button',r.title,'ac-chip linkish');b.type='button';b.onclick=()=>show(s,r);
-        line.append(b,el('small',s.title+' · Slide '+r.page,'muted'));row.append(line);
+        const line=el('div'), b=tdSourceResourceCard('button',r.title,s.title+' · Slide '+r.page,'reference');
+        b.onclick=()=>show(s,r);line.append(b);row.append(line);
       }
       box.append(row);
     }
@@ -3120,7 +3152,7 @@ document.addEventListener('keydown',e=>{
     '<details id="td-readaloud-bookshelf" class="plan" style="margin:.65rem 0"><summary><strong>📚 Bookshelf</strong></summary>'+
     '<p><cite>Fenway and Hattie</cite> by Victoria J. Coe · Finished · One City Reads</p></details>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+installClassNewsletter.toString()+')(() => typeof data === "undefined" ? null : data);</'+'script></body>');
-  if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>const tdMediaFiles=('+tdUnitVideoTools.toString()+')();tdMediaFiles.install();const tdChartFinder=('+tdSlideshowCharts.toString()+')(tdMediaFiles);tdChartFinder.install();('+tdAllSubjectMedia.toString()+')(tdMediaFiles,tdChartFinder);</'+'script></body>');
+  if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>'+tdSourceResourceCard.toString()+'\n('+tdSourceResourceCSS.toString()+')();\nconst tdMediaFiles=('+tdUnitVideoTools.toString()+')();tdMediaFiles.install();const tdChartFinder=('+tdSlideshowCharts.toString()+')(tdMediaFiles);tdChartFinder.install();('+tdAllSubjectMedia.toString()+')(tdMediaFiles,tdChartFinder);</'+'script></body>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdInstallEnhancementGuides.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>tdManualNav.install();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdResourceBook.toString()+')();('+tdDashboardSubjectLayout.toString()+')();</'+'script></body>');
