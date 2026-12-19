@@ -1581,26 +1581,8 @@ function tdPetStageTools(){
       speechTimers.push(setTimeout(()=>{
         if(!seat.isConnected||stage.hidden||document.hidden)return;
         for(const other of foot.querySelectorAll('.td-stage-bubble'))other.hidden=other!==bubble;
-        // 12-17 her ask: the back row's bubble sits right above THAT table (it used to stay at the top of the stage).
-        // 12-17 round 2 ("move to the bottom row, it looks like it comes from another character"): the bubble is placed
-        // over the SPEAKER's own table, no wider than about that table's column, with its tail pointing at it.
-        for(const p of ['top','left','right','width'])bubble.style[p]='';bubble.style.removeProperty('--td-tip');
-        const op=bubble.offsetParent;
-        if(op){
-          const tr=table.t.getBoundingClientRect(),orr=op.getBoundingClientRect(),W=op.clientWidth;
-          const cx=tr.left-orr.left+tr.width/2, w=Math.min(W-8,Math.max(tr.width*1.35,140));
-          const left=Math.max(4,Math.min(W-4-w,cx-w/2));
-          bubble.style.left=left+'px';bubble.style.right='auto';bubble.style.width=w+'px';
-          bubble.style.setProperty('--td-tip',Math.max(10,Math.min(w-20,cx-left-5))+'px');
-          // under the speaker's OWN chair, tail pointing up at them (above the table sat right under the front-row pet)
-          // (front row 1-2 keeps it above its own table: under the chair it would cover the back row)
-          const back=+table.t.dataset.table>2;bubble.classList.toggle('td-tip-up',back);
-          if(back){
-            const ch=(table.t.querySelector('.td-library-seat-chair')||table.t).getBoundingClientRect();
-            const y=ch.bottom-orr.top+9, maxY=op.clientHeight-bubble.offsetHeight-3;
-            bubble.style.top=Math.max(2,Math.min(maxY,y))+'px';
-          }else bubble.style.top=Math.max(2,tr.top-orr.top-bubble.offsetHeight-6)+'px';
-        }
+        // Keep speech in its own top/bottom lane. The tail points toward the speaker's column.
+        bubble.classList.toggle('td-tip-up',Number(table.t.dataset.table)>2);
         if(!reduced()){pose.classList.add('td-stage-hop');speechTimers.push(setTimeout(()=>pose.classList.remove('td-stage-hop'),500));}
       },3350+i*3400));
       speechTimers.push(setTimeout(()=>{bubble.hidden=true;},6450+i*3400));
@@ -1689,7 +1671,23 @@ function tdPetStageCss(){
 #kidView .td-stage-card[data-spot="prev"]{visibility:visible;z-index:2;opacity:.83;transform:translateX(-70%) rotateY(18deg) rotate(-8deg) scale(.71)}
 #kidView .td-stage-card[data-spot="next"]{visibility:visible;z-index:2;opacity:.83;transform:translateX(-30%) rotateY(-18deg) rotate(8deg) scale(.71)}
 #kidView .mm-ex .ex-done{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
-#kidView .mm-ex .td-pet-stage{flex:0 0 auto;min-width:0}
+#kidView .mm-ex .ex-done>.td-pet-stage{flex:1 0 auto;min-width:0;min-height:0}
+#kidView .mm-ex .ex-done:has(>.td-pet-stage:not([hidden])){display:flex;flex-direction:column}
+#kidView .mm-ex .td-pet-stage .td-stage-deck{flex:0 0 auto;margin-bottom:.35em}
+#kidView .mm-ex .td-pet-stage .td-stage-foot{--td-talk-lane:3.4em;flex:1 0 auto;min-height:19.4em;box-sizing:border-box;padding:var(--td-talk-lane) .28em var(--td-talk-lane);justify-content:center}
+#kidView .mm-ex .td-pet-stage .td-library-floor{min-height:12.25em;gap:.45em .55em}
+#kidView .mm-ex .td-pet-stage .td-library-entry{position:absolute;left:39%;bottom:.1em}
+#kidView .mm-ex .td-pet-stage .td-library-top{top:27%;height:32%}
+#kidView .mm-ex .td-pet-stage .td-library-seat-chair{top:56%;height:35%}
+#kidView .mm-ex .td-pet-stage .td-library-table .td-stage-seat{top:calc(69% - .24em)}
+#kidView .mm-ex .td-pet-stage .td-library-top .td-library-activity{margin:0;min-width:0;max-width:78%;gap:0}
+#kidView .mm-ex .td-pet-stage .td-lib-em{font-size:.95em}
+#kidView .mm-ex .td-pet-stage .td-lib-tag{font-size:.58em}
+#kidView .mm-ex .td-pet-stage .td-lib-nametag{top:auto;bottom:calc(100% + .22em);max-width:100%;font-size:.64em;padding:.12em .24em;z-index:3}
+#kidView .mm-ex .td-pet-stage .td-stage-bubble{top:.19em;bottom:auto;left:3%;right:3%;margin:0;width:auto;min-height:2.1em;padding:.28em .42em;font-size:.8em;line-height:1.14;overflow-wrap:anywhere;text-align:center}
+#kidView .mm-ex .td-pet-stage .td-stage-bubble.td-tip-up{top:auto;bottom:.22em}
+#kidView .mm-ex .td-pet-stage .td-stage-bubble::after{left:23%}
+#kidView .mm-ex .td-pet-stage .td-stage-bubble:is([data-table="2"],[data-table="4"])::after{left:74%}
 #kidView .td-stage-deck{flex:1 0 auto;align-items:center;justify-items:center;min-height:0;padding:.21em 0 .24em}
 #kidView .td-stage-deck .td-stage-card{position:relative;left:auto;grid-area:1/1;width:94%;transform:scale(.71)}
 #kidView .td-stage-deck .td-stage-card[data-spot="center"]{transform:scale(1)}
