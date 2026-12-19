@@ -1996,6 +1996,7 @@ function tdTeacherManualCompact(subj,label) {
 function tdTeacherManualCss(){return `
 .tm-box .td-manual-top{display:flex;align-items:center;justify-content:space-between;gap:.4rem;flex-wrap:wrap;width:100%}
 .tm-box .td-manual-benchmark{display:inline-flex;align-items:center;gap:.28rem;border:1px solid #6677b3;border-radius:.45rem;background:#172c66;color:#fff!important;padding:.26rem .55rem;font-weight:760;line-height:1.2;font-size:.82rem;text-decoration:none}
+.tm-box .td-manual-top .tm-bu{width:auto;max-width:100%;min-width:0;margin:0;gap:.45rem}.tm-box .td-manual-top .tm-bu img{width:clamp(7rem,20vw,11rem);max-width:100%;height:auto;min-width:0}.tm-box .td-manual-top .tm-bu .tm-go{flex:none;white-space:nowrap}
 .tm-box .td-manual-benchmark:focus-visible,.tm-box .td-manual-nav :focus-visible{outline:2px solid #527dff;outline-offset:2px}
 .tm-box .td-manual-head .td-manual-nav{display:grid;grid-template-columns:2rem minmax(0,1fr) 2rem max-content;width:100%;max-width:min(100%,47rem);min-height:2rem}
 .tm-box .td-manual-nav select{width:100%;min-width:0;max-width:100%;height:2rem;color:inherit;background:var(--card,#fff);padding-inline:.32rem;font-size:.88rem;box-sizing:border-box;border-radius:.38rem;text-overflow:ellipsis}
