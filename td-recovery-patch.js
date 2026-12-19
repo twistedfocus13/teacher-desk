@@ -3689,77 +3689,6 @@ function tdHabitatGlass(){
   let home=false;
   try{home=localStorage.getItem(pref)==='yes';}catch(_){}
   doc.classList.toggle('td-pets-home',home);
-  // Lightweight original vector art: no dependency on the ViewSonic emoji font or a network request.
-  const animal={
-    '🐓':['#ffd16c','M8 22c1-6 6-8 12-6l-2-7q1-5 5-4l4 3 6 2-5 3c0 7-3 12-10 13H8z','M14 19q6-3 9 1M18 27v4m5-4v4','23 10'],
-    '🐥':['#ffd16c','M8 22c1-6 6-8 12-6l-1-7q2-4 6-3l7 5-5 2c0 7-3 12-10 13H8z','M14 19q6-3 9 1M18 27v4m5-4v4','24 10'],
-    '🐉':['#81d886','M5 26q9 0 8-10l4-7 6 3 6-6 1 7 6 4-3 5h-7l-3 5H9z','M13 18 6 11l-2 10 9 2m9 4 1 4m7-4 2 3','29 16'],
-    '🦈':['#86bfe9','M2 20l8-6q8-6 17-3l5-6 1 9 6 5-6 3-1 8-5-6q-10 4-17-2L2 20z','M14 22q6 3 14 0m-10 1 4 6 4-7','12 17'],
-    '🦖':['#7bd686','M5 25q7 0 10-7l3-9 8-4 9 5-2 7-9 1-1 6 5 5h-8l-2-5-5 5H7z','M25 17h6m-13 3 7 2m-13 6 1 3','29 10'],
-    '🐇':['#f2c7e8','M8 23q-1-7 7-9l-2-9q-1-5 3-4l5 12 4-11q3-2 4 3l-2 10q6 1 7 8 0 6-13 6T8 23z','M19 25q2 1 4 0m-10-5-4 1m24-1 4 1','26 19'],
-    '🦋':['#ea9adc','M19 19C8 5-2 6 3 17q1 6 10 6-3 6 3 6l4-6 4 6q6 0 3-6 9 0 10-6C42 6 32 5 21 19z','M20 16v10m-3-8-3-5m9 5 3-5','20 18'],
-    '🐞':['#fa8790','M20 9q11 0 13 11 1 9-13 9T7 20q2-11 13-11zm-6 0q1-6 6-6t6 6','M20 12v16m-6-10h1m11 4h1m-14 1h1m12-8h1','24 8'],
-    '🐈':['#f6b77b','M11 16l-5-9 10 5q5-2 10 0l9-5-3 11q6 10-11 11T11 16z','M13 22 7 23m21-1 7 1m-17 2q2 2 4 0m-4 0v-2','26 18'],
-    '🐱':['#f6b77b','M11 16l-5-9 10 5q5-2 10 0l9-5-3 11q6 10-11 11T11 16z','M13 22 7 23m21-1 7 1m-4 0v-2','26 18'],
-    '🦜':['#8dd86e','M10 21q2-7 9-9l3-9 8 4 5 7-8 6q-2 8-12 8l-8 3z','M16 18q10-1 5 6l-6 3m3 1v4','28 10'],
-    '🐙':['#f4a2ce','M7 21q1-15 13-15t13 15l4 5q-4 6-8 2-3 4-6 0-4 4-7 0-5 4-7 0-3 2-6-2z','M12 25l-2 2m15-1 2 2m-9-5q2 2 4 0','26 17'],
-    '🐢':['#99d787','M4 23l4-5q3-10 13-10 9 0 12 10l5 2-5 5H7z','M12 19l7-7 7 7m-14 6-3 4m16-4 3 4','34 20'],
-    '🦉':['#baa9ea','M9 14 6 5l10 6 8-1 9-5-2 11q7 12-11 13T9 14z','M12 17q4-5 8 0 4-5 8 0m-9 4 2 3 2-3','26 17'],
-    '🌠':['#ffdc86','M21 3l4 8 9 1-6 6 1 9-8-4-8 4 1-9-6-6 9-1z','M6 23l-4 4m9-3-5 7','24 15'],
-    '🐶':['#d7c0ad','M9 11 4 6l-1 15 7 3q4 6 12 6t11-6l5-4-2-14-7 6q-9-6-20-1z','M15 23q6 6 12 0m-8-2h4','27 17']
-  };
-  const scenery={
-    '☀':['#ffe38c','M20 3l2 5 5-3 2 5 5 1v5l3 4-3 3-1 6-6 1-3 4-4-3-5 3-3-4-6-1-1-6-3-3 3-4v-5l6-1 2-5 5 3z'],
-    '🌙':['#ffe99c','M24 4q-10 9-2 16 5 5 12-1-2 13-16 13Q2 30 4 17 6 7 24 4z'],
-    '🔥':['#ffbc59','M20 2q-1 8 7 12l2-6q11 11 5 21-5 4-14 4Q2 33 5 20l9-10-1 8q8-7 7-16z'],
-    '🌋':['#bb80a2','M2 31 15 9h10l13 22zM17 6l3-5 4 4z'],
-    '🏠':['#edbe7e','M4 16 20 3l16 13-4 2v13H8V18z M17 20v11h7V20z'],
-    '🌳':['#84ce91','M16 31v-9Q2 21 6 13q-1-6 7-5 1-8 9-5 4 1 4 6 8-1 9 7 1 6-12 6v9z'],
-    '💎':['#8dddff','M3 12l7-8h20l7 8-17 19z'],
-    '🪨':['#bec7d8','M3 26l8-16 15-4 9 10 3 10-6 5H9z'],
-    '🌻':['#ffdb7b','M18 31v-9Q3 22 7 13q-1-8 7-6 6-10 13 0 9 0 7 8-2 8-13 7v9z'],
-    '🌿':['#8bd6a1','M9 30 29 7l3 2-6 8 12-2-6 9-14 1-6 7z'],
-    '🌾':['#ffe3a2','M16 31 21 4l4 1-3 9 9-5-3 10-7 3-2 9z'],
-    '🪵':['#c99872','M6 11h24q6 0 7 6v6q-1 6-7 6H6q-4 0-4-8t4-10z'],
-    '🪷':['#f3a6d4','M20 29Q2 27 2 14l10 3L20 3l8 14 10-3q0 13-18 15z'],
-    '🪸':['#f29c95','M19 31V8l4-2v11l9-10 4 1-6 14-7 5v4zm1-5L7 16 5 7l4-1 6 10 6 3z'],
-    '⭐':['#ffe687','M20 2l5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2z'],
-    '✨':['#fff3bd','M18 2l4 11 12 4-12 4-4 11-4-11-12-4 12-4z'],
-    '🪐':['#bdabfb','M5 21Q18 6 33 8l4 5-9 10-13 7-10-3zM9 18q8 8 19-4q1-11-11-10-10 4-8 14z']
-  };
-  function vector(glyph,fallback){
-    const key=glyph.replace(/\ufe0f/g,''), a=animal[key], n=a||scenery[key]|| (fallback==='pet'?animal['🐈']:scenery['✨']);
-    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    svg.setAttribute('viewBox','0 0 40 34');svg.setAttribute('class','td-hab-vector');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
-    svg.innerHTML='<path d="'+n[1]+'" fill="'+n[0]+'" stroke="#344159" stroke-width="1.7" stroke-linejoin="round"/>';
-    if(a){const xy=n[3].split(' ');svg.innerHTML+='<path d="'+n[2]+'" fill="none" stroke="#4d4561" stroke-width="1.4" stroke-linecap="round"/><circle cx="'+xy[0]+'" cy="'+xy[1]+'" r="1.55" fill="#172139"/>';}
-    else svg.innerHTML+='<path d="M8 15q5-5 11-6" fill="none" stroke="#fff" stroke-opacity=".62" stroke-width="2.1" stroke-linecap="round"/>';
-    return svg;
-  }
-  function art(hab){
-    for(const n of hab.querySelectorAll('.kv-critter .ico,.kv-hab-sun,.kv-hab-mark,.kv-hab-deco,.kv-hab-name')){
-      if(n.querySelector('.td-hab-vector'))continue;
-      const raw=n.textContent.trim();
-      if(!raw)continue;
-      if(n.classList.contains('kv-hab-name')){
-        const trimmed=raw.replace(/^[^\p{L}\p{N}]+\s*/u,'');const mark=raw.slice(0,raw.length-trimmed.length).trim();
-        if(!mark||!trimmed)continue;
-        n.replaceChildren(vector(mark,'scenery'),make('span',trimmed));
-      }else n.replaceChildren(vector(raw,n.classList.contains('ico')?'pet':'scenery'));
-    }
-  }
-  function depth(hab){
-    if(!hab?.getClientRects().length||document.hidden)return;
-    const rail=hab.querySelector('.kv-hab-layer');if(!rail)return;
-    const base=rail.getBoundingClientRect(), ratio=rail.offsetWidth?base.width/rail.offsetWidth:1;
-    const rooms=new Map([...hab.querySelectorAll('[data-hab]')].map(e=>[e.dataset.hab,e.getBoundingClientRect()]));
-    for(const pet of rail.querySelectorAll('.kv-critter')){
-      const r=rooms.get(pet.dataset.room),y=parseFloat(pet.style.top);if(!r?.height||!Number.isFinite(y))continue;
-      const p=Math.max(0,Math.min(1,(base.top+y*ratio-r.top-r.height*.24)/(r.height*.69)));
-      const value=(.74+p*.32).toFixed(2);
-      if(pet.style.getPropertyValue('--td-hab-depth')!==value)pet.style.setProperty('--td-hab-depth',value);
-    }
-  }
   function bindRelease(hab){
     const h=hab.querySelector('h2');if(!h)return;
     let controls=hab.querySelector('.td-hab-controls');
@@ -3768,11 +3697,29 @@ function tdHabitatGlass(){
     const btn=make('button',home?'Let pets roam':'Release','td-hab-release');btn.type='button';
     btn.title='Send roaming animals back to their current habitats. This does not remove them from your collection.';
     const status=make('span',home?'Pets are home. Your collection is unchanged.':'');status.setAttribute('role','status');
-    btn.addEventListener('click',()=>{
-      home=!home;doc.classList.toggle('td-pets-home',home);
+    function setHome(next){
+      home=next;doc.classList.toggle('td-pets-home',home);
       try{localStorage.setItem(pref,home?'yes':'no');}catch(_){}
       btn.textContent=home?'Let pets roam':'Release';
       status.textContent=home?'Pets are home. Your collection is unchanged.':'Pets can roam again.';
+    }
+    btn.addEventListener('click',()=>{
+      if(home){setHome(false);return;}
+      if(document.getElementById('td-pet-release-warning'))return;
+      const panel=make('dialog',null,'td-pet-release-warning');panel.id='td-pet-release-warning';
+      const title=make('h2','Send the pets home?');title.id='td-pet-release-title';
+      const copy=make('p','The pets will stop roaming and return to their habitats. They’ll stay in your collection, and you can let them roam again anytime.');copy.id='td-pet-release-copy';
+      const cancel=make('button','Keep roaming'), confirm=make('button','Send pets home','td-release-confirm');
+      cancel.type=confirm.type='button';cancel.autofocus=true;
+      panel.setAttribute('aria-labelledby',title.id);panel.setAttribute('aria-describedby',copy.id);
+      if(typeof panel.showModal!=='function'){
+        if(window.confirm(title.textContent+'\n\n'+copy.textContent))setHome(true);
+        return;
+      }
+      const row=make('div',null,'td-release-actions');row.append(cancel,confirm);panel.append(title,copy,row);
+      cancel.onclick=()=>panel.close();confirm.onclick=()=>{setHome(true);panel.close();};
+      panel.addEventListener('close',()=>{panel.remove();if(btn.isConnected)btn.focus();},{once:true});
+      document.body.append(panel);panel.showModal();cancel.focus();
     });
     controls.append(btn,status);h.after(controls);
   }
@@ -3786,18 +3733,11 @@ function tdHabitatGlass(){
     const near=banner.querySelector('[data-mm-timer]');
     if(near)near.after(tray);else banner.append(tray);
   }
-  let todo=0, pulse=0;
+  let todo=0;
   function mount(){
     shortcuts();
     const hab=document.getElementById('kvHab');
-    if(hab&&hab.getClientRects().length&&!root.hidden){hab.classList.add('td-glass-habitats');bindRelease(hab);art(hab);depth(hab);}
-    if(!tdLiteBoard&&hab&&hab.getClientRects().length&&!root.hidden&&!pulse){
-      pulse=setInterval(()=>{
-        const el=document.getElementById('kvHab');
-        if(root.hidden||document.hidden||!el?.getClientRects().length){clearInterval(pulse);pulse=0;return;}
-        depth(el);
-      },520);
-    }
+    if(hab&&hab.getClientRects().length&&!root.hidden)bindRelease(hab);
   }
   function queue(){if(!todo)todo=setTimeout(()=>{todo=0;mount();},95);}
   new MutationObserver(rs=>{if(rs.some(r=>r.type==='attributes'||[...r.addedNodes].some(n=>n.nodeType===1)))queue();})
@@ -3826,6 +3766,21 @@ function tdDockTimerTools(){
     }
   }
   function queue(){if(!refreshTimer)refreshTimer=setTimeout(()=>{refreshTimer=0;mount();},35);}
+  function renderReadout(d,card){
+    const native=card?.querySelector('[data-kv-timer="class"] .kv-timer-n');
+    const digits=native?.textContent.trim();
+    const clock=endless?(endlessStart?'∞ · '+(card.querySelector('.td-endless-clock')?.textContent.split(' · ')[1]||'0:00'):'∞'):/^\d+:\d{2}$/.test(digits||'')?digits:'';
+    const tools=d.querySelector('.kv-dock-tools');if(!tools)return;
+    let readout=tools.querySelector('.td-dock-live-countdown');
+    if(!readout){
+      readout=element('span',null,'td-dock-live-countdown');readout.setAttribute('aria-label','Class timer');
+      tools.insertBefore(readout,tools.querySelector('.kv-dock-x'));
+    }
+    readout.hidden=!clock||!(d.dataset.mode==='pet'&&(!side||timerMin)||d.dataset.mode==='timer'&&timerMin);
+    if(readout.textContent!==clock)readout.textContent=clock;
+    const badge=card?.querySelector('.td-video-live-countdown');
+    if(badge){badge.hidden=!clock||!card.querySelector('.td-timer-player');if(badge.textContent!==clock)badge.textContent=clock;}
+  }
   function makeToolbar(d,tools){
     const ensure=(cls,txt,fn,parent=tools)=>{
       let b=parent.querySelector('.'+cls);
@@ -3834,7 +3789,10 @@ function tdDockTimerTools(){
     };
     const hidden=(n,val)=>{if(n&&n.hidden!==val)n.hidden=val;};
     const pair=ensure('td-timer-side-toggle','⏱ Timers',()=>{side=!side;if(side)timerMin=false;mount();});
-    const pet=ensure('td-pet-minimize','🥚 Restore pet',()=>{petMin=false;mount();});
+    const pet=ensure('td-pet-minimize','Restore pet',()=>{petMin=false;mount();});
+    if(!pet.querySelector('.td-restore-pet-icon')){
+      const icon=element('span','🥚','td-restore-pet-icon');icon.setAttribute('aria-hidden','true');pet.prepend(icon);
+    }
     const timer=ensure('td-timer-minimize','⏱ Restore timer',()=>{timerMin=false;if(d.dataset.mode==='pet')side=true;mount();});
     const petMode=d.dataset.mode==='pet',timerMode=d.dataset.mode==='timer';
     hidden(pair,!petMode);hidden(pet,!petMode||!petMin);hidden(timer,!(timerMode||(petMode&&side))||!timerMin);
@@ -3910,7 +3868,8 @@ function tdDockTimerTools(){
       });
       const stop=button(endless?'■ Stop':'■ Stop / reset','td-timer-video-stop');
       stop.addEventListener('click',()=>{requested='';if(endless)endlessStart=0;else reset?.click();mount();});
-      stop.hidden=true;wrap.append(poster,stop);card.append(wrap);
+      const digits=element('span',null,'td-video-live-countdown');digits.hidden=true;digits.setAttribute('aria-label','Class timer');
+      stop.hidden=true;wrap.append(poster,digits,stop);card.append(wrap);
     }
     const poster=wrap.querySelector('.td-timer-poster'),stop=wrap.querySelector('.td-timer-video-stop');
     let iframe=wrap.querySelector('iframe');
@@ -3939,7 +3898,7 @@ function tdDockTimerTools(){
     if(!tickTimer)tickTimer=setInterval(()=>{
       if(!active(dock)||document.hidden){clearInterval(tickTimer);tickTimer=0;return;}
       const now=dock.querySelector('#kvTimerBox');
-      media(now||card,dock);updateClock(now||card);
+      media(now||card,dock);updateClock(now||card);renderReadout(dock,now||card);
       if(timerMin&&now){const b=dock.querySelector('.td-timer-minimize'),left=now.querySelector('.kv-timer-n')?.textContent.trim();const text=endlessStart?'⏱ Restore timer · ∞':'⏱ Restore timer'+(left?' · '+left:'');if(b&&b.textContent!==text)b.textContent=text;}
     },1000);
   }
@@ -3957,7 +3916,7 @@ function tdDockTimerTools(){
     dock.classList.toggle('td-dock-pet-min',pet&&petMin);
     dock.classList.toggle('td-dock-minimized',(pet&&petMin&&!showTimer)||(timer&&timerMin));
     card.classList.toggle('td-timer-endless',endless);
-    makeToolbar(dock,tools);addEndless(card);media(card,dock);heartbeat(dock,card);
+    makeToolbar(dock,tools);addEndless(card);media(card,dock);renderReadout(dock,card);heartbeat(dock,card);
   }
   document.addEventListener('click',e=>{
     const target=e.target.closest?.('#kvTimerBox [data-ct-min],#kvTimerBox [data-kv-t],#kidView [data-kv-dock]');
@@ -4579,7 +4538,7 @@ document.addEventListener('keydown',e=>{
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-compact-vocab">'+"\n#kidView .kv-vocab.td-vv-compact {padding:.55em .62em}\n#kidView .kv-vocab.td-vv-compact>h2{margin:0 0 .12em;line-height:1.1;font-size:1.27em}\n#kidView .kv-vocab.td-vv-compact>.kv-goal{margin:.12em 0 .38em;font-size:.86em;line-height:1.2}\n#kidView .kv-vocab.td-vv-compact .kv-vlist{grid-template-columns:repeat(auto-fit,minmax(min(100%,9.8rem),1fr));gap:.34em;margin:.1em 0 0}\n#kidView .kv-vocab.td-vv-compact .kv-vlist>li{padding:.38em .52em;line-height:1.25;font-size:.88em}\n#kidView .kv-vocab.td-vv-compact .kv-vlist>li>b{font-size:1.08em;line-height:1.2;margin-bottom:.14em}\n#kidView .td-vv-compact .td-bench-class-group{margin-top:.5em;padding:.4em .45em;min-width:0;box-sizing:border-box}\n#kidView .td-vv-compact .td-bench-class-group h3{font-size:.97em;margin:0 0 .12em}\n#kidView .td-vv-compact .td-bench-class-group p{font-size:.76em;margin:0 0 .22em}\n#kidView .td-vv-compact .td-bench-class-group .kv-vlist{grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5rem),1fr))}\n@media(min-width:1120px){\n #kidView .kv-vocab.td-vv-with-stories{display:grid;grid-template-columns:minmax(0,2.45fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:.12em .55em;align-items:start}\n #kidView .td-vv-with-stories>h2{grid-column:1;grid-row:1}\n #kidView .td-vv-with-stories>.kv-goal{grid-column:1;grid-row:2}\n #kidView .td-vv-with-stories>.kv-vlist{grid-column:1;grid-row:3}\n #kidView .td-vv-with-stories>.td-bench-class-group{grid-column:2;grid-row:1/4;margin:0}\n}\n@media(max-width:580px){\n #kidView .kv-vocab.td-vv-compact .kv-vlist{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr))}\n}\n"+'</style></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-timer-thumbnail">'+"\n#kvTimerBox.td-timer-visual-preset [data-kv-timer=\"class\"],#kvTimerBox.td-timer-visual-preset .td-endless-controls,#kvTimerBox .td-timer-media [hidden]{display:none!important}\n#kvTimerBox .td-timer-poster{display:grid;position:relative;isolation:isolate;place-items:center;aspect-ratio:16/9;width:100%;min-height:6rem;max-height:min(40vh,310px);padding:0;overflow:hidden;border:1px solid #879dc2;border-radius:.66em;color:#fff;background:#203451;cursor:pointer}\n#kvTimerBox .td-timer-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;pointer-events:none}\n#kvTimerBox .td-timer-play-icon{border:1px solid #fff;background:#141f43e8;color:#fff;border-radius:999px;font-size:1.55em;line-height:1;display:grid;place-items:center;padding:.42em .48em .42em .58em}\n#kvTimerBox .td-timer-poster-name{position:absolute;left:.42em;right:.42em;bottom:.4em;padding:.26em .42em;text-align:left;background:#182b4ae6;border-radius:.3em;color:#fff;font-size:.75em;line-height:1.16}\n#kvTimerBox .td-timer-poster:focus-visible{outline:3px solid #7088bd;outline-offset:2px}\n#kvTimerBox .td-timer-video-stop{justify-self:center;min-height:28px;font:700 .77em system-ui;color:#21395e;background:#f8fbff;border:1px solid #a9bcdf;border-radius:.38em;padding:.27em .54em}\n"+'</style></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-dock-simple-toolbar">'+"\n#kvDockPop:is([data-mode=pet],[data-mode=timer]) .kv-dock-tools [data-kv-look],\n#kvDockPop:is([data-mode=pet],[data-mode=timer]) .kv-dock-tools .td-fit-window{display:none!important}\n#kvDockPop:is([data-mode=pet],[data-mode=timer]) .kv-dock-tools{justify-content:flex-end;align-items:center;flex-wrap:nowrap;gap:.34em}\n#kvDockPop:is([data-mode=pet],[data-mode=timer]) .kv-dock-grab{position:relative;font-size:0;flex:1 1 22px;min-width:22px}\n#kvDockPop:is([data-mode=pet],[data-mode=timer]) .kv-dock-grab::before{content:\"⠿\";font-size:17px;color:#4f6181;font-weight:800}\n#kvDockPop:is([data-mode=pet],[data-mode=timer]) .kv-dock-x{margin-left:0;align-self:center}\n#kvDockPop :is(#kvPet,#kvTimerBox)>h2{display:flex;align-items:center;gap:.27em;flex-wrap:wrap}\n#kvDockPop .td-dock-panel-min{display:grid;place-items:center;margin-inline-start:auto;width:1.7em;height:1.52em;border-radius:.42em;border:1px solid #aabdd9;color:#284261;background:#eef5ff;font:800 .85em/1 system-ui;cursor:pointer}\n#kvDockPop .td-dock-panel-min[hidden]{display:none!important}\n#kvDockPop.td-dock-minimized .kv-dock-grab{display:none!important}\n"+'</style></body>');
-  if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-habitat-glass">'+"\nhtml.td-pets-home .hp-pet,html.td-pets-home #kidView .td-stage-seat,html.td-pets-home #kidView .td-stage-bubble{display:none!important}\n#kvHab .td-hab-controls{display:flex;align-items:center;gap:.55em;flex-wrap:wrap;margin:.33em 0 .52em;color:#365278;font-size:.84em}\n#kvHab .td-hab-release{font:inherit;font-weight:800;border:1px solid #a2b7d6;border-radius:.45em;color:#284466;background:#e9f3ff;padding:.38em .62em;cursor:pointer}\n#kvHab.td-glass-habitats .kv-hab-top{filter:none;opacity:.7;background:linear-gradient(125deg,#fff8,#dcecff71);border-top:1px solid #e9f4ffb0;border-radius:.7em .82em 0 0}\n#kvHab.td-glass-habitats .kv-hab-room{isolation:isolate;overflow:hidden;border:2px solid #a7c9e0;border-color:#c8e9f8 #8cb0ca #6f96b6 #cce8f4;border-radius:.9em;box-shadow:inset 0 0 0 1px #fff9,inset 8px 0 0 #ecfaff27,inset -6px 0 0 #1a426b32,0 4px 0 #4b719343,0 6px 10px #2538502c}\n#kvHab.td-glass-habitats .kv-hab-room::before{content:\"\";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,#f1fcff63,transparent 24%,transparent 79%,#21385449);z-index:0}\n#kvHab.td-glass-habitats .kv-hab-room::after{content:\"\";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(126deg,#ffffff95 0 3%,#e1f8ff1e 7% 12%,transparent 19% 76%,#dcf6ff20 88%,#e8fbff79 100%);box-shadow:inset 0 -5px 0 #dff7ff4d;z-index:4}\n#kvHab.td-glass-habitats .kv-hab-far{opacity:.82}\n#kvHab.td-glass-habitats .kv-hab-ground{outline:1px solid #f8fbff43;isolation:isolate}\n#kvHab.td-glass-habitats .kv-hab-ground::after{content:\"\";pointer-events:none;position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 13%,#f3fcff28 14% 15%),conic-gradient(from 210deg at 50% 0%,transparent 0 10deg,#d9f5fc42 11deg 12deg,transparent 13deg 46deg,#d9f5fc44 47deg 48deg,transparent 49deg);opacity:.44;clip-path:polygon(17% 0,83% 0,100% 100%,0 100%)}\n#kvHab.td-glass-habitats .kv-hab-name{display:flex;align-items:center;gap:.24em;line-height:1.12;white-space:normal;overflow-wrap:anywhere;min-width:0;z-index:6;color:#203c57;background:#f4fcffed;border:1px solid #c6e0ef;border-radius:.34em;padding:.17em .28em}\n#kvHab .td-hab-vector{display:block;width:1em;height:1em;overflow:visible;filter:none;flex:none}\n#kvHab .kv-hab-mark .td-hab-vector,#kvHab .kv-hab-sun .td-hab-vector,#kvHab .kv-hab-deco .td-hab-vector{width:1em;height:1em}\n#kvHab .kv-critter .ico .td-hab-vector{width:1.38em;height:1.19em;transform:scale(var(--td-hab-depth,.95));transform-origin:50% 82%}\n#kvHab .kv-critter .ico{display:inline-grid;place-items:center}\n#kidView .mm-ex .td-ex-extra-tools{display:inline-flex;align-items:center;gap:.25em;white-space:nowrap}\n#kidView .mm-ex .td-ex-tool{font-size:.71em;padding:.25em .46em}\n@media(max-width:680px){#kidView .mm-ex .td-ex-tool{font-size:.65em;padding:.24em .31em}}\nhtml.td-lite-board #kvHab.td-glass-habitats .kv-hab-room{box-shadow:inset 0 0 0 1px #fff9}\n"+'</style><script>('+tdHabitatGlass.toString()+')();</'+'script></body>');
+  if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-habitat-glass">'+"\nhtml.td-pets-home .hp-pet,html.td-pets-home #kidView .td-stage-seat,html.td-pets-home #kidView .td-stage-bubble{display:none!important}\n#kvHab .td-hab-controls{display:flex;align-items:center;gap:.55em;flex-wrap:wrap;margin:.33em 0 .52em;color:#365278;font-size:.84em}\n#kvHab .td-hab-release{font:inherit;font-weight:800;border:1px solid #a2b7d6;border-radius:.45em;color:#284466;background:#e9f3ff;padding:.38em .62em;cursor:pointer}\n#td-pet-release-warning{box-sizing:border-box;width:min(26rem,calc(100vw - 2rem));border:2px solid #b7a6e5;border-radius:1rem;padding:1.15rem;background:#faf7ff;color:#252144;box-shadow:0 14px 45px #24204d75;font:inherit}\n#td-pet-release-warning::backdrop{background:#211d4380}\n#td-pet-release-warning h2{margin:0;font-size:1.32rem}\n#td-pet-release-warning .td-release-actions{display:flex;justify-content:flex-end;gap:.55rem;flex-wrap:wrap}\n#td-pet-release-warning button{font:inherit;font-weight:700;padding:.5em .75em;border:1px solid #a899d0;background:#fff;color:#312450;border-radius:.55em;cursor:pointer}\n#td-pet-release-warning .td-release-confirm{background:#6b3dc2;color:white;border-color:#6b3dc2}\n#kvDockPop .td-dock-live-countdown,#kvTimerBox .td-video-live-countdown{width:max-content;max-width:100%;padding:.18em .48em;border-radius:.55em;background:#eee4ff;color:#321b63;font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap}\n#kvDockPop .td-dock-live-countdown[hidden],#kvTimerBox .td-video-live-countdown[hidden]{display:none!important}\n#kvDockPop .td-restore-pet-icon{display:inline-block;margin-right:.25em}\n@media(prefers-reduced-motion:no-preference){html:not(.td-lite-board) #kvDockPop[data-mode=pet] .td-restore-pet-icon,html:not(.td-lite-board) #kvDockPop[data-mode=pet] #kvHab .kv-critter .ico{animation:td-pet-small-hop 2.9s ease-in-out infinite}html:not(.td-lite-board) #kvHab .kv-critter:nth-child(2n) .ico{animation-delay:-1.1s}}\n@keyframes td-pet-small-hop{0%,62%,100%{translate:0 0}77%{translate:0 -4px}89%{translate:0 0}}\n#kidView .mm-ex .td-ex-extra-tools{display:inline-flex;align-items:center;gap:.25em;white-space:nowrap}\n#kidView .mm-ex .td-ex-tool{font-size:.71em;padding:.25em .46em}\n@media(max-width:680px){#kidView .mm-ex .td-ex-tool{font-size:.65em;padding:.24em .31em}}\n"+'</style><script>('+tdHabitatGlass.toString()+')();</'+'script></body>');
   return html;
 }
 // Runs only inside the unlocked Teacher Desk view. Does not send or publish drafts.
