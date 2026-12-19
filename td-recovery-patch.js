@@ -3560,6 +3560,78 @@ function tdStartCoverQueue(){
   queue();
 }
 
+function tdVAUnitSections(){
+  const types=[
+    [/^daily lessons$/i,'daily'],
+    [/^IXL skills\s*\(Grade 4\)$/i,'ixl4'],
+    [/^IXL skills\s*\(Grade 5\)$/i,'ixl5'],
+    [/^fluency passages$/i,'fluency']
+  ];
+  function items(dd){
+    const nodes=[...dd.childNodes];
+    if(!nodes.some(n=>n.nodeType===3&&/\s·\s/.test(n.textContent)))return;
+    const list=document.createElement('ul');
+    list.className='td-va-practice-list';
+    let item=document.createElement('li');
+    const flush=()=>{
+      if(item.textContent.trim()||item.children.length)list.append(item);
+      item=document.createElement('li');
+    };
+    for(const n of nodes){
+      if(n.nodeType===1&&n.matches('span.muted')&&/^\s*·/.test(n.textContent)){
+        flush();n.classList.add('td-va-source');dd.append(n);continue;
+      }
+      if(n.nodeType!==3){item.append(n);continue;}
+      const parts=n.textContent.split(/\s+·\s+/);
+      for(let i=0;i<parts.length;i++){
+        if(i)flush();
+        if(parts[i])item.append(parts[i]);
+      }
+      n.remove();
+    }
+    flush();
+    dd.prepend(list);
+  }
+  function render(){
+    const root=document.getElementById('vwUnits');if(!root)return;
+    for(const dl of root.querySelectorAll('.unit > dl:not(.td-va-sections)')){
+      const pairs=[...dl.children].filter(e=>e.tagName==='DT').map(dt=>[dt,dt.nextElementSibling]).filter(([dt,dd])=>dd?.tagName==='DD');
+      if(!pairs.some(([dt])=>types[0][0].test(dt.textContent.trim())))continue;
+      if(pairs.length*2!==dl.children.length)continue;
+      dl.classList.add('td-va-sections');
+      for(const [dt,dd] of pairs){
+        const type=types.find(([rx])=>rx.test(dt.textContent.trim()))?.[1]||'other';
+        const card=document.createElement('div');
+        card.className='td-va-section td-va-'+type;
+        dl.insertBefore(card,dt);card.append(dt,dd);
+        if(type==='ixl4'||type==='ixl5'||type==='fluency')items(dd);
+      }
+    }
+  }
+  const css=document.createElement('style');
+  css.textContent='#vwUnits .td-va-sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.64rem;margin:.65rem 0 .85rem}'+
+    '#vwUnits .td-va-section{grid-column:1/-1;min-width:0;padding:.68rem .82rem;border:1px solid var(--va-border,#c7c8e9);border-left:4px solid var(--va-accent,#7250a7);border-radius:.65rem;background:var(--va-bg,#f8f5ff);color:#25334f}'+
+    '#vwUnits :is(.td-va-ixl4,.td-va-ixl5){grid-column:auto;--va-border:#bed9ca;--va-accent:#238155;--va-bg:#f2fbf5}'+
+    '#vwUnits .td-va-ixl5{--va-border:#bdd5ef;--va-accent:#3171a2;--va-bg:#f1f7ff}'+
+    '#vwUnits .td-va-fluency{--va-border:#e8cfab;--va-accent:#b36e20;--va-bg:#fff8ec}'+
+    '#vwUnits .td-va-section>dt{font-size:.88rem;font-weight:800;color:#26334f;margin:0 0 .38rem}'+
+    '#vwUnits .td-va-section>dd{margin:0;font-size:.86rem;min-width:0}'+
+    '#vwUnits .td-va-section .va-lessons{margin:.15rem 0 0;padding-left:1.22rem;list-style:decimal}'+
+    '#vwUnits .td-va-section .va-lessons li{padding:.29rem .16rem;line-height:1.45}'+
+    '#vwUnits .td-va-practice-list{list-style:none;display:grid;gap:.33rem;padding:0;margin:0}'+
+    '#vwUnits .td-va-practice-list>li{margin:0;padding:.28rem .46rem;border-radius:.4rem;border:1px solid var(--va-border);background:#fff;overflow-wrap:anywhere}'+
+    '#vwUnits .td-va-fluency .td-va-practice-list{grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr))}'+
+    '#vwUnits .td-va-source{display:block;margin-top:.35rem}'+
+    '@media(max-width:720px){#vwUnits .td-va-sections{grid-template-columns:minmax(0,1fr)}}';
+  document.head.append(css);
+  let queued=false;
+  const queue=()=>{if(!queued){queued=true;setTimeout(()=>{queued=false;render();},65);}};
+  new MutationObserver(records=>{
+    if(records.some(r=>r.target.nodeType===1&&(r.target.closest('#vwUnits')||[...r.addedNodes].some(n=>n.nodeType===1&&(n.id==='vwUnits'||n.querySelector('#vwUnits'))))))queue();
+  }).observe(document.body,{childList:true,subtree:true});
+  queue();
+}
+
 function tdLinkIxlSkills(){
   const skills={"AML":[4,"The Constitution","https://www.ixl.com/social-studies/grade-4/the-constitution"],"LRA":[4,"The Bill of Rights","https://www.ixl.com/social-studies/grade-4/the-bill-of-rights"],"XZT":[4,"The Lewis and Clark Expedition","https://www.ixl.com/social-studies/grade-4/the-lewis-and-clark-expedition"],"EQR":[4,"The War of 1812: causes","https://www.ixl.com/social-studies/grade-4/the-war-of-1812-causes"],"LYJ":[4,"The War of 1812: events and effects","https://www.ixl.com/social-studies/grade-4/the-war-of-1812-events-and-effects"],"NUW":[5,"The Constitution","https://www.ixl.com/social-studies/grade-5/the-constitution"],"GQX":[5,"The Bill of Rights","https://www.ixl.com/social-studies/grade-5/the-bill-of-rights"],"AGU":[5,"Federal government","https://www.ixl.com/social-studies/grade-5/federal-government"],"DES":[5,"Checks and balances","https://www.ixl.com/social-studies/grade-5/checks-and-balances"],"Y8B":[5,"The Louisiana Purchase","https://www.ixl.com/social-studies/grade-5/the-louisiana-purchase"],"G7Z":[5,"The Lewis and Clark Expedition","https://www.ixl.com/social-studies/grade-5/the-lewis-and-clark-expedition"],"S2W":[5,"The War of 1812: causes","https://www.ixl.com/social-studies/grade-5/the-war-of-1812-causes"],"YNP":[5,"The War of 1812: events and effects","https://www.ixl.com/social-studies/grade-5/the-war-of-1812-events-and-effects"]};
   const codePattern=/\b(?:AML|LRA|XZT|EQR|LYJ|NUW|GQX|AGU|DES|Y8B|G7Z|S2W|YNP)\b/;
@@ -3869,7 +3941,7 @@ document.addEventListener('keydown',e=>{
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>tdManualNav.install();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdResourceBook.toString()+')();('+tdDashboardSubjectLayout.toString()+')();('+tdMaterialsPrintTools.toString()+')();('+tdBenchmarkBook.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>const tdFirstSlide=('+tdFirstSlidePreview.toString()+')();'+tdCoverPdf.toString()+';('+tdStartCoverQueue.toString()+')();</'+'script></body>');
-  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdLinkIxlSkills.toString()+')();</'+'script></body>');
+  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdLinkIxlSkills.toString()+')();('+tdVAUnitSections.toString()+')();</'+'script></body>');
   return html;
 }
 // Runs only inside the unlocked Teacher Desk view. Does not send or publish drafts.
