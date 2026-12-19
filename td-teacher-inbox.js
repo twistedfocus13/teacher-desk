@@ -1,6 +1,25 @@
 /* Teacher Desk Inbox. Loaded only by the unlocked teacher dashboard. */
 (() => {
   'use strict';
+  const utcStamp=date=>date.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
+  const icsText=s=>String(s).replace(/\\/g,'\\\\').replace(/\r\n|\r|\n/g,'\\n').replace(/;/g,'\\;').replace(/,/g,'\\,');
+  function foldIcs(line){
+    const bytes=new TextEncoder();let chunks=[],part='',size=0;
+    for(const char of line){
+      const n=bytes.encode(char).length;
+      if(size+n>75){chunks.push(part);part=' ';size=1;}
+      part+=char;size+=n;
+    }
+    return [...chunks,part].join('\r\n');
+  }
+  function reminderIcs({title,when,now,uid}){
+    const text=icsText(title), t=utcStamp(when), end=utcStamp(new Date(when.getTime()+10*60000));
+    return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Teacher Desk//Inbox Reminders//EN','CALSCALE:GREGORIAN','BEGIN:VEVENT',
+      'UID:'+uid,'DTSTAMP:'+utcStamp(now),'DTSTART:'+t,'DTEND:'+end,'SUMMARY:'+text,
+      'DESCRIPTION:'+icsText('Review your teaching update in Teacher Desk → Inbox.'),'TRANSP:TRANSPARENT',
+      'BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:'+text,'END:VALARM','END:VEVENT','END:VCALENDAR','']
+      .map(foldIcs).join('\r\n');
+  }
   function mount(){
   const nav=document.querySelector('#deskUI > nav');
   const board=document.getElementById('kidView');
@@ -261,6 +280,11 @@
 '#td-teacher-inbox .tdi-list h3{color:#184e43}'+
 '#td-teacher-inbox .tdi-view h3{color:#18334e}'+
 '@media(max-width:580px){#td-teacher-inbox .tdi-head,#td-teacher-inbox .tdi-quick{padding-top:8px;padding-bottom:8px}#td-teacher-inbox .tdi-quick{gap:6px}#td-teacher-inbox .tdi-quick button{font-size:.86rem;min-height:34px;padding:4px 7px}}'+
+'#td-teacher-inbox .tdi-reminder-launch{background:#ffe9b1;color:#533900;border-color:#cb9b3d}'+
+'#td-teacher-inbox .tdi-reminder{margin-top:12px;padding:11px;border:1px solid #dabe7a;border-radius:10px;background:#fff8e3}'+
+'#td-teacher-inbox .tdi-reminder-fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(100px,1fr) minmax(92px,1fr);gap:8px}'+
+'#td-teacher-inbox .tdi-reminder-fields input{width:100%}#td-teacher-inbox .tdi-reminder-status:not(:empty){margin-top:10px;font-weight:750}'+
+'@media(max-width:650px){#td-teacher-inbox .tdi-reminder-fields{grid-template-columns:repeat(2,minmax(0,1fr))}#td-teacher-inbox .tdi-reminder-fields>div:first-child{grid-column:1/-1}}'+
 '</style><div class="tdi-global"><div class="tdi-head"><div><h2 id="tdi-title">📬 Teacher Inbox</h2><p>Friday briefings and your family newsletter review.</p></div></div>'+
 '<div class="tdi-quick"></div></div><div class="tdi-newsletter-host"></div><div class="tdi-tabs" role="group" aria-label="Filter messages"></div>'+
 '<div class="tdi-grid"><div class="tdi-list" aria-label="Project updates and saved briefings"></div><section class="tdi-view" aria-label="Message"></section></div>'+
@@ -273,6 +297,48 @@
     List=dialog.querySelector('.tdi-list');View=dialog.querySelector('.tdi-view');
     dialog.addEventListener('close',()=>{dialog.querySelector('.tdi-newsletter-host dialog[open]')?.close();editing='';View.replaceChildren();List.replaceChildren();});
     document.body.append(dialog);
+  }
+  let reminderDraft=null;
+  function reminderForm(item){
+    const model=reminderDraft, panel=el('form','','tdi-reminder');panel.id='tdi-reminder-form';
+    panel.setAttribute('aria-label','Set up reminder');
+    const name=el('input'),date=el('input'),time=el('input');
+    name.id='tdi-reminder-name';name.type='text';name.required=true;name.maxLength=140;name.value=model.title;
+    date.id='tdi-reminder-date';date.type='date';date.required=true;date.value=model.date;
+    time.id='tdi-reminder-time';time.type='time';time.required=true;time.value=model.time;
+    name.addEventListener('input',()=>{model.title=name.value;});
+    date.addEventListener('change',()=>{model.date=date.value;});
+    time.addEventListener('change',()=>{model.time=time.value;});
+    const field=(label,input)=>{const w=el('div');const l=el('label',label);l.htmlFor=input.id;w.append(l,input);return w;};
+    const fields=el('div','','tdi-reminder-fields');fields.append(field('What to remember',name),field('Date',date),field('Time',time));
+    const msg=el('p','','tdi-reminder-status');msg.setAttribute('role','status');
+    const selectedTime=()=>{
+      if(!panel.reportValidity())return null;
+      const d=date.value,t=time.value,when=new Date(d+'T'+t+':00'),now=new Date();
+      const correct=validDate(d)&&/^\d{2}:\d{2}$/.test(t)&&Number.isFinite(when.getTime())&&
+        (when.getMonth()+1)===Number(d.slice(5,7))&&when.getDate()===Number(d.slice(8))&&when.getHours()===Number(t.slice(0,2))&&when.getMinutes()===Number(t.slice(3));
+      if(!correct||!name.value.trim()||when<=now){msg.textContent='Choose a valid date and time in the future.';return null;}
+      return {title:name.value.trim(),when,now};
+    };
+    const download=el('button','Download calendar reminder','tdi-primary');download.type='submit';
+    const copy=act('Copy ChatGPT reminder request',async()=>{
+      const val=selectedTime();if(!val)return;
+      const dateLabel=new Intl.DateTimeFormat('en-US',{dateStyle:'full',timeStyle:'long'}).format(val.when);
+      const request='Remind me on '+dateLabel+' to follow up on this Teacher Inbox item: '+val.title+'.';
+      try{await navigator.clipboard.writeText(request);msg.textContent='Copied. Paste the request into your ChatGPT chat to schedule it.';}
+      catch(_){const fallback=el('textarea');fallback.readOnly=true;fallback.value=request;fallback.setAttribute('aria-label','Reminder request to copy');panel.append(fallback);fallback.focus();fallback.select();msg.textContent='Copy the selected request and paste it into your ChatGPT chat.';}
+    });
+    const cancel=act('Cancel',()=>{reminderDraft=null;render();View.querySelector('[aria-controls=tdi-reminder-form]')?.focus();});
+    const controls=el('div','','tdi-actions');controls.append(download,copy,cancel);
+    panel.append(el('h3','Set up reminder'),el('p','Use your calendar, or copy a request to schedule it in ChatGPT. Times use this browser’s time zone.'),fields,controls,msg);
+    panel.addEventListener('submit',e=>{
+      e.preventDefault();const val=selectedTime();if(!val)return;
+      const uid=(globalThis.crypto?.randomUUID?.()||('td-'+Date.now()+'-'+Math.random().toString(36).slice(2)))+'@teacher-desk';
+      const url=URL.createObjectURL(new Blob([reminderIcs({...val,uid})],{type:'text/calendar;charset=utf-8'}));
+      const a=el('a');a.href=url;a.download='teacher-inbox-reminder.ics';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+      msg.textContent='Downloaded. Add the file to your calendar to turn on the alert.';
+    });
+    return panel;
   }
   function render(){
     if(!dialog?.open)return;
@@ -346,8 +412,17 @@
       act(item.read?'Mark unread':'Mark as read',()=>update({read:!item.read},item.read?'Marked unread.':'Marked as read.')),
       act(item.archived?'Move to inbox':'Archive',()=>update({archived:!item.archived},item.archived?'Moved to inbox.':'Archived.'))
     );
+    const configuring=reminderDraft?.row===item.rowId;
+    const reminder=act('Set up reminder',()=>{
+      reminderDraft=configuring?null:{row:item.rowId,title:('Review '+item.title).slice(0,140),date:'',time:'13:05'};
+      render();
+      if(reminderDraft)View.querySelector('#tdi-reminder-date')?.focus();
+    });
+    reminder.classList.add('tdi-reminder-launch');reminder.setAttribute('aria-expanded',String(configuring));reminder.setAttribute('aria-controls','tdi-reminder-form');
+    actions.append(reminder);
     if(!item.auto)actions.append(act('Edit',()=>{editing=item.date;status('');render();View.querySelector('textarea')?.focus();}));
     View.append(heading,el('p',item.project+' · '+pretty(item.date)),el('div',item.body,'tdi-body'),actions);
+    if(configuring)View.append(reminderForm(item));
   }
   button=act('📬',()=>{
     if(!teacherVisible())return;
