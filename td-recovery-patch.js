@@ -1823,7 +1823,7 @@ function tdInstallEnhancementGuides() {
       const [,u,w]=m;
       if(!uploadedWeeks.has(u+'|'+w))records.set(f,{unit:u,w:Number(w),builtIn:f,label:'Week '+w+' Enhancement Guide'});
     }
-    const rows=[...records.values()].sort((a,b)=>Number(b.unit===unit)-Number(a.unit===unit)||Number(a.unit.slice(1))-Number(b.unit.slice(1))||a.w-b.w);
+    const rows=[...records.values()].filter(x=>x.unit===unit).sort((a,b)=>a.w-b.w);
     const sig=JSON.stringify([unit,nowWeek,rows.map(x=>[x.id,x.builtIn,x.unit,x.label])]);
     const summary=section.querySelector('summary');
     if(section.dataset.tdGuideSignature===sig)return;
@@ -1833,7 +1833,7 @@ function tdInstallEnhancementGuides() {
     let main=b.querySelector('.td-guide-list');
     if(!main){main=e('div',null,'td-guide-list');b.append(main);}
     main.replaceChildren();
-    const now=rows.filter(x=>x.unit===unit);
+    const now=rows;
     function list(out,rs){
       let prev='';
       for(const x of rs){
@@ -1847,24 +1847,18 @@ function tdInstallEnhancementGuides() {
     }
     if(now.length)list(main,now);
     else main.append(e('p','No guides saved for '+(unit?acUnitName('reading',unit):'the current unit')+'.','muted'));
-    const oldRows=rows.filter(x=>x.unit!==unit);
-    if(oldRows.length){
-      const history=e('details',null,'td-guide-other');history.append(e('summary','Other units'));
-      list(history,oldRows);main.append(history);
-    }
     let form=b.querySelector('form');
     if(!form){
       form=e('form',null,'tm-form td-guide-form');form.dataset.tmSubj='reading';form.dataset.tdGuide='';
-      const sel=e('select');sel.name='unit';sel.setAttribute('aria-label','Guide unit');
-      for(const u of Object.keys(ANCHOR_SUBJ.reading.units())){
-        const option=e('option',acUnitName('reading',u));option.value=u;option.selected=u===unit;sel.append(option);
-      }
+      const sel=e('input');sel.name='unit';sel.type='hidden';sel.value=unit||'';
       const title=e('input');title.name='title';title.placeholder='Week and title (optional)';title.setAttribute('aria-label','Guide title');
       const url=e('input');url.name='url';url.type='url';url.placeholder='Or paste a guide link';url.setAttribute('aria-label','Guide link');
       const submit=e('button','➕ Add guide link');submit.type='submit';
       const upload=e('label','⬆️ Upload guides','ac-file'), file=e('input');file.type='file';file.name='file';file.hidden=true;file.multiple=true;file.accept='.pdf,.doc,.docx,.ppt,.pptx';upload.append(file);
       form.append(sel,title,url,submit,upload);b.prepend(form);
     }
+    form.elements.namedItem('unit').value=unit||'';
+    for(const control of form.querySelectorAll('button,input[type=file]'))control.disabled=!unit;
   }
   let pending;
   function schedule(){if(!pending)pending=setTimeout(()=>{pending=null;mount();},60);}
@@ -1892,11 +1886,10 @@ function tdTeacherManualNav() {
   }
   function head(s,label){
     const all=units(s), c=get(s), i=all.indexOf(c), text=names[s]||label;
-    const options=all.map(u=>'<option value="'+esc(u)+'"'+(u===c?' selected':'')+'>'+esc(acUnitName(s,u))+'</option>').join('');
     const button=(dir,icon,desc,disabled)=>'<button type="button" data-td-manual-step="'+dir+'" aria-label="'+esc(text+' · '+desc)+'" title="'+esc(desc)+'"'+(disabled?' disabled':'')+'>'+icon+'</button>';
     return '<div class="tm-head td-manual-head"><div><strong>📘 Teacher Manual</strong> <small>'+esc(text)+'</small></div>'+
       '<div class="td-manual-nav" data-td-manual-subj="'+esc(s)+'" role="group" aria-label="'+esc(text+' unit navigation')+'">'+
-      button(-1,'‹','Previous unit',i<=0)+'<select aria-label="'+esc(text+' teacher manual unit')+'" data-td-manual-unit>'+options+'</select>'+
+      button(-1,'‹','Previous unit',i<=0)+'<span class="td-manual-selected" tabindex="-1" data-td-manual-label>'+esc(c?acUnitName(s,c):'No unit scheduled')+'</span>'+
       button(1,'›','Next unit',i<0||i>=all.length-1)+
       (c!==current(s)?'<button type="button" data-td-manual-current title="Return to the scheduled unit">Current unit</button>':'')+'</div></div>';
   }
@@ -1906,21 +1899,30 @@ function tdTeacherManualNav() {
     const box=boxes[0];
     const next=action?box?.querySelector(action):null;
     if(next&&!next.disabled)next.focus({preventScroll:true});
-    else box?.querySelector('select')?.focus({preventScroll:true});
+    else box?.querySelector('[data-td-manual-label]')?.focus({preventScroll:true});
   }
-  document.addEventListener('change',e=>{
-    const el=e.target.closest?.('[data-td-manual-unit]'), s=el?.closest('[data-td-manual-subj]')?.dataset.tdManualSubj;
-    if(s&&set(s,el.value))redraw(s,'select');
-  });
   document.addEventListener('click',e=>{
     const el=e.target.closest?.('[data-td-manual-step],[data-td-manual-current]');
     const s=el?.closest('[data-td-manual-subj]')?.dataset.tdManualSubj;
     if(!s)return;
     const step=el.dataset.tdManualStep, target=step?units(s)[units(s).indexOf(get(s))+Number(step)]:current(s);
-    if(set(s,target))redraw(s,step?'[data-td-manual-step="'+step+'"]':'select');
+    if(set(s,target))redraw(s,step?'[data-td-manual-step="'+step+'"]':'[data-td-manual-label]');
   });
   return {head,get,guide};
 }
+function tdTeacherManualCompact(subj,label) {
+  const unit=tdManualNav.get(subj);
+  const rows=tmList(subj).filter(x=>x.unit===unit&&!tdManualNav.guide(x));
+  const named=rows.map(x=>'<li><button type="button" class="tm-link" data-tm-open="'+esc(subj+':'+x.id)+'" title="'+esc(x.url||x.name||'')+'"><span>'+esc(tmName(x))+'</span><small aria-hidden="true">↗</small></button></li>').join('');
+  const references=(subj==='reading'&&typeof TM_BU_URL==='string'?[{title:'Benchmark Universe',url:TM_BU_URL}]:[])
+    .concat((typeof TM_ALWAYS!=='undefined'&&TM_ALWAYS[subj])||[])
+    .filter(x=>x?.title&&/^https?:\/\//i.test(x.url||''));
+  const refs=references.length?'<details class="td-manual-refs"><summary>Reference links</summary><ul>'+references.map(x=>'<li><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.title)+' ↗</a></li>').join('')+'</ul></details>':'';
+  return tdManualNav.head(subj,label)+'<div class="tm-body td-manual-content">'+
+    (named?'<ul class="td-manual-list">'+named+'</ul>':'<p class="muted td-manual-none">No manual filed for this unit yet.</p>')+
+    refs+'</div>';
+}
+
 function tdTeacherManualCss(){return `
 /* Keep the panels inside their column even when the browser only has half the board. */
 .tm-box,.tm-box .tm-body,.tm-box .tm-head,.tm-box .tm-row,.tm-box .tm-now,.tm-box .tm-btns,.tm-box .tm-more {min-width:0;max-width:100%;box-sizing:border-box}
@@ -1931,7 +1933,19 @@ function tdTeacherManualCss(){return `
 .tm-box .tm-head.td-manual-head{display:flex;flex-direction:column;align-items:flex-start;gap:.4rem;grid-column:1/-1}
 .tm-box .td-manual-head small{display:inline;margin-inline-start:.35em}
 .tm-box .td-manual-nav{display:flex;align-items:center;gap:.32rem;min-width:0;max-width:100%;flex-wrap:wrap}
-.tm-box .td-manual-nav select{width:auto;max-width:min(100%,25rem);min-width:0;flex:0 1 auto;min-height:2rem;color:var(--ink,inherit);font:inherit}
+.tm-box .td-manual-selected{font-weight:750;font-size:.9rem;line-height:1.25;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.tm-box.tm-reading,.tm-box{min-height:0!important;gap:.3rem;padding:.65rem .75rem!important;grid-template-columns:minmax(0,1fr);align-content:start}
+.tm-box .td-manual-content{display:grid!important;grid-template-columns:minmax(0,1fr);gap:.3rem;min-height:0!important;padding:0!important;margin:0}
+.tm-box .td-manual-list,.tm-box .td-manual-refs ul{list-style:none;padding:0;margin:0}
+.tm-box .td-manual-list{display:flex;flex-wrap:wrap;gap:.3rem;align-items:flex-start}
+.tm-box .td-manual-list li{display:flex;flex:0 1 auto;min-width:0;max-width:100%;margin:0;padding:0}
+.tm-box .td-manual-list .tm-link{display:inline-flex;justify-content:flex-start;align-items:center;gap:.4rem;box-sizing:border-box;min-height:2rem!important;height:auto!important;width:auto!important;min-width:0!important;max-width:100%;padding:.26rem .55rem!important;white-space:normal!important;text-align:left;font-size:.86rem!important;line-height:1.26!important;overflow-wrap:anywhere}
+.tm-box .td-manual-list .tm-link span{min-width:0;overflow-wrap:anywhere}
+.tm-box .td-manual-refs,.tm-box .td-manual-none{margin:.1rem 0;font-size:.82rem;line-height:1.25}
+.tm-box .td-manual-refs summary{cursor:pointer;width:fit-content;font-size:inherit}
+.tm-box .td-manual-refs li{margin:.2em 0}
+.tm-box .td-manual-refs a{overflow-wrap:anywhere}
+
 .tm-box .td-manual-nav button{min-height:2rem;min-width:2rem;padding:.15rem .45rem;border-radius:.4rem;color:inherit}
 .tm-box .td-manual-nav button:disabled{opacity:.42;cursor:default}
 .tm-box .td-manual-nav [data-td-manual-step]{font-size:1.15rem;line-height:1}
@@ -1975,10 +1989,8 @@ function patchPage(html){
     s=s.replace("title: f.title.value.trim(), url, at: Date.now()", "title: f.title.value.trim(), url, at: Date.now(), ...(f.hasAttribute('data-td-guide') ? {tdEnhancementGuide:true} : {})");
     s=s.replace("file: 1, at: Date.now() };", "file: 1, at: Date.now(), ...(f.hasAttribute('data-td-guide') ? {tdEnhancementGuide:true} : {}) };");
     s=s.replace("x.unit === unit && !TM_NOT_PLAN.test", "x.unit === unit && !x.tdEnhancementGuide && !TM_NOT_PLAN.test");
-    s=s.replace('const head = `<div class="tm-head">📘 Teacher Manual <small>${label}</small></div>`;', 'const head = tdManualNav.head(subj,label);');
-    s=s.replace("cur = acUnitNow('reading', ymd(new Date()));", "cur = tdManualNav.get('reading');");
-    s=s.replace("cur = acUnitNow(subj, ymd(new Date())), all = tmList(subj)", "cur = tdManualNav.get(subj), all = tmList(subj)");
-    s=s.replace("tmList('reading').filter(x => x.unit === cur)", "tmList('reading').filter(x => x.unit === cur && !tdManualNav.guide(x))");
+    const start=s.indexOf('function tmHTML(subj, label) {'), close=s.indexOf('\n}',start);
+    if(start>=0&&close>start)s=s.slice(0,start)+tdTeacherManualCompact.toString().replace('function tdTeacherManualCompact(subj,label)','function tmHTML(subj, label)')+s.slice(close+2);
     s='const tdManualNav=('+tdTeacherManualNav.toString()+')();\n'+s;
 
     return s;
