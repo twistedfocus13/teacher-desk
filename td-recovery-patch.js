@@ -725,6 +725,14 @@ html.mm-tall #mmView .mm-wx .kv-wx-word{display:block;font-size:.86em}
 #mmView .td-mm-lunch .mm-tb{min-height:0;display:flex;flex-direction:column;justify-content:flex-start;gap:.14em}
 #mmView .td-mm-lunch .lunch-holiday{color:#a85400;border:1px solid #f59e0b;background:#fff5d2;border-radius:2em;padding:.12em .55em;white-space:normal;line-height:1.15}
 #mmView .td-mm-lunch .kv-lunch{flex:1;min-height:0;margin:0;color:#7c2d12;font-size:1.08em;gap:0 .55em;grid-auto-rows:minmax(min-content,1fr)}
+
+/* Our Day uses the lunch menu's ruled, evenly spaced rows. */
+#kidView .kv-sched :has(> .kv-time):has(> .kv-what){display:grid;grid-template-columns:minmax(3.9ch,max-content) minmax(0,1fr);column-gap:.54em;align-items:center;padding:.35em .08em;min-height:2.15em;border-bottom:1px solid #b9cee482;box-sizing:border-box}
+#kidView .kv-sched :has(> .kv-time):has(> .kv-what):last-child{border-bottom:0}
+#kidView .kv-sched .kv-time{align-self:start;padding-top:.04em;white-space:nowrap;font-variant-numeric:tabular-nums}
+#kidView .kv-sched .kv-what{min-width:0;line-height:1.23;word-break:normal;overflow-wrap:break-word}
+#kidView .kv-sched .td-schedule-food{display:grid;margin:.19em 0 .1em;grid-auto-rows:minmax(min-content,1fr);font-size:.92em;color:#3c5571}
+#kidView .kv-sched .td-schedule-food>[role=listitem]{display:block;padding:.22em .05em;border-top:1px solid #c7d8e8a1;line-height:1.13}
 #mmView .td-mm-lunch .kv-lunch li{display:flex;align-items:center;padding:.15em 0;border:0;border-bottom:1px solid #d6dfed;line-height:1.1;overflow-wrap:break-word}
 #mmView .td-mm-jar .mm-tb{display:flex;flex:1;min-height:0}
 #mmView .td-mm-jar-open{font:inherit;border:0;background:transparent;color:#352567;cursor:pointer;padding:0;width:100%;height:100%;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;align-items:center}
@@ -1580,9 +1588,8 @@ html.td-lite-board .td-lite-badge{flex:0 0 auto;align-self:center;font:750 .65em
 function tdLunchMenus(){
   const menus={};
   function fill(){
-    const k=tdClassroom.read().k, choices=menus[k];
-    if(!choices)return;
-    const rows=[...document.querySelectorAll('#schedule li > .grow')];
+    const k=tdClassroom.read().k, choices=menus[k]||[];
+    const rows=choices.length?[...document.querySelectorAll('#schedule li > .grow')]:[];
     for(const row of rows){
       if(!/^🍔\s*Lunch$/.test(row.textContent.trim()))continue;
       const s=document.createElement('small');s.style.display='block';
@@ -1591,9 +1598,21 @@ function tdLunchMenus(){
     for(const time of document.querySelectorAll('#kidView .kv-sched .kv-time')){
       if(time.textContent.trim()!=='12:35')continue;
       const row=time.parentElement.querySelector('.kv-what');
-      if(row&&/^🍔\s*Lunch$/.test(row.textContent.trim())){
-        row.append(document.createTextNode(' · '+choices.join(' · ')));
+      if(!row||row.querySelector('.td-schedule-food'))continue;
+      const label=row.textContent.trim();
+      const existing=label.match(/^(.*?)\bLunch\s*·\s*(.+)$/i);
+      const parts=existing?existing[2].split(/\s+·\s+/).map(x=>x.trim()).filter(Boolean):null;
+      if(!parts&&(!choices.length||!/^🍔\s*Lunch$/.test(label)))continue;
+      if(parts&&parts.length){
+        if(row.querySelector('a,button,input,[role="button"]'))continue;
+        // Keep any menu already supplied by the class schedule; the district feed is a fallback.
+        row.replaceChildren(document.createTextNode(existing[1]+'Lunch'));
       }
+      const food=document.createElement('span');food.className='td-schedule-food';food.setAttribute('role','list');food.setAttribute('aria-label','Lunch choices');
+      for(const choice of parts?.length?parts:choices){
+        const line=document.createElement('span');line.textContent=choice;line.setAttribute('role','listitem');food.append(line);
+      }
+      row.append(food);
     }
   }
   const href=new URL('lunch-menu.json',location.href);
