@@ -3125,7 +3125,7 @@ function tdMaterialsPrintTools(){
   }
   function draw(pane,unit,items,checking,team){
     const sig=JSON.stringify([unit,checking,team,items.map(({f,...x})=>[x,!!f])]);
-    let box=pane.querySelector('.td-material-print');
+    let box=pane.querySelector('.td-material-print:not(.td-bench-additional)');
     if(box&&memo.get(box)===sig)return;
     if(!box){box=el('section',null,'td-material-print');pane.append(box);}
     memo.set(box,sig);
@@ -3168,7 +3168,7 @@ function tdMaterialsPrintTools(){
     for(const {pane,subj,unit} of views){
       try{draw(pane,unit,rowsFor(subj,unit,dates,published,team,cache),loading&&!published,team);}
       catch(_){
-        if(!pane.querySelector('.td-material-print')){
+        if(!pane.querySelector('.td-material-print:not(.td-bench-additional)')){
           const box=el('section',null,'td-material-print');box.append(el('h4','From the Print List'),el('p','Could not check the Print List right now.'));pane.append(box);
         }
       }
