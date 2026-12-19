@@ -1526,6 +1526,15 @@ function tdSourceResourceCSS(){
 .td-idea-bubble b{margin-bottom:.2rem;font-size:.85rem}
 .td-idea-bubble:after,.td-idea-bubble:before{content:"";position:absolute;width:.34rem;height:.34rem;border-radius:50%;left:1.05rem;bottom:-.4rem;background:inherit;border:inherit}
 .td-idea-bubble:before{width:.19rem;height:.19rem;left:.7rem;bottom:-.61rem}
+.td-scene-reading-copy{margin:0 auto .7rem;max-width:45rem;border:1px solid #d7c6e5;background:#fffaf7;color:#37274c;border-radius:.8rem;padding:.85rem;line-height:1.45}
+.td-scene-reading-copy>small{display:block;margin:0 0 .55rem;font-weight:750;color:#5a3975}
+.td-scene-reading-copy section{padding:.52rem .7rem;margin:.38rem 0;border-radius:.65rem;background:#f2e6fb}
+.td-scene-reading-copy section:nth-of-type(2){background:#fff0df}.td-scene-reading-copy section:nth-of-type(3){background:#e5f5ea}.td-scene-reading-copy section:nth-of-type(4){background:#f9e5ee}
+.td-scene-reading-copy h4{margin:0 0 .24rem;color:#3e275a;font-size:1.02rem}
+.td-scene-reading-copy p,.td-scene-reading-copy li{font-size:1rem;margin:.1rem 0}
+.td-scene-reading-copy ol{margin:.25rem 0;padding-left:1.6rem}
+.td-scene-original{max-width:45rem;margin:.6rem auto 0}
+.td-scene-original summary{font-size:.85rem;font-weight:700;cursor:pointer}
 `;
   document.head.append(sheet);
 }
@@ -2452,6 +2461,71 @@ function tdSlideshowCharts(files) {
     }).catch(()=>{if(d.open)summary.textContent='Couldn’t check the earlier slides on this device.';});
     return section;
   }
+  function sceneReadingCopy(r){
+    if(r.variant==='scene-prompt')return [
+      ['Continue the story',['In “Something Uneasy in the Air,” Cracker snarls at a stranger wearing a uniform. Imagine what happens next when the soldier leaves with Cracker. Write that new scene.']],
+      ['Stay true to the excerpt',['Use what the story has already shown about the setting, characters, and plot.']]
+    ];
+    if(r.variant==='scene-checklist')return [
+      ['Build the scene',['Pick up where the story stopped.','Keep the original setting, narrator, and characters.','Use details and dialogue.','Make the new events follow naturally.','Give the scene an ending.']],
+      ['Use evidence about the characters',['Infer character traits from what characters do and say in the excerpt.']],
+      ['Keep the characters’ voices',['Show thoughts, feelings, and choices that fit their traits.']],
+      ['Check your conventions',['Use past progressive tense correctly (for example, “was walking”).','Check the spelling of words that are easy to mix up.']]
+    ];
+    return null;
+  }
+  function sceneTypeset(pane,sections,r){
+    const article=el('article',null,'td-scene-reading-copy');
+    article.append(el('small','Readable edition · Based on the original slide'));
+    const list=r.variant==='scene-checklist';
+    let num=0;
+    for(const [heading,entries] of sections){
+      const section=el('section');section.append(el('h4',heading));
+      if(list){
+        const ul=el('ol');ul.start=num+1;
+        for(const t of entries){ul.append(el('li',t));num++;}
+        section.append(ul);
+      }else for(const t of entries)section.append(el('p',t));
+      article.append(section);
+    }
+    pane.prepend(article);return article;
+  }
+  async function scenePrintImage(title,sections,r){
+    const canvas=el('canvas');canvas.width=1500;canvas.height=1650;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#fffaf4';ctx.fillRect(0,0,1500,1650);
+    ctx.fillStyle='#5b3679';ctx.fillRect(0,0,1500,155);
+    ctx.fillStyle='#fff';ctx.font='bold 62px sans-serif';ctx.fillText(title,70,99,1360);
+    let y=216, i=0, n=0;
+    const isList=r.variant==='scene-checklist';
+    const split=(text,width)=>{
+      const lines=[];let line='';
+      for(const word of text.split(' ')){
+        if(line&&ctx.measureText(line+' '+word).width>width){lines.push(line);line=word;}
+        else line+=line?' '+word:word;
+      }
+      if(line)lines.push(line);return lines;
+    };
+    const colors=['#f2e6fb','#fff0df','#e5f5ea','#f9e5ee'];
+    for(const [heading,entries] of sections){
+      ctx.font='40px sans-serif';
+      const pieces=entries.map(t=>split(t,1230));
+      const h=97+pieces.reduce((sum,rows)=>sum+50*rows.length+15,0);
+      ctx.fillStyle=colors[i++%colors.length];ctx.fillRect(62,y-20,1376,h);
+      ctx.fillStyle='#38264b';ctx.font='bold 46px sans-serif';ctx.fillText(heading,90,y+40);
+      y+=110;
+      for(const lines of pieces){
+        ctx.font='40px sans-serif';
+        if(isList){ctx.strokeStyle='#785598';ctx.lineWidth=3;ctx.strokeRect(93,y-34,34,34);ctx.fillText(String(++n)+'.',144,y);}
+        const left=isList?214:90;
+        for(const line of lines){ctx.fillText(line,left,y);y+=50;}
+        y+=15;
+      }
+      y+=40;
+    }
+    ctx.font='25px sans-serif';ctx.fillStyle='#533f62';ctx.fillText('Readable edition · English GR4 Unit 4 Week 2 · slide 29',70,1602);
+    return new Promise((ok,no)=>canvas.toBlob(blob=>blob?ok(blob):no(Error('Could not render the clearer chart')),'image/png'));
+  }
   async function show(s,r) {
     preview?.close();
     const d=el('dialog',null,'td-slide-chart-dialog');preview=d;
@@ -2470,16 +2544,37 @@ function tdSlideshowCharts(files) {
     d.addEventListener('close',()=>{if(url)URL.revokeObjectURL(url);d.remove();},{once:true});
     if(r.kind==='slide')return;
     try{
-      const b=await picture(s,r);if(!d.open)return;
-      url=URL.createObjectURL(b);
-      const img=el('img');img.alt=r.title;img.src=url;pane.insertBefore(img,status);
-      status.textContent=r.crop?'Original excerpt from slide '+r.page:r.kind==='pdf'?'Original slide':'Original chart image from the slide';
+      const clearer=sceneReadingCopy(r);
+      let b;
+      if(clearer){
+        sceneTypeset(pane,clearer,r);
+        status.textContent='The original slide contains a low-resolution image. This readable edition preserves the task and checklist in clear type.';
+        const source=el('details',null,'td-scene-original');
+        source.append(el('summary','See the original slide crop'));
+        source.addEventListener('toggle',async()=>{
+          if(!source.open||source.dataset.loaded)return;
+          source.dataset.loaded='yes';
+          const note=el('p','Loading original crop…');source.append(note);
+          try{
+            const orig=await picture(s,r);if(!d.open)return;
+            url=URL.createObjectURL(orig);
+            const img=el('img');img.alt='Original slide crop: '+r.title;img.src=url;note.replaceWith(img);
+          }catch(_){note.textContent='The original image could not be loaded.';delete source.dataset.loaded;}
+        });
+        pane.append(source);
+      }else{
+        b=await picture(s,r);if(!d.open)return;
+        url=URL.createObjectURL(b);
+        const img=el('img');img.alt=r.title;img.src=url;pane.insertBefore(img,status);
+        status.textContent=r.crop?'Original excerpt from slide '+r.page:r.kind==='pdf'?'Original slide':'Original chart image from the slide';
+      }
       if(r.reference||(r.contextOnly&&!r.chart))return;
       const button=el('button',already(s,r)?'Already saved':'Add to Class View');button.type='button';button.disabled=already(s,r);
       button.onclick=async()=>{
         if(already(s,r))return;
         button.disabled=true;
         try{
+          if(clearer&&!b)b=await scenePrintImage(r.title,clearer,r);
           const ext=b.type==='image/jpeg'?'jpg':b.type.split('/')[1]||'png';
           const f=new File([b],r.title.replace(/[^\p{L}\p{N} ._-]/gu,'').slice(0,86)+'.'+ext,{type:b.type});
           // Use the same upload store and sync flow as a chart the teacher attached by hand.
