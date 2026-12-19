@@ -335,6 +335,19 @@
  @media (prefers-reduced-motion:reduce) {body[data-winter] #app:not([hidden])::after {animation:none;}}
 }
 @media screen and (max-width:700px){body[data-winter] #app:not([hidden])::after{right:-60px;opacity:.52;}}
+  .team-chart { margin-top:12px; padding:12px 14px; border:1px solid #b7c5e4; border-radius:12px; background:#f8faff; color:#172447; }
+  .team-chart summary { font-weight:750; cursor:pointer; }
+  .team-chart .tc-sheet { display:flow-root; transform-origin:top; padding:2px 0 0; }
+  .team-chart .tc-sheet::before { content:''; display:block; height:4px; margin-top:8px; border-radius:10px; background:linear-gradient(#d7e1f5,#9eb2d8,#dce7f9); box-shadow:0 2px 3px #1724471c; }
+  .team-chart h4 { margin:10px 0 5px; font-size:1rem; }
+  .team-chart .tc-standard { color:#425679; font-size:.85rem; }
+  .team-chart dl { display:grid; gap:7px; margin:10px 0 0; }
+  .team-chart dl div { padding:8px 10px; border-radius:8px; background:#eaf1ff; }
+  .team-chart dl div:nth-child(2) { background:#eee9fd; }
+  .team-chart dl div:nth-child(3) { background:#fff4db; }
+  .team-chart dt { font-weight:750; }
+  .team-chart dd { margin:2px 0 0; }
+  @media print { .team-chart { break-inside:avoid; } }
 </style></head><body>
 <div id="lock"><form id="f"><h1>👥 4th Grade Team Plans</h1><p>Type the team passcode.</p>
   <input id="pw" type="password" autocomplete="current-password" placeholder="Team passcode" autofocus>
@@ -585,6 +598,42 @@ const subjCard = (s, k) => { const t = SUBJ[s.key]; return `<section class="subj
 const mwBtn = (r) => r && r.mw && D.morning ? `<button type="button" class="mwb" data-mw="${r.mw.n}|${r.mw.pg || 0}" title="Open the Morning Work PDF${r.mw.pg ? ' (go to page ' + r.mw.pg + ')' : ''}">📄 Day ${r.mw.n}${r.mw.pg ? ' · p. ' + r.mw.pg : ''}</button>` : '';
 // 12-05: lines she ticked from her Weekly Schedule (meetings, quizzes, due dates...)
 const wkBox = d => (d.wk || []).length ? `<div class="wkbox"><h4>🗓️ Also today</h4>${d.wk.map(x => `<div>${esc(x.ico)} ${et(x.t)}</div>`).join('')}</div>` : '';
+// Reviewed lesson-specific suggestion; Team View never reads teacher-only guides.
+function teamSuggestedChart(s) {
+  if (!s || s.key !== 'reading' || !/^Unit 4\s*·\s*Week 1\s*·\s*Day 1(?:\s|$)/i.test(s.what || '') ||
+      !(s.std || []).some(x => x && String(x.code).trim().toUpperCase() === '4.RL.2.D')) return '';
+  return `<details class="team-chart" open><summary>📌 Suggested Reading anchor chart</summary>
+    <div class="tc-sheet"><h4>Who is telling the story?</h4><div class="tc-standard">4.RL.2.D · Unit 4 · Week 1 · Day 1 · Lesson 2</div>
+    <dl><div><dt>First Person</dt><dd>A character tells the story: “I opened the door.”</dd></div>
+    <div><dt>Third Person</dt><dd>A narrator tells about the characters: “Mia opened the door.”</dd></div>
+    <div><dt>Prove It</dt><dd>Find a clue in the narration, not just inside dialogue.</dd></div></dl></div></details>`;
+}
+const teamChartRolling = new WeakMap();
+document.addEventListener('click', e => {
+  const summary = e.target.closest && e.target.closest('.team-chart > summary');
+  if (!summary || e.defaultPrevented || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const chart = summary.parentElement, sheet = chart.querySelector('.tc-sheet');
+  if (!sheet || !chart.animate || !sheet.animate) return; // native disclosure fallback
+  e.preventDefault();
+  const prev = teamChartRolling.get(chart), opening = prev ? !prev.opening : !chart.open;
+  const start = chart.getBoundingClientRect().height;
+  const from = chart.open ? getComputedStyle(sheet).transform : 'scaleY(.08)';
+  if (prev) { prev.size.cancel(); prev.paper.cancel(); }
+  chart.open = true; // keep the real poster available until the closing animation finishes
+  const expanded = chart.getBoundingClientRect().height;
+  const collapsed = expanded - sheet.getBoundingClientRect().height;
+  const timing = { duration: 320, easing: 'cubic-bezier(.25,.8,.35,1)', fill:'both' };
+  const size = chart.animate([{height:start+'px',overflow:'hidden'},{height:(opening ? expanded : collapsed)+'px',overflow:'hidden'}], timing);
+  const paper = sheet.animate([{transform:from},{transform:opening ? 'scaleY(1)' : 'scaleY(.08)'}], timing);
+  const roll = {size,paper,opening};
+  teamChartRolling.set(chart, roll);
+  size.onfinish = () => {
+    if (teamChartRolling.get(chart) !== roll) return;
+    chart.open = opening;
+    teamChartRolling.delete(chart);
+    size.cancel(); paper.cancel();
+  };
+});
 function dayHTML(k) {
   const d = D.days[k];
   if (!d) return '<div class="card empty">No plans shared for this day.</div>';
@@ -592,7 +641,7 @@ function dayHTML(k) {
   const isToday = k === sideDay().k; d._k = k;
   return `<div class="card"><div class="dayhead"><h2>${esc(nice(k))}</h2>${d.half ? `<span class="tag">⏰ ${esc(d.half)}</span>` : ''}</div>
     ${glanceHTML(d, isToday ? 'is-today' : '')}${isToday ? '<p class="muted small glance-note">🕘 This day\'s schedule is in the right sidebar.</p>' : ''}${isToday ? `<div class="wk-today">${wkBox(d)}</div>` : wkBox(d)}</div>
-    <div class="subjs">${d.subs.map(s => subjCard(s, k)).join('')}</div>`;
+    <div class="subjs">${d.subs.map(s => subjCard(s, k)).join('')}</div>${teamSuggestedChart(d.subs.find(s => s.key === 'reading'))}`;
 }
 function glanceHTML(d, cls) {
   const subs = Object.fromEntries(d.subs.map(s => [s.key, s]));
@@ -1061,7 +1110,7 @@ function flowHTML(k, key) {
   return `<div class="fw" role="dialog" aria-modal="true" aria-label="${t.name} lesson flow" style="--sc:${t.c}">
     <div class="fh"><span class="nm">${t.ico} ${t.name}</span>${s.time ? `<span class="tm">🕘 ${esc(s.time)}</span>` : ''}<button type="button" class="x" data-flow-x title="Close">✕</button>
       <div class="hd">${esc(nice(k, { weekday: 'long', month: 'long', day: 'numeric' }))} · ${et(s.what || '')}</div></div>
-    <div class="fbody">${start}
+    <div class="fbody">${start}${teamSuggestedChart(s)}
       ${(s.std || []).length ? `<div class="fblk"><h4>📏 Standard${s.std.length > 1 ? 's' : ''}</h4><div class="fstd">${s.std.map(x => `<div><b>${esc(x.code)}</b> ${et(x.text)}</div>`).join('')}</div></div>` : ''}
       ${s.target ?`<div class="fblk"><h4>🎯 Learning target</h4><div class="ftgt">${et(s.target)}</div></div>` : ''}
       ${core.length ? `<div class="fblk noprint"><h4>🧰 Core Resources <span class="samp">(from the unit plan)</span></h4><div class="fres">${core.map(c => `<button type="button" data-fi="${it(c)}">${lbl(c)}</button>`).join('')}</div></div>` : ''}
