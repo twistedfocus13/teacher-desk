@@ -1040,6 +1040,18 @@ function tdLexiaCss(){
 #kidView [data-kv-timer="lexia"] .td-lex-pips i{width:.85em;height:.3em;border-radius:.15em;background:#25344d}
 #kidView [data-kv-timer="lexia"] .td-lex-pips i.on{background:#3ad29f;box-shadow:0 0 .3em #3ad29f99}
 #kidView [data-kv-timer="lexia"] .td-lex-pips i.now{background:#ffd84a;box-shadow:0 0 .35em #ffd84aaa}
+/* Exit Tickets: the countdown and both scoreboards share one horizontal band. */
+#kidView .ex-subj [data-kv-timer="lexia"]:has(> .td-lex-score){grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);grid-template-rows:repeat(4,auto);column-gap:.6em}
+#kidView .ex-subj [data-kv-timer="lexia"]:has(> .td-lex-score) > .kv-timer-l{grid-area:1/1;min-width:0}
+#kidView .ex-subj [data-kv-timer="lexia"]:has(> .td-lex-score) > .kv-timer-n{grid-area:2/1;justify-self:start}
+#kidView .ex-subj [data-kv-timer="lexia"]:has(> .td-lex-score) > .kv-timer-bar{grid-area:3/1}
+#kidView .ex-subj [data-kv-timer="lexia"]:has(> .td-lex-score) > .kv-timer-b{grid-area:4/1;justify-self:start;white-space:normal}
+#kidView .ex-subj [data-kv-timer="lexia"]:has(> .td-lex-score) > .td-lex-score{grid-area:1/2/5/3;align-self:stretch;min-width:0;margin:0;display:flex;flex-direction:column;justify-content:center}
+#kidView .ex-subj [data-kv-timer="lexia"]:has(> .td-lex-score) .td-lex-sh{flex-wrap:wrap}
+#kidView .ex-subj [data-kv-timer="lexia"]:has(> .td-lex-score) .td-lex-teams{gap:.2em}
+#kidView .ex-subj [data-kv-timer="lexia"]:has(> .td-lex-score) .td-lex-tname{overflow-wrap:anywhere;text-align:center}
+#kidView .ex-subj [data-kv-timer="lexia"]:has(> .td-lex-score) .td-lex-pips{gap:.12em}
+#kidView .ex-subj [data-kv-timer="lexia"]:has(> .td-lex-score) .td-lex-pips i{width:.62em}
 `;
 }
 
