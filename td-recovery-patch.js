@@ -1766,7 +1766,7 @@ function tdUnitVideoTools() {
         for(const s of sources){
           if(!sec.isConnected||!sec.open||!sec.getClientRects().length||document.hidden)break;
           if(!cache.has(s.key)){
-            try{cache.set(s.key,await scan(s));}catch(_){cache.set(s.key,{videos:[],failed:true});}
+            await scanOne(s);
             if(sec.isConnected)draw(sec,subj,sources);
           }
         }
@@ -1781,6 +1781,7 @@ function tdUnitVideoTools() {
     document.addEventListener('toggle',e=>{if(e.target.matches?.('details')&&e.target.open&&visible().length)queue();},true);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue();});
     document.addEventListener('td:manual-unit',queue);
+    document.addEventListener('td:resource-view',queue);
     for(const type of ['change','submit'])document.addEventListener(type,e=>{
       if(e.target.closest?.('.ss-form,.tm-form,[data-rday],[data-mday],[data-vday]')&&visible().length)queue();
     });
@@ -1790,7 +1791,21 @@ function tdUnitVideoTools() {
     observer.observe(document.body,{childList:true,subtree:true});
     queue();
   }
-  return {install,videoLink,zip,office,pdf,timed,blobFor};
+  const inFlight=new Map();
+  function scanOne(source){
+    if(cache.has(source.key))return Promise.resolve(cache.get(source.key));
+    if(!inFlight.has(source.key)){
+      inFlight.set(source.key,scan(source).catch(()=>({videos:[],failed:true})).then(result=>{
+        cache.set(source.key,result);inFlight.delete(source.key);return result;
+      }));
+    }
+    return inFlight.get(source.key);
+  }
+  function checkSource(source){
+    if(cache.get(source.key)?.failed&&!inFlight.has(source.key))cache.delete(source.key);
+    return scanOne(source);
+  }
+  return {install,batchSources:sourceList,checkSource,queue,videoLink,zip,office,pdf,timed,blobFor};
 }
 
 function tdInstallEnhancementGuides() {
@@ -2368,7 +2383,7 @@ function tdSlideshowCharts(files) {
         for(const s of ss){
           if(!sec.isConnected||!sec.open||!sec.getClientRects().length||document.hidden)break;
           if(!map.has(s.key)){
-            try{map.set(s.key,await scan(s));}catch(_){map.set(s.key,{rows:[],failed:true});}
+            await scanOne(s);
             if(sec.isConnected)draw(sec,subj,ss);
           }
         }
@@ -2382,12 +2397,62 @@ function tdSlideshowCharts(files) {
     document.addEventListener('toggle',e=>{if(e.target.matches?.('details')&&e.target.open&&views().length)queue();},true);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue();});
     document.addEventListener('td:manual-unit',queue);
+    document.addEventListener('td:resource-view',queue);
     const watch=new MutationObserver(records=>{
       if(records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.('.ac-wrap,.ss-sec,.ac-sec:not(.uv-sec)')||n.querySelector?.('.ac-wrap,.ss-sec,.ac-sec:not(.uv-sec)')))))queue();
     });
     watch.observe(document.body,{childList:true,subtree:true});queue();
   }
-  return {install,ppt,pdf,heading,sub};
+  const inFlight=new Map();
+  function scanOne(source){
+    if(map.has(source.key))return Promise.resolve(map.get(source.key));
+    if(!inFlight.has(source.key)){
+      inFlight.set(source.key,scan(source).catch(()=>({rows:[],failed:true})).then(result=>{
+        map.set(source.key,result);inFlight.delete(source.key);return result;
+      }));
+    }
+    return inFlight.get(source.key);
+  }
+  function checkSource(source){
+    if(map.get(source.key)?.failed&&!inFlight.has(source.key))map.delete(source.key);
+    return scanOne(source);
+  }
+  return {install,batchSources:list,checkSource,queue,ppt,pdf,heading,sub};
+}
+
+function tdAllSubjectMedia(video,chart){
+  let busy=false;
+  const report=(busy,text)=>document.dispatchEvent(new CustomEvent('td:media-scan-status',{detail:{busy,text}}));
+  document.addEventListener('td:scan-all-media',async()=>{
+    if(busy||document.querySelector('#kidView:not([hidden])')?.getClientRects().length)return;
+    busy=true;
+    let checked=0,total=0,skipped=0,partial=0;
+    const names={reading:'Reading',writing:'Writing',math:'Math',va:'VA Studies'};
+    try{
+      const jobs=[],seen=new Set();
+      for(const subj of Object.keys(names))for(const [tool,kind] of [[chart,'anchor charts'],[video,'videos']]){
+        for(const source of tool.batchSources(subj)){
+          const dedupe=kind+source.key;
+          if(seen.has(dedupe))continue;seen.add(dedupe);
+          jobs.push({tool,kind,subj:source.subj||subj,source});
+        }
+      }
+      total=jobs.length;
+      for(const {tool,kind,subj,source} of jobs){
+        report(true,'Checking '+names[subj]+' for '+kind+' ('+checked+' of '+total+' checks)…');
+        const result=await tool.checkSource(source);
+        if(result.failed||result.unsupported)skipped++;
+        else if(result.partial)partial++;
+        checked++;
+        await new Promise(resolve=>setTimeout(resolve,0));
+      }
+      report(false,total?'Finished '+checked+' checks across all subjects.'+
+        (skipped?' '+skipped+' skipped (linked, unsupported, or unreadable).':'')+
+        (partial?' '+partial+' only partly readable.':'')+
+        ' Open Anchor Charts or Videos for the selected unit.':'No uploaded slides or unit plans were found to scan.');
+    }catch(_){report(false,'Scan stopped after '+checked+' of '+total+' checks. Try again.');}
+    finally{busy=false;video.queue();chart.queue();}
+  });
 }
 
 // A book view over the original resource panels: no duplicate forms and no changes to Class View.
@@ -2395,6 +2460,7 @@ function tdResourceBook(){
   const selectors={charts:'.ac-wrap',videos:'.uv-box',materials:'.sm-box',slides:'.ss-box',words:'.vb-box',guides:'.td-enhancement-box'};
   const tabs={charts:'Anchor Charts',videos:'Videos',materials:'Materials',slides:'Slides',words:'Vocabulary',guides:'Guides'};
   const ids=['readingCard','mathCard','vaCard'], picked=new Map();
+  const scanState={busy:false,text:''};
   let timer;
   function make(tag,txt,cl){
     const x=document.createElement(tag);if(txt)x.textContent=txt;if(cl)x.className=cl;return x;
@@ -2439,6 +2505,14 @@ function tdResourceBook(){
           b.setAttribute('role','tab');b.setAttribute('aria-controls',id+'-book-page-'+k);return b;
         }));
       }
+      let control=grid.querySelector(':scope > .td-book-scan');
+      if(!control){
+        control=make('div',null,'td-book-scan');
+        const b=make('button','Scan all subjects');b.type='button';b.dataset.tdScanAll='';
+        const status=make('span');status.setAttribute('role','status');control.append(b,status);grid.append(control);
+      }
+      control.querySelector('button').disabled=scanState.busy;
+      control.querySelector('[role=status]').textContent=scanState.text;
       for(const [key,box] of list){
         // Existing anchor wrapper IDs are part of Teacher Desk's renderer.
         const b=tabBar.querySelector('[data-td-book-tab="'+key+'"]');
@@ -2453,6 +2527,7 @@ function tdResourceBook(){
         if(key===active)decoratePage(box,key,paired);
       }
     }
+    document.dispatchEvent(new Event('td:resource-view'));
   }
   function schedule(){if(!timer)timer=setTimeout(()=>{timer=null;mount();},40);}
   function move(btn,focus=false){
@@ -2467,9 +2542,23 @@ function tdResourceBook(){
     const n=e.key==='Home'?0:e.key==='End'?all.length-1:(i+(e.key==='ArrowRight'?1:all.length-1))%all.length;
     e.preventDefault();move(all[n],true);
   });
+  document.addEventListener('click',e=>{
+    if(e.target.closest?.('[data-td-scan-all]')&&!scanState.busy)
+      document.dispatchEvent(new Event('td:scan-all-media'));
+  });
+  document.addEventListener('td:media-scan-status',e=>{
+    Object.assign(scanState,e.detail);
+    for(const box of document.querySelectorAll('.td-book-scan')){
+      box.querySelector('button').disabled=scanState.busy;
+      box.querySelector('[role=status]').textContent=scanState.text;
+    }
+  });
   const paint=make('style');
   paint.textContent=`
 .res-grid.td-resource-book{row-gap:.25rem}
+.td-book-scan{grid-column:1/-1;order:0;display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;font-size:.82rem;margin:.25rem .35rem}
+.td-book-scan button{border:1px solid #8a73c5;background:#eee5fa;color:#342161;border-radius:.45rem;font:inherit;font-weight:750;padding:.32rem .54rem}
+.td-book-scan button:disabled{opacity:.65}
 .td-resource-book .td-book-tabs,.td-resource-book .td-book-panel{grid-column:1/-1;min-width:0;max-width:100%;box-sizing:border-box}
 .td-resource-book .td-book-tabs{order:1;display:flex;flex-wrap:wrap;gap:.28rem;align-items:flex-end;margin:.4rem .32rem -.29rem;padding:0 .42rem;z-index:1;position:relative}
 .td-resource-book .td-book-tab{background:#edcead;color:#422c2b;border:1px solid #986044;border-bottom:0;border-radius:.52rem .52rem 0 0;box-shadow:inset 0 2px #fff1ce;min-height:2.05rem;padding:.32rem .62rem;font-size:.84rem;font-weight:790}
@@ -2865,7 +2954,7 @@ document.addEventListener('keydown',e=>{
     '<details id="td-readaloud-bookshelf" class="plan" style="margin:.65rem 0"><summary><strong>📚 Bookshelf</strong></summary>'+
     '<p><cite>Fenway and Hattie</cite> by Victoria J. Coe · Finished · One City Reads</p></details>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+installClassNewsletter.toString()+')(() => typeof data === "undefined" ? null : data);</'+'script></body>');
-  if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>const tdMediaFiles=('+tdUnitVideoTools.toString()+')();tdMediaFiles.install();('+tdSlideshowCharts.toString()+')(tdMediaFiles).install();</'+'script></body>');
+  if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>const tdMediaFiles=('+tdUnitVideoTools.toString()+')();tdMediaFiles.install();const tdChartFinder=('+tdSlideshowCharts.toString()+')(tdMediaFiles);tdChartFinder.install();('+tdAllSubjectMedia.toString()+')(tdMediaFiles,tdChartFinder);</'+'script></body>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdInstallEnhancementGuides.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>tdManualNav.install();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdResourceBook.toString()+')();</'+'script></body>');
