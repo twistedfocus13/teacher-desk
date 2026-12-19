@@ -3690,7 +3690,7 @@ function tdDockTimerTools(){
   };
   const element=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
   const button=(text,cls)=>{const n=element('button',text,cls);n.type='button';return n;};
-  let side=true,petMin=false,timerMin=false,lastDock=null, observer=null,tickTimer=0, refreshTimer=0, stoppedTimer=false,endless=false,endlessStart=0, suppressReset=false;
+  let side=true,petMin=false,timerMin=false,lastDock=null, observer=null,tickTimer=0, refreshTimer=0, stoppedTimer=false,endless=false,endlessStart=0, suppressReset=false, requested='';
   const aria=(b,expanded,controls)=>{b.setAttribute('aria-expanded',String(expanded));b.setAttribute('aria-controls',controls);};
   function active(d){return !!d&&!d.hidden&&!root.hidden&&['pet','timer'].includes(d.dataset.mode);}
   function updateClock(card){
@@ -3725,6 +3725,7 @@ function tdDockTimerTools(){
       const preset=button('∞ Endless','td-endless-preset');preset.setAttribute('aria-pressed','false');last.after(preset);
       preset.addEventListener('click',()=>{
         if(!endless){
+          requested='';
           // Changing to Endless ends any previously selected numbered countdown, just like choosing another preset.
           suppressReset=true;card.querySelector('[data-kv-t="reset"]')?.click();suppressReset=false;
           endless=true;endlessStart=0;
@@ -3752,21 +3753,41 @@ function tdDockTimerTools(){
   function media(card,dock){
     const minutes=endless?'endless':card.querySelector('[data-ct-min].on')?.getAttribute('data-ct-min');
     const entry=videos[minutes], timed=card.querySelector('[data-kv-timer="class"]');
-    const go=timed?.querySelector('[data-kv-t="go"]');
+    const go=timed?.querySelector('[data-kv-t="go"]'),reset=timed?.querySelector('[data-kv-t="reset"]');
     const running=endless?!!endlessStart:!!entry&&!stoppedTimer&&/pause/i.test(go?.textContent||'');
+    card.classList.toggle('td-timer-visual-preset',!!entry);
     let wrap=card.querySelector('.td-timer-media');
     if(!entry){wrap?.remove();return;}
-    if(!wrap){
-      wrap=element('div',null,'td-timer-media');
-      const a=element('a',null,'td-timer-youtube');a.target='_blank';a.rel='noopener noreferrer';
-      wrap.append(a);card.append(wrap);
+    if(!wrap||wrap.dataset.entry!==entry.id){
+      wrap?.remove();
+      wrap=element('div',null,'td-timer-media');wrap.dataset.entry=entry.id;
+      const poster=button(null,'td-timer-poster');
+      const still=element('img');still.alt='';still.loading='lazy';still.decoding='async';still.referrerPolicy='strict-origin-when-cross-origin';
+      still.src='https://i.ytimg.com/vi/'+entry.id+'/hqdefault.jpg';
+      const mark=element('span','▶','td-timer-play-icon');mark.setAttribute('aria-hidden','true');
+      const name=element('strong',entry.label,'td-timer-poster-name');
+      poster.setAttribute('aria-label','Play '+entry.label+' in the timer panel');
+      poster.append(still,mark,name);
+      poster.addEventListener('click',()=>{
+        requested=entry.id;stoppedTimer=false;
+        if(endless){if(!endlessStart)endlessStart=Date.now();}
+        else if(go&&!/pause/i.test(go.textContent)){
+          if(/^\s*0:00\s*$/.test(timed.querySelector('.kv-timer-n')?.textContent||''))reset?.click();
+          stoppedTimer=false;go.click();
+        }
+        mount();
+      });
+      const stop=button(endless?'■ Stop':'■ Stop / reset','td-timer-video-stop');
+      stop.addEventListener('click',()=>{requested='';if(endless)endlessStart=0;else reset?.click();mount();});
+      stop.hidden=true;wrap.append(poster,stop);card.append(wrap);
     }
-    const a=wrap.querySelector('a');
-    if(a.dataset.id!==entry.id){a.dataset.id=entry.id;a.href='https://www.youtube.com/watch?v='+entry.id;a.textContent='Open '+entry.label+' on YouTube ↗';}
+    const poster=wrap.querySelector('.td-timer-poster'),stop=wrap.querySelector('.td-timer-video-stop');
     let iframe=wrap.querySelector('iframe');
-    if(!running||tdLiteBoard||!active(dock)){
-      iframe?.remove();return;
+    if(!running||requested!==entry.id||!active(dock)){
+      if(!active(dock)){requested='';if(endless)endlessStart=0;}
+      iframe?.remove();if(poster.hidden)poster.hidden=false;if(!stop.hidden)stop.hidden=true;return;
     }
+    if(!poster.hidden)poster.hidden=true;if(stop.hidden)stop.hidden=false;
     if(iframe?.dataset.id===entry.id)return;
     iframe?.remove();iframe=element('iframe',null,'td-timer-player');iframe.dataset.id=entry.id;
     iframe.title=entry.label+(endless?' · looping video':' · '+minutes+'-minute classroom timer');
@@ -3810,7 +3831,7 @@ function tdDockTimerTools(){
   document.addEventListener('click',e=>{
     const target=e.target.closest?.('#kvTimerBox [data-ct-min],#kvTimerBox [data-kv-t],#kidView [data-kv-dock]');
     if(!target)return;
-    if(target.hasAttribute('data-ct-min')){endless=false;endlessStart=0;stoppedTimer=false;}
+    if(target.hasAttribute('data-ct-min')){endless=false;endlessStart=0;stoppedTimer=false;requested='';}
     if(target.getAttribute('data-kv-t')==='reset'&&!suppressReset)stoppedTimer=true;
     if(target.getAttribute('data-kv-t')==='go')stoppedTimer=false;
     if(target.getAttribute('data-kv-dock')==='timer')timerMin=false;
@@ -3818,7 +3839,7 @@ function tdDockTimerTools(){
     queue();
   },true);
   new MutationObserver(records=>{if(records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.id==='kvDockPop'||n.querySelector('#kvDockPop')))))queue();}).observe(root,{childList:true,subtree:true});
-  document.addEventListener('submit',e=>{if(e.target.closest?.('#kvTimerBox')){endless=false;endlessStart=0;stoppedTimer=false;queue();}},true);
+  document.addEventListener('submit',e=>{if(e.target.closest?.('#kvTimerBox')){endless=false;endlessStart=0;stoppedTimer=false;requested='';queue();}},true);
   document.addEventListener('visibilitychange',queue);
   queue();
 }
@@ -4425,6 +4446,7 @@ document.addEventListener('keydown',e=>{
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-vocab-visuals">'+"\n#td-vocab-pictures{border:1px solid #acbce1;border-radius:.6rem;background:#ebf1ff;color:#263d6e;padding:.55em .7em;font-weight:750;cursor:pointer}\n.td-vv-review{width:min(60rem,calc(100% - 1.5rem));max-height:85vh;padding:0;color:#25334f;background:#f3f6fd;border:1px solid #96abd9;border-radius:.85rem;box-shadow:0 16px 70px #17263f63}\n.td-vv-review::backdrop{background:#14233bb0}\n.td-vv-review-header{position:sticky;top:0;display:flex;gap:1rem;justify-content:space-between;align-items:center;padding:.8rem 1rem;background:#dfebff;border-bottom:1px solid #a8bbdf;z-index:1}\n.td-vv-review-header h2{margin:0;font-size:1.16rem}\n.td-vv-review-body{padding:.15rem 1rem .9rem}\n.td-vv-review-body select{background:#fff;color:#233b5c;padding:.33em;border:1px solid #adbfdb;border-radius:.35em;margin-bottom:.4rem}\n.td-vv-review-rows{display:grid;gap:.35rem}\n.td-vv-candidate{min-width:0;background:white;color:#173350;border:1px solid #bdcde7;border-radius:.52rem;padding:.38rem .58rem}\n.td-vv-candidate-title{cursor:pointer}\n.td-vv-candidate-title strong{text-transform:capitalize}\n.td-vv-badge{margin-left:.65rem;color:#59444d;border-radius:.3rem;background:#f3e9ed;padding:.12rem .36rem}\n.td-vv-badge[data-status=approved]{background:#daf3de;color:#15552d}\n.td-vv-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:.55rem;margin-top:.42rem}\n.td-vv-option{min-width:0;padding:.48rem;border:1px solid #d6e0f0;border-radius:.44rem;background:#f8faff}\n.td-vv-option p{margin:.24rem 0}.td-vv-option a{font-size:.8rem;color:#315688}\n.td-vv-example{display:block;height:min(13rem,32vh);width:100%;object-fit:contain;border-radius:.4rem;background:#fff;border:1px solid #e0e6ef;box-sizing:border-box}\n.td-vv-option button,.td-vv-neutral{font:inherit;font-size:.82rem;font-weight:750;border:1px solid #b0bed8;border-radius:.4rem;padding:.38rem .5rem;cursor:pointer;background:#fff;color:#243c64}\n.td-vv-option button:disabled{opacity:.57;cursor:default}.td-vv-option .td-vv-yes{background:#d9f0df;color:#1e5836}.td-vv-option .td-vv-no{background:#fff1ef;color:#853c3a}\n.td-vv-decisions{display:flex;flex-wrap:wrap;gap:.35rem;margin:.48rem 0 .22rem}\n#kidView .td-bench-class-group{margin-top:.7em;padding:.48em .58em;border:1px solid #c4a9df;border-left:4px solid #8961b9;border-radius:.66em;background:#f7effc;color:#402c59}\n#kidView .td-bench-class-group h3,#kidView .td-bench-class-group p{margin:.1em 0 .38em;font-size:1em}\n#kidView .td-bench-class-group p{font-size:.83em}\n#kidView .td-bench-class-group .kv-vlist li{border-left-color:#9263bf;background:#fffafd;color:#3c2858}\n#kidView .td-bench-class-group .kv-vlist li small{display:block;color:#614982;font-size:.72em}\n#kidView .td-bench-class-group .kv-vlist li b{color:#482c68}\n#kidView .td-vv-word{color:inherit;border:0;border-bottom:2px dotted #9263bf;border-radius:0;box-shadow:none;background:none;text-align:left;padding:0;font:inherit;line-height:inherit;cursor:help;white-space:normal;overflow-wrap:anywhere;max-width:100%}\n#kidView .td-vv-word:focus-visible{outline:2px solid #8561b2;outline-offset:2px}\n#td-vv-tooltip{position:fixed;z-index:5000;margin:0;box-sizing:border-box;max-height:245px;overflow:auto;background:#fffdf4;color:#352946;border:1px solid #c8b6e0;border-radius:.62rem;box-shadow:0 8px 27px #21345257;padding:.45rem;font:600 .84rem/1.32 system-ui;pointer-events:auto}\n#td-vv-tooltip[hidden]{display:none!important}\n#td-vv-tooltip .td-vv-class-image{display:block;max-height:138px;width:100%;object-fit:contain;background:#fff;border-radius:.33rem}\n#td-vv-tooltip figcaption{padding:.35rem .2rem .16rem;overflow-wrap:anywhere}#td-vv-tooltip a{font-size:.72rem;color:#43356b}\n"+'</style><script>('+tdVocabularyVisualReview.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-dock-timer-css">'+"\n#kvDockPop .kv-dock-tools :is(.td-timer-side-toggle,.td-pet-minimize,.td-timer-minimize){color:#2a3d64;background:#eff5ff;border:1px solid #aabdd9;min-height:28px}\n#kvDockPop .kv-dock-tools button[hidden],#kvTimerBox .td-endless-controls[hidden]{display:none!important}\n#kvDockPop[data-mode=pet].td-dock-paired .kv-dock-box{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);grid-template-rows:auto auto auto;gap:.55em;align-content:start}\n#kvDockPop.win[data-mode=pet].td-dock-paired .kv-dock-box{width:min(890px,calc(100vw - 2 * var(--td-panel-gap,12px)))!important}\n#kvDockPop[data-mode=pet].td-dock-paired .kv-dock-tools{grid-column:1/-1;grid-row:1}\n#kvDockPop[data-mode=pet].td-dock-paired #kvPet{grid-column:1;grid-row:2}\n#kvDockPop[data-mode=pet].td-dock-paired #kvHab{grid-column:1;grid-row:3}\n#kvDockPop[data-mode=pet].td-dock-paired #kvTimerBox{display:block!important;grid-column:2;grid-row:2/4;min-width:0;align-self:start}\n#kvDockPop[data-mode=pet].td-dock-pet-min :is(#kvPet,#kvHab){display:none!important}\n#kvDockPop[data-mode=pet].td-dock-pet-min.td-dock-paired #kvTimerBox{grid-column:1/-1}\n#kvDockPop.td-dock-minimized{pointer-events:none}\n#kvDockPop.td-dock-minimized .kv-dock-bg,#kvDockPop.td-dock-minimized .kv-dock-box>.kv-card,#kvDockPop.td-dock-minimized :is(.kv-dock-grab,[data-kv-look],.td-fit-window){display:none!important}\n#kvDockPop.td-dock-minimized .kv-dock-box{position:fixed!important;inset:auto var(--td-panel-gap,12px) var(--td-panel-gap,12px) auto!important;width:max-content!important;max-width:calc(100vw - 24px)!important;height:auto!important;min-height:0!important;min-width:0!important;padding:.32em!important;border:1px solid #a0b6d9;resize:none!important;overflow:visible!important;pointer-events:auto}\n#kvDockPop.td-dock-minimized .kv-dock-tools{position:static;padding:0}\n#kvTimerBox.td-timer-endless [data-kv-timer=\"class\"]{display:none!important}\n#kvTimerBox.td-timer-endless [data-ct-min].on{background:#fff;color:#214173;box-shadow:none}\n#kvTimerBox .td-endless-controls{display:grid;gap:.42em;justify-items:center;padding:.6em;border:1px solid #96accd;border-radius:.62em;background:#e7f1ff;color:#213a63;text-align:center}\n#kvTimerBox .td-endless-clock{font-size:clamp(1.45rem,4.8vw,2.9rem);font-variant-numeric:tabular-nums;font-weight:900}\n#kvTimerBox .td-endless-controls button{font:inherit;font-weight:750;border:1px solid #91aed2;border-radius:.38em;padding:.36em .56em;background:#fff;color:#163357}\n#kvTimerBox .td-endless-controls button:disabled{opacity:.65}\n#kvTimerBox .td-timer-media{display:grid;gap:.26em;margin-top:.48em}\n#kvTimerBox .td-timer-player{display:block;width:100%;max-height:min(38vh,280px);aspect-ratio:16/9;border:0;border-radius:.52em;background:#15233d}\n#kvTimerBox .td-timer-youtube{justify-self:center;font-size:.79em}\n@media(max-width:690px){\n #kvDockPop[data-mode=pet].td-dock-paired .kv-dock-box{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto}\n #kvDockPop[data-mode=pet].td-dock-paired #kvTimerBox{grid-column:1;grid-row:3}\n #kvDockPop[data-mode=pet].td-dock-paired #kvHab{grid-row:4}\n}\n"+'</style><script>('+tdDockTimerTools.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-compact-vocab">'+"\n#kidView .kv-vocab.td-vv-compact {padding:.55em .62em}\n#kidView .kv-vocab.td-vv-compact>h2{margin:0 0 .12em;line-height:1.1;font-size:1.27em}\n#kidView .kv-vocab.td-vv-compact>.kv-goal{margin:.12em 0 .38em;font-size:.86em;line-height:1.2}\n#kidView .kv-vocab.td-vv-compact .kv-vlist{grid-template-columns:repeat(auto-fit,minmax(min(100%,9.8rem),1fr));gap:.34em;margin:.1em 0 0}\n#kidView .kv-vocab.td-vv-compact .kv-vlist>li{padding:.38em .52em;line-height:1.25;font-size:.88em}\n#kidView .kv-vocab.td-vv-compact .kv-vlist>li>b{font-size:1.08em;line-height:1.2;margin-bottom:.14em}\n#kidView .td-vv-compact .td-bench-class-group{margin-top:.5em;padding:.4em .45em;min-width:0;box-sizing:border-box}\n#kidView .td-vv-compact .td-bench-class-group h3{font-size:.97em;margin:0 0 .12em}\n#kidView .td-vv-compact .td-bench-class-group p{font-size:.76em;margin:0 0 .22em}\n#kidView .td-vv-compact .td-bench-class-group .kv-vlist{grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5rem),1fr))}\n@media(min-width:1120px){\n #kidView .kv-vocab.td-vv-with-stories{display:grid;grid-template-columns:minmax(0,2.45fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:.12em .55em;align-items:start}\n #kidView .td-vv-with-stories>h2{grid-column:1;grid-row:1}\n #kidView .td-vv-with-stories>.kv-goal{grid-column:1;grid-row:2}\n #kidView .td-vv-with-stories>.kv-vlist{grid-column:1;grid-row:3}\n #kidView .td-vv-with-stories>.td-bench-class-group{grid-column:2;grid-row:1/4;margin:0}\n}\n@media(max-width:580px){\n #kidView .kv-vocab.td-vv-compact .kv-vlist{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr))}\n}\n"+'</style></body>');
+  if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-timer-thumbnail">'+"\n#kvTimerBox.td-timer-visual-preset [data-kv-timer=\"class\"],#kvTimerBox.td-timer-visual-preset .td-endless-controls,#kvTimerBox .td-timer-media [hidden]{display:none!important}\n#kvTimerBox .td-timer-poster{display:grid;position:relative;isolation:isolate;place-items:center;aspect-ratio:16/9;width:100%;min-height:6rem;max-height:min(40vh,310px);padding:0;overflow:hidden;border:1px solid #879dc2;border-radius:.66em;color:#fff;background:#203451;cursor:pointer}\n#kvTimerBox .td-timer-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;pointer-events:none}\n#kvTimerBox .td-timer-play-icon{border:1px solid #fff;background:#141f43e8;color:#fff;border-radius:999px;font-size:1.55em;line-height:1;display:grid;place-items:center;padding:.42em .48em .42em .58em}\n#kvTimerBox .td-timer-poster-name{position:absolute;left:.42em;right:.42em;bottom:.4em;padding:.26em .42em;text-align:left;background:#182b4ae6;border-radius:.3em;color:#fff;font-size:.75em;line-height:1.16}\n#kvTimerBox .td-timer-poster:focus-visible{outline:3px solid #7088bd;outline-offset:2px}\n#kvTimerBox .td-timer-video-stop{justify-self:center;min-height:28px;font:700 .77em system-ui;color:#21395e;background:#f8fbff;border:1px solid #a9bcdf;border-radius:.38em;padding:.27em .54em}\n"+'</style></body>');
   return html;
 }
 // Runs only inside the unlocked Teacher Desk view. Does not send or publish drafts.
