@@ -1179,7 +1179,7 @@ function tdPetStageTools(){
     // 12-17 her ask "make these nameplates nametags on the desk": the pet's name sits on the desk's front edge.
     work.parentNode?.querySelector('.td-lib-nametag')?.remove();work.parentNode?.classList.remove('td-lib-2line');
     // 12-17 her ask "names need to wrap (Captain Wiggles)": long names wrap; a 2-line tag lifts the emoji (td-lib-2line).
-    if(who){const nt=document.createElement('span');nt.className='td-lib-nametag td-lib-picked';nt.textContent=who;work.parentNode?.append(nt);const lh=parseFloat(getComputedStyle(nt).lineHeight)||0;work.parentNode?.classList.toggle('td-lib-2line',lh>0&&nt.scrollHeight>lh*1.6);}
+    if(who){const nt=document.createElement('span');nt.className='td-lib-nametag td-lib-picked';nt.textContent=who;work.parentNode?.append(nt);let fs=parseFloat(getComputedStyle(nt).fontSize);if(nt.clientWidth>0&&Number.isFinite(fs)){for(let n=0;n<18&&fs>5&&nt.scrollWidth>nt.clientWidth+1;n++){fs-=.5;nt.style.fontSize=fs+'px';}}const lh=parseFloat(getComputedStyle(nt).lineHeight)||0;work.parentNode?.classList.toggle('td-lib-2line',lh>0&&nt.scrollHeight>lh*1.6);}
   }
   // 12-17 her "one emoji isn't showing up": the ▤ placeholder on empty tables looked like a broken emoji -> blank table.
   function workClear(work){work.classList.remove('td-lib-picked');work.parentNode?.classList.remove('td-lib-2line');work.textContent='';work.parentNode?.querySelector('.td-lib-nametag')?.remove();}
@@ -1422,7 +1422,7 @@ function tdPetStageCss(){
 #kidView .td-library-table .td-stage-seat strong{display:none}
 #kidView .td-library-top .td-library-activity{margin-bottom:1.05em}
 #kidView .td-library-top.td-lib-2line .td-library-activity{margin-bottom:1.75em}
-#kidView .td-lib-nametag{position:absolute;left:0;right:0;margin-inline:auto;width:max-content;bottom:.22em;max-width:90%;box-sizing:border-box;white-space:normal;text-align:center;overflow-wrap:anywhere;hyphens:none;font:850 .56em/1.08 system-ui;color:#1f3550;background:#fff;border:1px solid #6b7f99;border-top:.32em solid #d9534f;border-radius:.3em;padding:.05em .5em .1em;box-shadow:0 .1em .12em #5a3a2255}
+#kidView .td-lib-nametag{position:absolute;left:0;right:0;margin-inline:auto;width:max-content;bottom:.22em;max-width:96%;box-sizing:border-box;white-space:normal;text-align:center;overflow-wrap:normal;word-break:normal;hyphens:none;font:850 .56em/1.08 system-ui;color:#1f3550;background:#fff;border:1px solid #6b7f99;border-top:.32em solid #d9534f;border-radius:.3em;padding:.05em .5em .1em;box-shadow:0 .1em .12em #5a3a2255}
 #kidView .td-library-table .td-stage-seat strong.td-unused{position:relative;z-index:1;margin-top:.45em;background:#fffaf0e6;border-radius:.6em;padding:0 .35em;box-shadow:0 .05em .1em #5a3a2240}
 #kidView .td-library-activity{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.06em}
 #kidView .td-lib-em{font-size:1.6em;line-height:1;filter:drop-shadow(0 .06em .04em #5a3a2280)}
@@ -3684,44 +3684,211 @@ function tdVAUnitSections(){
 
 function tdHabitatGlass(){
   const root=document.getElementById('kidView');if(!root)return;
-  const doc=document.documentElement, pref='td-terrrarium-pets-home';
+  const doc=document.documentElement, key='td-habitat-guestbook-v1';
+  doc.classList.remove('td-pets-home');
   const make=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt)n.textContent=txt;if(cls)n.className=cls;return n;};
-  let home=false;
-  try{home=localStorage.getItem(pref)==='yes';}catch(_){}
-  doc.classList.toggle('td-pets-home',home);
+  const button=(txt,cls)=>{const n=make('button',txt,cls);n.type='button';return n;};
+  const norm=x=>String(x??'').trim().toLowerCase();
+  const isKoda=p=>[p?.id,p?.name,p?.kind].some(x=>norm(x)==='koda'||norm(x).startsWith('koda-'))||norm(p?.id)==='husky';
+  const native=()=>{try{const z=typeof zoo==='function'?zoo():null;return Array.isArray(z)?z:null;}catch(_){return null;}};
+  const model=p=>typeof PET_KINDS!=='undefined'?PET_KINDS[p.kind]:null;
+  const pid=(p,i)=>String(p.id??p.uid??p.hatchedAt??p.bornAt??[p.kind,p.name,i].join(':'));
+  function collectionSlot(rows){
+    if(!rows?.length||typeof data!=='object'||!data||typeof save!=='function')return null;
+    let matches=[]; const seen=new Set();
+    const same=(v)=>v===rows||(v.length===rows.length&&v.every((p,i)=>p===rows[i]||
+      (p?.id!=null&&p.id===rows[i]?.id&&p.kind===rows[i]?.kind&&p.name===rows[i]?.name)));
+    const walk=(o,depth)=>{
+      if(!o||seen.has(o)||Object.getPrototypeOf(o)!==Object.prototype)return;
+      seen.add(o);
+      for(const k of Object.keys(o)){
+        const v=o[k];
+        if(Array.isArray(v)&&same(v))matches.push({o,k,v,exact:v===rows});
+        else if(depth&&v&&typeof v==='object'&&!Array.isArray(v))walk(v,depth-1);
+      }
+    };
+    walk(data,2);
+    const exact=matches.filter(m=>m.exact);if(exact.length===1)return exact[0];
+    return matches.length===1?matches[0]:null;
+  }
+  const EMPTY='No habitat recorded';
+  function rooms(hab){
+    const out=new Map();
+    for(const room of hab?.querySelectorAll('[data-hab]')||[]){
+      const label=room.querySelector('.kv-hab-name')?.textContent.trim().replace(/\s*·\s*\d+\s*$/,'').replace(/^[^\p{L}\p{N}]+\s*/u,'');
+      if(label)out.set(String(room.dataset.hab),label);
+    }
+    return out;
+  }
+  function residents(hab,rows){
+    const r=rooms(hab), animals=[...(hab?.querySelectorAll('.kv-critter')||[])];
+    return (rows||[]).map((p,i)=>{
+      const id=pid(p,i), name=String(p.name||model(p)?.name||'Class pet').trim().slice(0,80);
+      const marks=animals.filter(n=>[n.dataset.id,n.dataset.pet,n.dataset.critter,n.dataset.petId].map(String).includes(id));
+      const mark=marks.length===1?marks[0]:null;
+      const roomsFor=[mark?.dataset.room,p.room,p.habitat,p.home,model(p)?.habitat,model(p)?.hab,model(p)?.home];
+      const label=roomsFor.map(v=>r.get(String(v))||[...r.values()].find(n=>norm(n)===norm(v))).find(Boolean);
+      return {p,id,name,habitat:label||EMPTY,mark,keep:isKoda(p)};
+    }).filter(p=>!p.keep);
+  }
+  function ledger(){
+    try{
+      const o=JSON.parse(localStorage.getItem(key)||'null');
+      if(o&&Array.isArray(o.entries)&&o.counts&&typeof o.counts==='object')return o;
+    }catch(_){}
+    return {entries:[],counts:{},high:null,total:0};
+  }
+  function storeBook(o){
+    try{const value=JSON.stringify(o);localStorage.setItem(key,value);return localStorage.getItem(key)===value;}catch(_){return false;}
+  }
+  function jar(){
+    for(const n of document.querySelectorAll('[data-td-jar-count],#kvDockJar,[data-kv-dock="jar"]')){
+      const m=n.textContent.match(/(\d{1,2})\s*\/\s*(\d{1,2})/),raw=n.getAttribute('data-td-jar-count');
+      if(m&&Number(m[1])<=Number(m[2])&&Number(m[2])<=60)return [Number(m[1]),Number(m[2])];
+      if(raw!==null&&/^\d{1,2}$/.test(raw)&&Number(raw)<=60)return [Number(raw),10];
+    }
+    return null;
+  }
+  function track(hab,finishing=false,write=true){
+    const o=ledger(), previous=JSON.stringify(o), list=residents(hab,native()), now=new Date().toISOString();
+    const count=jar();
+    if(count){
+      const [n,cap]=count;
+      if(o.high==null)o.high=n;
+      else if(n===0&&o.high>=cap)o.high=0;
+      else if(n>o.high){o.total+=n-o.high;o.high=n;}
+    }
+    for(const item of list){
+      const k=JSON.stringify(item.id);
+      if(!Object.prototype.hasOwnProperty.call(o.counts,k))o.counts[k]=o.total;
+      const stars=Math.max(0,o.total-o.counts[k]), existing=o.entries.find(e=>e.id===item.id&&e.habitat===item.habitat);
+      item.stars=stars;
+      if(existing){if(existing.name!==item.name)existing.name=item.name;if(finishing)existing.departed=now;}
+      else if(item.habitat!==EMPTY||finishing)o.entries.push({id:item.id,name:item.name,habitat:item.habitat,signed:now,...(finishing?{departed:now}:{})});
+      if(finishing)for(const e of o.entries){if(e.id===item.id){e.departed=now;e.stars=stars;}}
+    }
+    const saved=!write||JSON.stringify(o)===previous||storeBook(o);
+    return {o,list,saved};
+  }
+  function openDialog(titleText){
+    if(document.getElementById('td-pet-release-warning'))return null;
+    const panel=make('dialog',null,'td-pet-release-warning');if(typeof panel.showModal!=='function')return null;
+    panel.id='td-pet-release-warning';
+    const title=make('h2',titleText);title.id='td-pet-release-title';
+    panel.setAttribute('aria-labelledby',title.id);
+    const prior=document.activeElement;
+    const close=()=>{panel.remove();if(prior?.isConnected)prior.focus();};
+    panel.addEventListener('close',close,{once:true});
+    document.body.append(panel);panel.append(title);return {panel,title};
+  }
+  function guestbook(hab){
+    const dlg=openDialog('Habitat Guestbook');if(!dlg)return;
+    const {panel}=dlg, book=track(hab).o, groups=new Map([...rooms(hab).values()].map(n=>[n,[]]));
+    for(const e of book.entries){if(!groups.has(e.habitat))groups.set(e.habitat,[]);groups.get(e.habitat).push(e);}
+    const intro=make('p','A sign-in book for the pets who called each habitat home. Signatures stay after pets leave.');
+    const tabs=make('div',null,'td-book-pages');
+    for(const [name,entries] of groups){
+      const d=make('details'),line=make('summary',name+' · '+entries.length),list=make('ul');
+      for(const e of entries)list.append(make('li',e.name+(e.departed?' · departed':'')+(Number.isFinite(e.stars)?' · '+e.stars+' tracked stars':'')));
+      d.append(line,entries.length?list:make('p','No signatures yet.'));tabs.append(d);
+      if(entries.length&&!tabs.querySelector('details[open]'))d.open=true;
+    }
+    if(!groups.size)tabs.append(make('p','No signatures yet.'));
+    const close=button('Close guestbook');close.onclick=()=>panel.close();
+    panel.append(intro,tabs,close);panel.showModal();close.focus();
+  }
+  function sprite(item){
+    const b=make('span',null,'td-farewell-pet');
+    const live=item.mark?.querySelector('.ico')||window.roamPets?.pets?.find(p=>String(p.id)===item.id)?.el?.querySelector('.hp-rot i');
+    if(live){const copy=live.cloneNode(true);copy.removeAttribute('id');b.append(copy);}
+    else if(model(item.p)?.stages?.length){const poses=model(item.p).stages;b.innerHTML=poses[poses.length-1];}
+    else b.textContent='🐾';
+    b.setAttribute('aria-hidden','true');return b;
+  }
+  function kodaSprite(){
+    const n=make('span',null,'td-farewell-koda');
+    const el=document.getElementById('husky'), art=el?.querySelector('img,svg');
+    if(art){const copy=art.cloneNode(true);copy.removeAttribute('id');for(const t of copy.querySelectorAll('[id]'))t.removeAttribute('id');n.append(copy);}
+    else n.append(make('span','Koda','td-goodbye-name'));
+    return n;
+  }
+  function farewell(hab,status,preview,dlg=null){
+    const rows=native(), raw=residents(hab,rows);
+    const list=(raw.length?raw:preview?[{id:'demo-1',name:'Captain Wiggles',p:{},stars:4},{id:'demo-2',name:'Cloud Puff',p:{},stars:5}]:[]);
+    if(!list.length)return;
+    const snapshot=track(hab,false,false);
+    for(const item of list)if(item.stars==null)item.stars=snapshot.list.find(p=>p.id===item.id)?.stars??0;
+    const sequence=dlg||openDialog(preview?'Farewell preview':'Pet farewells');if(!sequence)return;
+    const {panel,title}=sequence;
+    const info=make('p',preview?(raw.length?'Preview only. No pets will be removed.':'Demo pets. Your collection is unchanged.'):'The pets will leave after the last goodbye. Koda stays.');
+    const pos=make('small',null,'td-farewell-pos'),stage=make('div',null,'td-farewell-stage'), name=make('strong',null,'td-goodbye-name');
+    const stars=make('small',null,'td-goodbye-stars'), quote=make('p',null,'td-goodbye-quote');quote.setAttribute('aria-live','polite');
+    const row=make('div',null,'td-release-actions'),cancel=button(preview?'Close preview':'Cancel release'),next=button('Next goodbye','td-release-confirm');
+    row.append(cancel,next);panel.replaceChildren(title,info,pos,stage,name,stars,quote,row);
+    let i=0, timeout=0, done=false;
+    const say=['Thanks for making room for me. I’ll miss our class!','Keep filling that Star Jar. I’ll be cheering for you!','Thanks for all the little adventures. See you out there!'];
+    const signatures=x=>JSON.stringify(x.map(v=>[v.id,v.name]).sort());
+    function finish(){
+      if(done)return;done=true;clearTimeout(timeout);
+      if(preview){info.textContent='Test run complete. No pets were released.';next.hidden=true;cancel.textContent='Close preview';cancel.focus();return;}
+      const current=native(), confirmList=residents(hab,current), slot=collectionSlot(current);
+      if(!slot||signatures(confirmList)!==signatures(raw)){
+        info.textContent='The collection changed or could not be verified. No pets were released.';next.hidden=true;cancel.textContent='Close';cancel.focus();return;
+      }
+      const beforeRelease=ledger();
+      const history=track(hab,true);
+      if(!history.saved){info.textContent='The guestbook could not be saved. No pets were released.';next.hidden=true;cancel.textContent='Close';cancel.focus();return;}
+      const kept=slot.v.filter(isKoda);
+      try{
+        slot.o[slot.k]=kept;
+        const after=native();
+        if(!after||after.some(p=>!isKoda(p))||after.length!==kept.length)throw new Error('Collection did not clear');
+        save();
+      }catch(_){
+        slot.o[slot.k]=slot.v;try{save();}catch(_2){}storeBook(beforeRelease);
+        info.textContent='The collection could not be saved. No pets were released.';next.hidden=true;cancel.textContent='Close';cancel.focus();return;
+      }
+      const ids=new Set(raw.map(p=>p.id));
+      for(const p of window.roamPets?.pets||[])if(ids.has(String(p.id))&&!isKoda(p))p.el?.remove();
+      for(const item of raw)item.mark?.remove();
+      status.textContent=raw.length+' '+(raw.length===1?'pet':'pets')+' released. Guestbook saved; Koda stays.';
+      info.textContent=status.textContent;next.hidden=true;cancel.textContent='Done';cancel.focus();
+    }
+    function show(){
+      clearTimeout(timeout);const pet=list[i],last=i===list.length-1;
+      stage.replaceChildren(sprite(pet));stage.classList.toggle('td-farewell-hug',last);
+      if(last)stage.append(kodaSprite());
+      pos.textContent=(i+1)+' of '+list.length;name.textContent=pet.name;
+      stars.textContent=pet.stars+' '+(pet.stars===1?'star':'stars')+(preview&&!raw.length?' in this demo':' tracked during their time here');
+      quote.textContent=last?'One last hug for Koda. Take care of our class for me!':say[i%say.length];
+      next.textContent=last?(preview?'Finish preview':'Finish release'):'Next goodbye';
+      timeout=setTimeout(advance,last?4400:3650);
+    }
+    function advance(){if(i+1<list.length){i++;show();}else finish();}
+    cancel.onclick=()=>panel.close();next.onclick=advance;
+    panel.addEventListener('close',()=>clearTimeout(timeout),{once:true});
+    show();if(!panel.open)panel.showModal();cancel.focus();
+  }
   function bindRelease(hab){
     const h=hab.querySelector('h2');if(!h)return;
-    let controls=hab.querySelector('.td-hab-controls');
-    if(controls)return;
-    controls=make('div',null,'td-hab-controls');
-    const btn=make('button',home?'Let pets roam':'Release','td-hab-release');btn.type='button';
-    btn.title='Send roaming animals back to their current habitats. This does not remove them from your collection.';
-    const status=make('span',home?'Pets are home. Your collection is unchanged.':'');status.setAttribute('role','status');
-    function setHome(next){
-      home=next;doc.classList.toggle('td-pets-home',home);
-      try{localStorage.setItem(pref,home?'yes':'no');}catch(_){}
-      btn.textContent=home?'Let pets roam':'Release';
-      status.textContent=home?'Pets are home. Your collection is unchanged.':'Pets can roam again.';
-    }
-    btn.addEventListener('click',()=>{
-      if(home){setHome(false);return;}
-      if(document.getElementById('td-pet-release-warning'))return;
-      const panel=make('dialog',null,'td-pet-release-warning');panel.id='td-pet-release-warning';
-      const title=make('h2','Send the pets home?');title.id='td-pet-release-title';
-      const copy=make('p','The pets will stop roaming and return to their habitats. They’ll stay in your collection, and you can let them roam again anytime.');copy.id='td-pet-release-copy';
-      const cancel=make('button','Keep roaming'), confirm=make('button','Send pets home','td-release-confirm');
-      cancel.type=confirm.type='button';cancel.autofocus=true;
-      panel.setAttribute('aria-labelledby',title.id);panel.setAttribute('aria-describedby',copy.id);
-      if(typeof panel.showModal!=='function'){
-        if(window.confirm(title.textContent+'\n\n'+copy.textContent))setHome(true);
-        return;
-      }
-      const row=make('div',null,'td-release-actions');row.append(cancel,confirm);panel.append(title,copy,row);
-      cancel.onclick=()=>panel.close();confirm.onclick=()=>{setHome(true);panel.close();};
-      panel.addEventListener('close',()=>{panel.remove();if(btn.isConnected)btn.focus();},{once:true});
-      document.body.append(panel);panel.showModal();cancel.focus();
-    });
-    controls.append(btn,status);h.after(controls);
+    if(hab.querySelector('.td-hab-controls'))return;
+    const controls=make('div',null,'td-hab-controls'), btn=button('Release','td-hab-release');
+    const book=button(null,'td-hab-release td-book-icon');book.title='Habitat Guestbook';book.setAttribute('aria-label',book.title);
+    book.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 6c-3-2-6-2-9-1v13c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v13M6 9h3m6 0h3"/></svg>';
+    const status=make('span');status.setAttribute('role','status');
+    book.onclick=()=>guestbook(hab);
+    btn.onclick=()=>{
+      const dlg=openDialog('Release the pet collection?');if(!dlg){status.textContent='This browser could not open the Release warning. Nothing changed.';return;}
+      const {panel,title}=dlg, rows=native(), n=residents(hab,rows).length;
+      const copy=make('p',n?'This removes '+n+' '+(n===1?'pet':'pets')+' from the current collection after their goodbyes. Their signatures stay in the Habitat Guestbook. Koda will not be released.':'There are no pets to release. Koda stays. You can still try a preview.');
+      const cancel=button('Cancel'), preview=button('Test run'), confirm=button('Start release','td-release-confirm');
+      confirm.disabled=!n||!collectionSlot(rows);
+      const row=make('div',null,'td-release-actions');row.append(cancel,preview,confirm);panel.append(copy,row);
+      if(n&&confirm.disabled)panel.append(make('p','This browser could not verify the collection’s save method. You can preview without changing anything.'));
+      cancel.onclick=()=>panel.close();preview.onclick=()=>farewell(hab,status,true,dlg);confirm.onclick=()=>farewell(hab,status,false,dlg);
+      panel.showModal();cancel.focus();
+    };
+    controls.append(book,btn,status);h.after(controls);
   }
   function shortcuts(){
     const banner=root.querySelector('#mmView .mm-ex .mm-banner');if(!banner||banner.querySelector('.td-ex-extra-tools'))return;
@@ -3737,11 +3904,18 @@ function tdHabitatGlass(){
   function mount(){
     shortcuts();
     const hab=document.getElementById('kvHab');
-    if(hab&&hab.getClientRects().length&&!root.hidden)bindRelease(hab);
+    if(hab&&hab.getClientRects().length&&!root.hidden){
+      const tiles=[...hab.querySelectorAll('[data-hab]')];
+      const grid=tiles[0]?.parentElement;
+      if(grid&&tiles.length>1&&tiles.every(n=>n.parentElement===grid))grid.classList.add('td-hab-room-grid');
+      bindRelease(hab);track(hab);
+    }
+    else if(!document.hidden&&jar())track(null);
   }
   function queue(){if(!todo)todo=setTimeout(()=>{todo=0;mount();},95);}
   new MutationObserver(rs=>{if(rs.some(r=>r.type==='attributes'||[...r.addedNodes].some(n=>n.nodeType===1)))queue();})
-    .observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','data-mode']});
+    .observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','data-mode','data-room','data-td-jar-count']});
+  document.addEventListener('click',e=>{if(e.target.closest?.('[data-kv-dock="jar"],#kvDockJar, #kvJar'))queue();},true);
   window.addEventListener('resize',queue,{passive:true});
   document.addEventListener('visibilitychange',queue);queue();
 }
@@ -4538,7 +4712,7 @@ document.addEventListener('keydown',e=>{
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-compact-vocab">'+"\n#kidView .kv-vocab.td-vv-compact {padding:.55em .62em}\n#kidView .kv-vocab.td-vv-compact>h2{margin:0 0 .12em;line-height:1.1;font-size:1.27em}\n#kidView .kv-vocab.td-vv-compact>.kv-goal{margin:.12em 0 .38em;font-size:.86em;line-height:1.2}\n#kidView .kv-vocab.td-vv-compact .kv-vlist{grid-template-columns:repeat(auto-fit,minmax(min(100%,9.8rem),1fr));gap:.34em;margin:.1em 0 0}\n#kidView .kv-vocab.td-vv-compact .kv-vlist>li{padding:.38em .52em;line-height:1.25;font-size:.88em}\n#kidView .kv-vocab.td-vv-compact .kv-vlist>li>b{font-size:1.08em;line-height:1.2;margin-bottom:.14em}\n#kidView .td-vv-compact .td-bench-class-group{margin-top:.5em;padding:.4em .45em;min-width:0;box-sizing:border-box}\n#kidView .td-vv-compact .td-bench-class-group h3{font-size:.97em;margin:0 0 .12em}\n#kidView .td-vv-compact .td-bench-class-group p{font-size:.76em;margin:0 0 .22em}\n#kidView .td-vv-compact .td-bench-class-group .kv-vlist{grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5rem),1fr))}\n@media(min-width:1120px){\n #kidView .kv-vocab.td-vv-with-stories{display:grid;grid-template-columns:minmax(0,2.45fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:.12em .55em;align-items:start}\n #kidView .td-vv-with-stories>h2{grid-column:1;grid-row:1}\n #kidView .td-vv-with-stories>.kv-goal{grid-column:1;grid-row:2}\n #kidView .td-vv-with-stories>.kv-vlist{grid-column:1;grid-row:3}\n #kidView .td-vv-with-stories>.td-bench-class-group{grid-column:2;grid-row:1/4;margin:0}\n}\n@media(max-width:580px){\n #kidView .kv-vocab.td-vv-compact .kv-vlist{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr))}\n}\n"+'</style></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-timer-thumbnail">'+"\n#kvTimerBox.td-timer-visual-preset [data-kv-timer=\"class\"],#kvTimerBox.td-timer-visual-preset .td-endless-controls,#kvTimerBox .td-timer-media [hidden]{display:none!important}\n#kvTimerBox .td-timer-poster{display:grid;position:relative;isolation:isolate;place-items:center;aspect-ratio:16/9;width:100%;min-height:6rem;max-height:min(40vh,310px);padding:0;overflow:hidden;border:1px solid #879dc2;border-radius:.66em;color:#fff;background:#203451;cursor:pointer}\n#kvTimerBox .td-timer-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;pointer-events:none}\n#kvTimerBox .td-timer-play-icon{border:1px solid #fff;background:#141f43e8;color:#fff;border-radius:999px;font-size:1.55em;line-height:1;display:grid;place-items:center;padding:.42em .48em .42em .58em}\n#kvTimerBox .td-timer-poster-name{position:absolute;left:.42em;right:.42em;bottom:.4em;padding:.26em .42em;text-align:left;background:#182b4ae6;border-radius:.3em;color:#fff;font-size:.75em;line-height:1.16}\n#kvTimerBox .td-timer-poster:focus-visible{outline:3px solid #7088bd;outline-offset:2px}\n#kvTimerBox .td-timer-video-stop{justify-self:center;min-height:28px;font:700 .77em system-ui;color:#21395e;background:#f8fbff;border:1px solid #a9bcdf;border-radius:.38em;padding:.27em .54em}\n"+'</style></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-dock-simple-toolbar">'+"\n#kvDockPop:is([data-mode=pet],[data-mode=timer]) .kv-dock-tools [data-kv-look],\n#kvDockPop:is([data-mode=pet],[data-mode=timer]) .kv-dock-tools .td-fit-window{display:none!important}\n#kvDockPop:is([data-mode=pet],[data-mode=timer]) .kv-dock-tools{justify-content:flex-end;align-items:center;flex-wrap:nowrap;gap:.34em}\n#kvDockPop:is([data-mode=pet],[data-mode=timer]) .kv-dock-grab{position:relative;font-size:0;flex:1 1 22px;min-width:22px}\n#kvDockPop:is([data-mode=pet],[data-mode=timer]) .kv-dock-grab::before{content:\"⠿\";font-size:17px;color:#4f6181;font-weight:800}\n#kvDockPop:is([data-mode=pet],[data-mode=timer]) .kv-dock-x{margin-left:0;align-self:center}\n#kvDockPop :is(#kvPet,#kvTimerBox)>h2{display:flex;align-items:center;gap:.27em;flex-wrap:wrap}\n#kvDockPop .td-dock-panel-min{display:grid;place-items:center;margin-inline-start:auto;width:1.7em;height:1.52em;border-radius:.42em;border:1px solid #aabdd9;color:#284261;background:#eef5ff;font:800 .85em/1 system-ui;cursor:pointer}\n#kvDockPop .td-dock-panel-min[hidden]{display:none!important}\n#kvDockPop.td-dock-minimized .kv-dock-grab{display:none!important}\n"+'</style></body>');
-  if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-habitat-glass">'+"\nhtml.td-pets-home .hp-pet,html.td-pets-home #kidView .td-stage-seat,html.td-pets-home #kidView .td-stage-bubble{display:none!important}\n#kvHab .td-hab-controls{display:flex;align-items:center;gap:.55em;flex-wrap:wrap;margin:.33em 0 .52em;color:#365278;font-size:.84em}\n#kvHab .td-hab-release{font:inherit;font-weight:800;border:1px solid #a2b7d6;border-radius:.45em;color:#284466;background:#e9f3ff;padding:.38em .62em;cursor:pointer}\n#td-pet-release-warning{box-sizing:border-box;width:min(26rem,calc(100vw - 2rem));border:2px solid #b7a6e5;border-radius:1rem;padding:1.15rem;background:#faf7ff;color:#252144;box-shadow:0 14px 45px #24204d75;font:inherit}\n#td-pet-release-warning::backdrop{background:#211d4380}\n#td-pet-release-warning h2{margin:0;font-size:1.32rem}\n#td-pet-release-warning .td-release-actions{display:flex;justify-content:flex-end;gap:.55rem;flex-wrap:wrap}\n#td-pet-release-warning button{font:inherit;font-weight:700;padding:.5em .75em;border:1px solid #a899d0;background:#fff;color:#312450;border-radius:.55em;cursor:pointer}\n#td-pet-release-warning .td-release-confirm{background:#6b3dc2;color:white;border-color:#6b3dc2}\n#kvDockPop .td-dock-live-countdown,#kvTimerBox .td-video-live-countdown{width:max-content;max-width:100%;padding:.18em .48em;border-radius:.55em;background:#eee4ff;color:#321b63;font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap}\n#kvDockPop .td-dock-live-countdown[hidden],#kvTimerBox .td-video-live-countdown[hidden]{display:none!important}\n#kvDockPop .td-restore-pet-icon{display:inline-block;margin-right:.25em}\n@media(prefers-reduced-motion:no-preference){html:not(.td-lite-board) #kvDockPop[data-mode=pet] .td-restore-pet-icon,html:not(.td-lite-board) #kvDockPop[data-mode=pet] #kvHab .kv-critter .ico{animation:td-pet-small-hop 2.9s ease-in-out infinite}html:not(.td-lite-board) #kvHab .kv-critter:nth-child(2n) .ico{animation-delay:-1.1s}}\n@keyframes td-pet-small-hop{0%,62%,100%{translate:0 0}77%{translate:0 -4px}89%{translate:0 0}}\n#kidView .mm-ex .td-ex-extra-tools{display:inline-flex;align-items:center;gap:.25em;white-space:nowrap}\n#kidView .mm-ex .td-ex-tool{font-size:.71em;padding:.25em .46em}\n@media(max-width:680px){#kidView .mm-ex .td-ex-tool{font-size:.65em;padding:.24em .31em}}\n"+'</style><script>('+tdHabitatGlass.toString()+')();</'+'script></body>');
+  if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-habitat-glass">'+"\nhtml.td-pets-home .hp-pet,html.td-pets-home #kidView .td-stage-seat,html.td-pets-home #kidView .td-stage-bubble{display:none!important}\n#kvHab .td-hab-controls{display:flex;align-items:center;gap:.55em;flex-wrap:wrap;margin:.33em 0 .52em;color:#365278;font-size:.84em}\n#kvHab .td-hab-release{font:inherit;font-weight:800;border:1px solid #a2b7d6;border-radius:.45em;color:#284466;background:#e9f3ff;padding:.38em .62em;cursor:pointer}\n#td-pet-release-warning{box-sizing:border-box;width:min(26rem,calc(100vw - 2rem));border:2px solid #b7a6e5;border-radius:1rem;padding:1.15rem;background:#faf7ff;color:#252144;box-shadow:0 14px 45px #24204d75;font:inherit}\n#td-pet-release-warning::backdrop{background:#211d4380}\n#td-pet-release-warning h2{margin:0;font-size:1.32rem}\n#td-pet-release-warning .td-release-actions{display:flex;justify-content:flex-end;gap:.55rem;flex-wrap:wrap}\n#td-pet-release-warning button{font:inherit;font-weight:700;padding:.5em .75em;border:1px solid #a899d0;background:#fff;color:#312450;border-radius:.55em;cursor:pointer}\n#td-pet-release-warning .td-release-confirm{background:#6b3dc2;color:white;border-color:#6b3dc2}\n#kvDockPop .td-dock-live-countdown,#kvTimerBox .td-video-live-countdown{width:max-content;max-width:100%;padding:.18em .48em;border-radius:.55em;background:#eee4ff;color:#321b63;font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap}\n#kvDockPop .td-dock-live-countdown[hidden],#kvTimerBox .td-video-live-countdown[hidden]{display:none!important}\n#kvDockPop .td-restore-pet-icon{display:inline-block;margin-right:.25em}\n@media(prefers-reduced-motion:no-preference){html:not(.td-lite-board) #kvDockPop[data-mode=pet] .td-restore-pet-icon,html:not(.td-lite-board) #kvDockPop[data-mode=pet] #kvHab .kv-critter .ico{animation:td-pet-small-hop 2.9s ease-in-out infinite}html:not(.td-lite-board) #kvHab .kv-critter:nth-child(2n) .ico{animation-delay:-1.1s}}\n@keyframes td-pet-small-hop{0%,62%,100%{translate:0 0}77%{translate:0 -4px}89%{translate:0 0}}\n#td-pet-release-warning{max-height:calc(100vh - 2rem);overflow:auto}\n#kvHab .td-hab-room-grid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(8.1rem,100%),1fr))!important;column-gap:.55em;min-width:0}\n#kvHab .kv-hab-name{box-sizing:border-box;max-width:100%;min-width:0;inset-inline:0;width:100%;margin-inline:0;padding:.24em .2em;white-space:normal!important;word-break:normal!important;overflow-wrap:normal!important;text-overflow:clip!important;text-align:center;line-height:1.15}\n#kvHab .td-book-icon{display:inline-grid;place-items:center;line-height:1;min-width:2.25em;min-height:2.15em}\n#td-pet-release-warning .td-book-pages{background:repeating-linear-gradient(#fff9e8 0 1.65em,#ecdcb4 1.65em calc(1.65em + 1px));padding:.6em .9em;margin:.65em 0 1em;border:1px solid #dbcba9;border-left:5px double #bb9561;border-radius:.55em;max-height:42vh;overflow:auto}\n#td-pet-release-warning .td-book-pages details{padding:.2em 0;color:#443458}\n#td-pet-release-warning .td-book-pages summary{cursor:pointer;font-weight:800}\n#td-pet-release-warning .td-book-pages ul{margin:.2em 0 .45em;padding-left:1.35em;font-style:italic}\n#td-pet-release-warning .td-farewell-stage{height:5.6rem;position:relative;overflow:hidden;border-radius:.65em;margin:.38em 0;background:linear-gradient(#f8eeff 68%,#e6d9f7 69%);display:grid;place-items:center}\n#td-pet-release-warning .td-farewell-pet,#td-pet-release-warning .td-farewell-koda{position:absolute;bottom:.45rem;font-size:3rem;line-height:1.12}\n#td-pet-release-warning .td-farewell-pet :is(img,svg),#td-pet-release-warning .td-farewell-koda :is(img,svg){width:3.4rem;height:3.4rem;object-fit:contain}\n#td-pet-release-warning .td-farewell-koda{left:55%}\n#td-pet-release-warning .td-farewell-hug .td-farewell-pet{right:49%}\n#td-pet-release-warning .td-goodbye-name{display:inline-block;background:#ffe7a9;color:#49304b;border:1px solid #d9bb7d;border-radius:.45em;padding:.24em .55em;font:bold 1.12rem system-ui}\n#td-pet-release-warning .td-goodbye-stars{margin-left:.6em;color:#68488e;font-weight:750}\n#td-pet-release-warning .td-goodbye-quote{min-height:2.25em}\n@media(prefers-reduced-motion:no-preference){html:not(.td-lite-board) #td-pet-release-warning .td-farewell-pet{animation:td-farewell-walk 3.45s ease both}html:not(.td-lite-board) #td-pet-release-warning .td-farewell-hug .td-farewell-pet{animation:td-farewell-hug 4.2s ease both}}\n@keyframes td-farewell-walk{0%{transform:translateX(-13rem)}22%,70%{transform:translateX(0)}100%{transform:translateX(14rem)}}\n@keyframes td-farewell-hug{0%{transform:translateX(-12rem)}30%{transform:translateX(0)}49%,71%{transform:translateX(.8rem) rotate(12deg)}84%{transform:translateX(0)}100%{transform:translateX(16rem)}}\n#kidView .mm-ex .td-ex-extra-tools{display:inline-flex;align-items:center;gap:.25em;white-space:nowrap}\n#kidView .mm-ex .td-ex-tool{font-size:.71em;padding:.25em .46em}\n@media(max-width:680px){#kidView .mm-ex .td-ex-tool{font-size:.65em;padding:.24em .31em}}\n"+'</style><script>('+tdHabitatGlass.toString()+')();</'+'script></body>');
   return html;
 }
 // Runs only inside the unlocked Teacher Desk view. Does not send or publish drafts.
