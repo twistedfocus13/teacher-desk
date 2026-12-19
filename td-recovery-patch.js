@@ -2491,9 +2491,9 @@ function tdSlideshowCharts(files) {
     pane.prepend(article);return article;
   }
   async function scenePrintImage(title,sections,r){
-    const canvas=el('canvas');canvas.width=1500;canvas.height=1650;
+    const canvas=el('canvas');canvas.width=1500;canvas.height=r.variant==='scene-checklist'?1830:920;
     const ctx=canvas.getContext('2d');
-    ctx.fillStyle='#fffaf4';ctx.fillRect(0,0,1500,1650);
+    ctx.fillStyle='#fffaf4';ctx.fillRect(0,0,1500,canvas.height);
     ctx.fillStyle='#5b3679';ctx.fillRect(0,0,1500,155);
     ctx.fillStyle='#fff';ctx.font='bold 62px sans-serif';ctx.fillText(title,70,99,1360);
     let y=216, i=0, n=0;
@@ -2523,7 +2523,7 @@ function tdSlideshowCharts(files) {
       }
       y+=40;
     }
-    ctx.font='25px sans-serif';ctx.fillStyle='#533f62';ctx.fillText('Readable edition · English GR4 Unit 4 Week 2 · slide 29',70,1602);
+    ctx.font='25px sans-serif';ctx.fillStyle='#533f62';ctx.fillText('Readable edition · English GR4 Unit 4 Week 2 · slide 29',70,canvas.height-48);
     return new Promise((ok,no)=>canvas.toBlob(blob=>blob?ok(blob):no(Error('Could not render the clearer chart')),'image/png'));
   }
   async function show(s,r) {
