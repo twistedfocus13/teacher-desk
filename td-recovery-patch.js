@@ -5859,7 +5859,7 @@ function patchPage(html){
       if(event)event.removed=true;else p.tdStarAwards.push({at:entry.at,slot,removed:true});
     }
     const functions=[tdNativeHatchTime,tdNativeStarArchive,tdNativeStarEarn,tdNativeStarUndo].map(x=>x.toString()).join('\n');
-    return functions+'\n'+s.replace(start,start+'\n  delete p.tdHatchedAt;')
+    return functions+'\n'+s.replace(start,start+'\n  tdNativeStarArchive(p);\n  delete p.tdHatchedAt;')
       .replace(stage,"  let sec = petSec(p);\n  if (tdNativeHatchTime(p,goal)) save();\n  if (sec >= goal && !p.grown)")
       .replace(oldStop,"function petStop(p) { tdNativeHatchTime(p,p.goal*60); p.sec = petSec(p); p.runFrom = 0; }")
       .replace(award,"function starWhySet(p, i, r) { p.why = p.why || []; const at=Date.now(); p.why[i] = { r, at }; tdNativeStarEarn(p,i,at); }")
