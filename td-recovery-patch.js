@@ -1500,6 +1500,16 @@ function tdUnitVideoTools() {
     if(known||videoExt.test(p))return {key:u.href,url:u.href,label:'Video'};
     return null;
   }
+  // Benchmark's Clever links do not distinguish videos from books in the URL.
+  // Only classify one when the accompanying PowerPoint speaker note explicitly identifies it.
+  function benchmarkOpener(value){
+    try{
+      const u=new URL(value);
+      if(u.protocol!=='https:'||u.username||u.password||u.port||!/^(?:[a-z0-9-]+\.)?benchmarkuniverse\.com$/i.test(u.hostname)||
+         !/^\/clever\/[a-z0-9_-]+\/X\d+\/?$/i.test(u.pathname))return null;
+      return {key:u.href,url:u.href,label:'Unit Opener Video · Benchmark'};
+    }catch(_){return null;}
+  }
   const fromText=t=>String(t||'').match(linkRx)||[];
   const vars=(f,o,n)=>f.slice(o,o+n).arrayBuffer();
   async function zip(file) {
@@ -1554,7 +1564,24 @@ function tdUnitVideoTools() {
       const f=await z.read(name);if(!f)continue;
       const doc=xml(await f.text()), isPpt=name.startsWith('ppt/');
       const slide=Number(name.match(/(\d+)\.xml\.rels$/)?.[1])||null;
-      for(const r of doc.getElementsByTagNameNS('*','Relationship')){
+      const relationships=[...doc.getElementsByTagNameNS('*','Relationship')];
+      if(isPpt&&name.startsWith('ppt/notesSlides/')&&slide){
+        const candidates=relationships.filter(r=>r.getAttribute('TargetMode')==='External')
+          .map(r=>({rel:r.getAttribute('Id'),video:benchmarkOpener(r.getAttribute('Target'))}))
+          .filter(x=>x.video);
+        if(candidates.length===1){
+          const note=await z.read('ppt/notesSlides/notesSlide'+slide+'.xml');
+          if(note){
+            const nd=xml(await note.text());
+            const noteText=[...nd.getElementsByTagNameNS('*','t')].map(t=>t.textContent).join(' ');
+            const onNote=[...nd.getElementsByTagNameNS('*','hlinkClick')].some(a=>
+              [...a.attributes].some(x=>x.localName==='id'&&x.value===candidates[0].rel));
+            if(onNote&&/\bunit\s+opener\s+video\b/i.test(noteText)&&/\b(?:play|video|multimedia)\b/i.test(noteText))
+              add({...candidates[0].video,page:slide});
+          }
+        }
+      }
+      for(const r of relationships){
         const target=r.getAttribute('Target')||'', kind=r.getAttribute('Type')||'';
         const known=/\/(video|media)$/i.test(kind);
         if(r.getAttribute('TargetMode')==='External'||/^https?:\/\//i.test(target)){
@@ -1647,7 +1674,7 @@ function tdUnitVideoTools() {
       return {videos:direct?[direct]:[],unsupported:!direct};
     }
     if(!/^(pptx|ppsx|potx|docx|pdf|txt)$/.test(s.ext||''))return {videos:[],unsupported:true};
-    const storeId='td-video-index-v1:'+s.id;
+    const storeId=(/^(pptx|ppsx|potx)$/.test(s.ext)?'td-video-index-v2:':'td-video-index-v1:')+s.id;
     try{
       const old=await timed(inboxGet(storeId),3000);
       if(old){const j=JSON.parse(await old.text());if(j.key===s.key&&Array.isArray(j.videos))return {videos:j.videos};}
