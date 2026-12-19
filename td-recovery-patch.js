@@ -451,6 +451,59 @@ function tdJarMotionTools(){
   }
   return {sync,step};
 }
+function tdExitPosterTools(){
+  function e(tag,txt,cl){const n=document.createElement(tag);if(txt)n.textContent=txt;if(cl)n.className=cl;return n;}
+  const state=new WeakMap();
+  function unfold(details,target){
+    const prior=state.get(details);if(prior?.target===target)return;
+    const paper=details.querySelector('.td-ex-poster-roll'), summary=details.querySelector('summary');
+    if(!paper||!summary)return;
+    const from=details.open?paper.getBoundingClientRect().height:0;
+    prior?.animation?.cancel();
+    const current={target};state.set(details,current);
+    summary.setAttribute('aria-expanded',String(target));
+    const finish=()=>{
+      if(state.get(details)!==current)return;
+      details.open=target;paper.style.removeProperty('overflow');
+      if(typeof exFit==='function')try{exFit();}catch(_){}
+    };
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches||typeof paper.animate!=='function'){finish();return;}
+    details.open=true;
+    const to=target?paper.scrollHeight:0;
+    if(from===to){finish();return;}
+    paper.style.overflow='hidden';
+    const a=paper.animate([{height:from+'px',clipPath:'inset(0 0 '+(from?'0':'100%')+' 0)'},{height:to+'px',clipPath:'inset(0 0 '+(target?'0':'100%')+' 0)'}],{
+      duration:target?285:220,easing:target?'cubic-bezier(.2,.75,.3,1)':'cubic-bezier(.5,0,.8,.35)',fill:'both'
+    });
+    current.animation=a;a.onfinish=()=>{finish();a.cancel();};
+  }
+  function sync(subs,t,want){
+    const reading=[...subs.children].find(s=>s.querySelector('[data-mm-go="reading"]'));
+    const box=reading?.querySelector('.ex-tkt');if(!box)return;
+    let d=box.querySelector(':scope > .td-ex-poster');
+    const scheduled=typeof CAL==='undefined'?null:CAL[t.k];
+    const guideDay=t.k==='2027-01-05'&&(!scheduled||scheduled.kind!=='closed');
+    if(!guideDay){if(d)d.remove();return;}
+    const active=want==='reading';
+    if(!d){
+      d=e('details',null,'td-ex-poster');
+      const summary=e('summary','Who is telling the story?','td-ex-poster-tab');
+      summary.setAttribute('aria-expanded','false');summary.append(e('span','Anchor chart · 4.RL.2.D','td-ex-poster-label'));
+      const roll=e('div',null,'td-ex-poster-roll'), content=e('div',null,'td-ex-poster-paper');
+      for(const [title,example] of [
+        ['First person','A character tells the story: “I opened the door.”'],
+        ['Third person','A narrator tells about the characters: “Mia opened the door.”'],
+        ['Prove it','Find a clue in the narration, not just inside dialogue.']
+      ]){
+        const bubble=e('div',null,'td-ex-poster-bubble');bubble.append(e('b',title),e('span',example));content.append(bubble);
+      }
+      roll.append(content);d.append(summary,roll);box.append(d);
+      summary.addEventListener('click',ev=>{ev.preventDefault();unfold(d,!(state.get(d)?.target??d.open));});
+    }
+    if(d.dataset.tdScheduled!==String(active)){d.dataset.tdScheduled=String(active);unfold(d,active);}
+  }
+  return {sync};
+}
 function tdClassroomTools(){
   const zone='America/New_York', locale='en-US', TZ={timeZone:zone};
   const parts=new Intl.DateTimeFormat(locale,{...TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
@@ -507,6 +560,7 @@ function tdClassroomTools(){
     }
   }
   const jarMotion=tdJarMotionTools();
+  const lessonPoster=tdExitPosterTools();
   let signalStart=null, frame=0;
   function phase(ms,start){return Math.floor(Math.max(0,ms-start)/4000)%4;}
   function jan5Schedule(t){
@@ -557,6 +611,7 @@ function tdClassroomTools(){
     const subs=root.querySelector('#mmView:not([hidden]) .ex-subs');
     if(subs){
       const want=focusSubj(t);
+      lessonPoster.sync(subs,t,want);
       if(subs.dataset.tdFocus!==want){
         subs.dataset.tdFocus=want;subs.classList.toggle('td-focus',!!want);
         for(const sec of subs.children){
@@ -612,6 +667,18 @@ function tdClassroomTools(){
 }
 function tdClassroomCss(){
   return `
+#kidView .ex-tkt .td-ex-poster{min-width:0;margin:.28em 0 0;color:#402850;text-align:left}
+#kidView .td-ex-poster-tab{display:flex;align-items:center;justify-content:space-between;gap:.28em;flex-wrap:wrap;list-style:none;padding:.24em .6em;border-radius:.72em;background:linear-gradient(#e6d4fa,#cdb2e4 54%,#dfcdea);border:1px solid #b893cf;color:#3c2452;font-weight:850;font-size:.8em;line-height:1.15;cursor:pointer}
+#kidView .td-ex-poster-tab::-webkit-details-marker{display:none}
+#kidView .td-ex-poster-tab:focus-visible{outline:2px solid #713fa3;outline-offset:2px}
+#kidView .td-ex-poster-label{font-size:.8em;font-weight:730}
+#kidView .td-ex-poster-roll{transform-origin:top;min-width:0}
+#kidView .td-ex-poster-paper{max-height:min(19vh,10em);overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7.3em),1fr));gap:.32em;background:#fff5dd;border:1px solid #d3b99c;border-bottom:3px solid #bd9dce;border-radius:0 0 .42em .42em;padding:.32em;margin:0 .12em;box-sizing:border-box;font-size:.87em}
+#kidView .td-ex-poster-bubble{min-width:0;background:#eee0fa;border:1px solid #cdb5e3;border-radius:.72em .53em .72em .48em;padding:.26em .37em;line-height:1.2;overflow-wrap:anywhere;color:#362450}
+#kidView .td-ex-poster-bubble:nth-child(2){background:#ffe6dc;border-color:#e1b5a6}
+#kidView .td-ex-poster-bubble:nth-child(3){background:#e1f5e9;border-color:#a9cbb7}
+#kidView .td-ex-poster-bubble b,#kidView .td-ex-poster-bubble span{display:block}
+
 
 #mmView .td-mm-overnight-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:.75em;min-height:0;padding:.4em .9em .65em}
 #mmView .td-mm-overnight-grid aside{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:.65em;min-height:0}
@@ -2989,7 +3056,7 @@ function tdDashboardSubjectLayout(){
   style.textContent=`
 #tiles .td-native-subject-tile{display:none!important}
 #td-subject-launch[aria-expanded=true]{outline:2px solid color-mix(in srgb,#38bdf8 70%,var(--ink));outline-offset:-2px}
-.td-subject-switch{display:flex;flex-wrap:wrap;gap:.4rem;margin:.08rem 2.7rem .8rem 0;align-items:center}
+.td-subject-switch{display:flex;flex-wrap:wrap;gap:.4rem;margin:.08rem 2.7rem .8rem 0;align-items:center;position:sticky;top:var(--td-subject-top,8px);z-index:8;padding:.38rem .45rem;background:var(--card,#fff);border:1px solid var(--line,#dad1e5);border-radius:.65rem;box-shadow:0 2px 5px #3f31551a}
 .td-subject-choice{border:1px solid color-mix(in srgb,var(--subject-tone) 45%,var(--line));border-radius:.65rem;color:var(--ink);background:color-mix(in srgb,var(--subject-tone) 10%,var(--card));font:inherit;font-size:.89rem;font-weight:750;padding:.52rem .75rem;min-height:2.3rem;cursor:pointer}
 .td-subject-choice[aria-pressed=true]{border-color:color-mix(in srgb,var(--subject-tone) 81%,var(--ink));background:color-mix(in srgb,var(--subject-tone) 27%,var(--card));box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--subject-tone) 78%,var(--ink))}
 .td-subject-choice:focus-visible,#td-week-toggle:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -3511,7 +3578,7 @@ document.addEventListener('keydown',e=>{
         bubble.classList.add('hk-cam-star');bubble.replaceChildren(title,focus,ask);
       }], [22300, close]] : [[13200, close]])];`)
  .replace(", .kv-drill'",", #kvDrill:not([hidden])'"));
-  const displayInit='<style>html{background:#e1e9f4}</style><script>const tdLiteBoard='+JSON.stringify(lite)+';if(tdLiteBoard)document.documentElement.classList.add("td-lite-board");const tdJarMotionTools='+tdJarMotionTools.toString()+';const tdClassroom=('+tdClassroomTools.toString()+')();const tdLunchData=('+tdLunchMenus.toString()+')();const tdDisplay=('+tdDisplayTools.toString()+')();const tdAnchor=('+tdAnchorWindows.toString()+')();const tdExitScene=('+tdExitSceneTools.toString()+')();const tdPetStage=tdLiteBoard?null:('+tdPetStageTools.toString()+')();</'+'script>';
+  const displayInit='<style>html{background:#e1e9f4}</style><script>const tdLiteBoard='+JSON.stringify(lite)+';if(tdLiteBoard)document.documentElement.classList.add("td-lite-board");const tdJarMotionTools='+tdJarMotionTools.toString()+';const tdExitPosterTools='+tdExitPosterTools.toString()+';const tdClassroom=('+tdClassroomTools.toString()+')();const tdLunchData=('+tdLunchMenus.toString()+')();const tdDisplay=('+tdDisplayTools.toString()+')();const tdAnchor=('+tdAnchorWindows.toString()+')();const tdExitScene=('+tdExitSceneTools.toString()+')();const tdPetStage=tdLiteBoard?null:('+tdPetStageTools.toString()+')();</'+'script>';
   if (/<\/head>/i.test(html)) html=html.replace(/<\/head>/i,()=>'<style>'+tdTeacherManualCss()+tdDisplayCss()+tdClassroomCss()+tdAnchorCss()+tdExitSceneCss()+tdLexiaCss()+tdPetStageCss()+tdExitThemeCss()+tdLiteBoardCss()+'</style></head>');
   if(/<head[^>]*>/i.test(html)) html=html.replace(/<head[^>]*>/i,a=>a+displayInit);
   // Keep the completed One City Reads book accessible without changing the active book or progress.
