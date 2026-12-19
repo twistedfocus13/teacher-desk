@@ -1496,7 +1496,8 @@ function tdSourceResourceCSS(){
   const sheet=document.createElement('style');
   sheet.textContent=`
 .td-unit-video-auto,.td-slide-chart-auto{max-width:100%;min-width:0;box-sizing:border-box;overflow-wrap:break-word}
-.td-book-panel .td-source-items{display:grid;gap:.45rem;list-style:none;padding:0;margin:.45rem 0 .65rem}
+.td-book-panel .td-unit-video-auto .ac-unit,.td-book-panel .td-slide-chart-auto .ac-unit{display:block;min-width:0}
+.td-book-panel .td-source-items{display:grid;grid-column:1/-1;width:100%;box-sizing:border-box;gap:.45rem;list-style:none;padding:0;margin:.45rem 0 .65rem}
 .td-book-panel .td-source-items>li{min-width:0;margin:0;padding:0;list-style:none}
 .td-book-panel .td-source-resource{box-sizing:border-box;width:100%;min-width:0;max-width:100%;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:.58rem;text-align:left;white-space:normal;margin:0;padding:.62rem .7rem;border:1px solid #d5bfdc;border-radius:.55rem;background:#fffcf8;color:#382857;line-height:1.35;font:inherit;text-decoration:none;cursor:pointer;min-height:2.55rem}
 .td-book-panel .td-source-resource[data-kind=video]{border-color:#c7b1de;background:#fcf8ff}
