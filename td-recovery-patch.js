@@ -2401,10 +2401,102 @@ function tdAnchorIdeas(){
     }
     pick.onchange=draw;draw();host.append(panel);
   }
-  return {lessonFor,show};
+  function classChart(subj,clock){
+    const k=clock?.k;
+    if(subj==='reading'&&k==='2027-01-05'){
+      const chart=layouts.find(r=>r[0]==='4.RL.2.D');
+      return {title:chart[2],steps:chart[3],source:'Unit 4 · Week 1 · Lesson 2 · 4.RL.2.D'};
+    }
+    if(subj==='reading'&&k==='2026-12-18'){
+      return {title:'Fenway and Hattie: Two points of view',source:'Class read-aloud reflection',steps:[
+        ['Name the event','Choose a moment Fenway and Hattie both experience.'],
+        ['Compare their views','What does each character notice, think, or feel?'],
+        ['Show your evidence','Find one detail for each character that supports your comparison.']
+      ]};
+    }
+    const names=panels[subj];if(!names||!k)return null;
+    const area=document.getElementById(names[0]);if(!area)return null;
+    const date=new Date(k+'T12:00:00Z');if(!Number.isFinite(date.getTime()))return null;
+    const month=date.toLocaleString('en-US',{month:'long',timeZone:'UTC'});
+    const num=date.getUTCDate(), monthNum=date.getUTCMonth()+1;
+    const shown=new RegExp('\\b(?:'+month+'|'+month.slice(0,3)+'\\.?)\\s+'+num+'\\b|\\b0?'+monthNum+'\\/0?'+num+'\\b','i');
+    const days=[...area.querySelectorAll('.day')];
+    const day=days.find(d=>{
+      const label=d.querySelector('time,.date,.day-date,.when,[data-date]');
+      return [d.dataset.date,d.dataset.day,d.dataset.k,label?.getAttribute('datetime'),label?.getAttribute('data-date')].includes(k)||
+        shown.test((label?.textContent||d.firstElementChild?.textContent||'').trim().slice(0,90));
+    })||(clock.live?days.find(d=>d.classList.contains('today')):null);
+    if(!day)return null;
+    const info=document.getElementById(names[1])?.querySelector('.unit');
+    const heading=norm(day.querySelector('.what')?.textContent);
+    const lessonText=[heading,...[...day.querySelectorAll('.lessons')].map(n=>norm(n.textContent))].join(' ');
+    if(!lessonText.trim()||/\b(?:no school|teacher workday|assessment only)\b/i.test(lessonText))return null;
+    const plan=day.querySelector('textarea')?.value||'';
+    const subjectPart=subj==='reading'||subj==='writing'?new RegExp('(?:^|\\n)\\s*'+subj+'\\s*[:–—-]\\s*([^\\n]+)','i'):null;
+    const particular=subjectPart?.exec(plan)?.[1]||'';
+    const exact=(lessonText+' '+(subjectPart?particular:plan)).match(/\b4\.[A-Z]{1,5}(?:\.\d+)?(?:\.[A-Z])?\b|\bVS\.\d+[a-z]?\b/gi)||[];
+    const unitName=norm(info?.firstElementChild?.textContent);
+    const dayUnit=unitOf(heading),listedUnit=unitOf(unitName);
+    const codes=dayUnit&&listedUnit&&dayUnit!==listedUnit?[]:[...info?.querySelectorAll('.std .pop b')||[]].map(n=>norm(n.textContent)).filter(c=>rx.test(c));
+    const prefix={reading:/^4\.RL\b/i,writing:/^4\.W\b/i,math:/^4\.CE\b/i,va:/^VS\./i};
+    const input=lessonText+' '+(subjectPart?particular:plan);
+    const has=(list,c)=>list.some(x=>up(x)===up(c));
+    const match=layouts.find(([c,re])=>prefix[subj].test(c)&&re.test(input)&&has(exact,c))||
+      layouts.find(([c,re])=>prefix[subj].test(c)&&re.test(lessonText)&&has(codes,c));
+    return match?{title:match[2],steps:match[3],source:'Selected lesson · '+match[0]}:null;
+  }
+  return {lessonFor,show,classChart};
 }
 
 // Use the existing private file store. Nothing is sent to another viewer or published to Class View automatically.
+function tdClassChartDock(){
+  const root=document.getElementById('kidView');if(!root)return;
+  const ideas=tdAnchorIdeas();
+  const make=(tag,t,c)=>{const n=document.createElement(tag);if(t)n.textContent=t;if(c)n.className=c;return n;};
+  const names={'reading':'reading','writing':'writing','math':'math','va studies':'va'};
+  const subject=n=>names[n?.textContent.trim().toLowerCase().replace(/^[^\p{L}]+/u,'')]||'';
+  let selected='reading', job=0;
+  function sync(){
+    const dock=root.querySelector('#kvDockPop[data-mode="ac"]:not([hidden])');if(!dock||root.hidden)return;
+    const h=[...dock.querySelectorAll('h2')].find(n=>/anchor charts/i.test(n.textContent));if(!h)return;
+    const section=h.closest('.kv-card')||h.parentElement;
+    const buttons=[...section.querySelectorAll('button,[role=tab]')].filter(b=>subject(b));
+    const active=buttons.find(b=>b.classList.contains('on')||b.getAttribute('aria-pressed')==='true'||b.getAttribute('aria-selected')==='true');
+    if(active)selected=subject(active);
+    const clock=typeof tdClassroom!=='undefined'?tdClassroom.read():null;if(!clock)return;
+    const chart=ideas.classChart(selected,clock);
+    const sig=[selected,clock.k,chart?.title,chart?.source].join('|');
+    let panel=section.querySelector('.td-class-anchor-chart');
+    if(panel?.dataset.key===sig)return;
+    if(!panel){
+      panel=make('section',null,'td-class-anchor-chart');
+      const tabs=buttons[0]?.parentElement;
+      if(tabs&&buttons.length>1&&buttons.every(b=>b.parentElement===tabs)&&section!==tabs)tabs.after(panel);
+      else h.after(panel);
+    }
+    panel.dataset.key=sig;
+    const d=new Date(clock.k+'T12:00:00Z');
+    const day=d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+    panel.replaceChildren(make('p','Selected day · '+day,'td-class-anchor-date'));
+    if(chart){
+      panel.append(make('h3',chart.title),make('p',chart.source,'td-class-anchor-source'));
+      const steps=make('div',null,'td-class-anchor-steps');
+      for(const [title,words] of chart.steps){const bubble=make('div');bubble.append(make('strong',title),make('span',words));steps.append(bubble);}
+      panel.append(steps);
+    }else panel.append(make('p','No lesson-specific anchor chart is linked for this subject on the selected day.'));
+    panel.append(make('p','Unit reference pages and saved charts are below.','td-class-anchor-reference'));
+  }
+  function queue(){if(!job)job=setTimeout(()=>{job=0;sync();},60);}
+  root.addEventListener('click',e=>{
+    const b=e.target.closest?.('button,[role=tab]');
+    if(b?.closest('#kvDockPop[data-mode="ac"]')&&subject(b))selected=subject(b);
+    queue();
+  },true);
+  root.addEventListener('change',queue,true);
+  new MutationObserver(rs=>{if(rs.some(r=>!r.target.closest?.('.td-class-anchor-chart')&&(r.type==='attributes'||[...r.addedNodes].some(n=>n.nodeType===1))))queue();}).observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','data-mode','aria-selected','aria-pressed']});
+  queue();
+}
+
 function tdSlideshowCharts(files) {
   const map=new Map(), loaded=new Map(), timeout=files.timed, ideas=tdAnchorIdeas();
   let pending,running=false,again=false,preview;
@@ -3724,9 +3816,9 @@ function tdHabitatGlass(){
     const r=rooms(hab), animals=[...(hab?.querySelectorAll('.kv-critter')||[])];
     return (rows||[]).map((p,i)=>{
       const id=pid(p,i), name=String(p.name||model(p)?.name||'Class pet').trim().slice(0,80);
-      const marks=animals.filter(n=>[n.dataset.id,n.dataset.pet,n.dataset.critter,n.dataset.petId].map(String).includes(id));
+      const marks=animals.filter(n=>[n.dataset.id,n.dataset.pet,n.dataset.critter,n.dataset.petId,n.dataset.pid].map(String).includes(id));
       const mark=marks.length===1?marks[0]:null;
-      const roomsFor=[mark?.dataset.room,p.room,p.habitat,p.home,model(p)?.habitat,model(p)?.hab,model(p)?.home];
+      const roomsFor=[mark?.dataset.room,p.room,p.habitat,p.hab,p.home,model(p)?.habitat,model(p)?.hab,model(p)?.home];
       const label=roomsFor.map(v=>r.get(String(v))||[...r.values()].find(n=>norm(n)===norm(v))).find(Boolean);
       return {p,id,name,habitat:label||EMPTY,mark,keep:isKoda(p)};
     }).filter(p=>!p.keep);
@@ -3742,6 +3834,7 @@ function tdHabitatGlass(){
     try{const value=JSON.stringify(o);localStorage.setItem(key,value);return localStorage.getItem(key)===value;}catch(_){return false;}
   }
   function jar(){
+    try{const n=typeof pet==='function'?pet()?.stars:null;if(Number.isInteger(n)&&n>=0&&n<=10)return [n,10];}catch(_){}
     for(const n of document.querySelectorAll('[data-td-jar-count],#kvDockJar,[data-kv-dock="jar"]')){
       const m=n.textContent.match(/(\d{1,2})\s*\/\s*(\d{1,2})/),raw=n.getAttribute('data-td-jar-count');
       if(m&&Number(m[1])<=Number(m[2])&&Number(m[2])<=60)return [Number(m[1]),Number(m[2])];
@@ -3851,6 +3944,7 @@ function tdHabitatGlass(){
       const ids=new Set(raw.map(p=>p.id));
       for(const p of window.roamPets?.pets||[])if(ids.has(String(p.id))&&!isKoda(p))p.el?.remove();
       for(const item of raw)item.mark?.remove();
+      panel.addEventListener('close',()=>{if(typeof renderKidView==='function')renderKidView();},{once:true});
       status.textContent=raw.length+' '+(raw.length===1?'pet':'pets')+' released. Guestbook saved; Koda stays.';
       info.textContent=status.textContent;next.hidden=true;cancel.textContent='Done';cancel.focus();
     }
@@ -4711,7 +4805,7 @@ document.addEventListener('keydown',e=>{
     '<details id="td-readaloud-bookshelf" class="plan" style="margin:.65rem 0"><summary><strong>📚 Bookshelf</strong></summary>'+
     '<p><cite>Fenway and Hattie</cite> by Victoria J. Coe · Finished · One City Reads</p></details>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+installClassNewsletter.toString()+')(() => typeof data === "undefined" ? null : data);</'+'script></body>');
-  if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>'+tdSourceResourceCard.toString()+'\n'+tdAnchorIdeas.toString()+'\n('+tdSourceResourceCSS.toString()+')();\nconst tdMediaFiles=('+tdUnitVideoTools.toString()+')();tdMediaFiles.install();const tdChartFinder=('+tdSlideshowCharts.toString()+')(tdMediaFiles);tdChartFinder.install();('+tdAllSubjectMedia.toString()+')(tdMediaFiles,tdChartFinder);</'+'script></body>');
+  if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>'+tdSourceResourceCard.toString()+'\n'+tdAnchorIdeas.toString()+'\n('+tdSourceResourceCSS.toString()+')();\nconst tdMediaFiles=('+tdUnitVideoTools.toString()+')();tdMediaFiles.install();const tdChartFinder=('+tdSlideshowCharts.toString()+')(tdMediaFiles);tdChartFinder.install();('+tdAllSubjectMedia.toString()+')(tdMediaFiles,tdChartFinder);('+tdClassChartDock.toString()+')();</'+'script><style id="td-class-anchor-current">#kidView .td-class-anchor-chart{padding:.65em;margin:.55em 0 .65em;border:1px solid #b9a9de;border-radius:.75em;background:#f8f3ff;color:#302149} #kidView .td-class-anchor-chart h3{margin:.17em 0;font-size:1.2em;color:#302149} #kidView .td-class-anchor-chart p{margin:.23em 0} #kidView .td-class-anchor-date,#kidView .td-class-anchor-source,#kidView .td-class-anchor-reference{font-size:.82em} #kidView .td-class-anchor-date{font-weight:850} #kidView .td-class-anchor-reference{margin-top:.55em!important;color:#4d3e69} #kidView .td-class-anchor-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:.36em;margin:.42em 0} #kidView .td-class-anchor-steps div{border:1px solid #d9c8eb;border-radius:.56em;background:#fff1e4;padding:.38em .44em;line-height:1.23} #kidView .td-class-anchor-steps div:nth-child(2){background:#e7f4ff} #kidView .td-class-anchor-steps div:nth-child(3){background:#e7f6ec} #kidView .td-class-anchor-steps strong,#kidView .td-class-anchor-steps span{display:block}</style></body>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdInstallEnhancementGuides.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>tdManualNav.install();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdResourceBook.toString()+')();('+tdDashboardSubjectLayout.toString()+')();('+tdMaterialsPrintTools.toString()+')();('+tdBenchmarkBook.toString()+')();</'+'script></body>');
