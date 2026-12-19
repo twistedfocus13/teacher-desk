@@ -391,10 +391,31 @@ async function unlock(k, s) { const all = unb64(s); return new Uint8Array(await 
 const SEALED_TEAM_PRINT_FILE = 'JIbAY6MvoJFtWt18QsvaohWvyI9CvMA9wKRUy7PXQQyBoRdqShOAmDonS11txfD7dYzXnyClWHo7tiNHNGnWvM/mTaQAfA3a0yHT/cSgag5wzLr4Bf1i+2utFUKFzktaoXCvekPakzk2/mHybkQBKcyV2634FwMloqNCddfCDXL+K3MImKJ9cx/DkWfxO2B0fYwO5SSl2eOsEWM/GDtFvksu6kmcri1MS9jnxTsMfilEg/NK1TpYx83cybbwc06CsGsHoAHkT+Iwkg==';
 let teamPrintFile = null;
 
+let officialLunchPromise;
+function officialLunchMenus(){
+  if(!officialLunchPromise){
+    const u=new URL('lunch-menu.json',location.href);
+    u.searchParams.set('day',new Date().toISOString().slice(0,10));
+    officialLunchPromise=fetch(u,{cache:'no-cache',signal:AbortSignal.timeout(3500)})
+      .then(r=>r.ok?r.json():{}).then(x=>x.days||{}).catch(()=>{officialLunchPromise=null;return {};});
+  }
+  return officialLunchPromise;
+}
+function addOfficialLunch(plan,menus){
+  for(const [date,day] of Object.entries(plan.days||{})){
+    const choices=menus[date];
+    if(day.closed||day.lunch?.length||!Array.isArray(choices)||!choices.length||choices.length>8||!choices.every(x=>typeof x==='string'&&x.trim()&&x.length<=150))continue;
+    const row=(day.rows||[]).find(r=>/^Lunch$/i.test(r.name||''));
+    if(row?.note)continue;
+    day.lunch=choices;
+    if(row)row.note=choices.join(' · ');
+  }
+}
 async function load(k) {
   const doc = await get(`${SYNC_URL}/td/${k.id}.json`);
   if (!doc || !doc.c) throw new Error('nothing');
   const plan = JSON.parse(new TextDecoder().decode(await unlock(k, doc.c)));
+  addOfficialLunch(plan,await officialLunchMenus());
   // Confirmed January 5 exception: preserve the timed slot and all other rotation dates.
   const jan5 = plan.days?.['2027-01-05'];
   if (jan5 && !jan5.closed) {

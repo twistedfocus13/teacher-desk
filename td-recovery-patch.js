@@ -1416,6 +1416,48 @@ function tdPetStageCss(){
 html.tab-hidden #kidView .td-pet-stage *{animation-play-state:paused!important}
 `;
 }
+function tdLunchMenus(){
+  const menus={};
+  function fill(){
+    const k=tdClassroom.read().k, choices=menus[k];
+    if(!choices)return;
+    const rows=[...document.querySelectorAll('#schedule li > .grow')];
+    for(const row of rows){
+      if(!/^🍔\s*Lunch$/.test(row.textContent.trim()))continue;
+      const s=document.createElement('small');s.style.display='block';
+      s.textContent=choices.join(' · ');row.append(s);
+    }
+    for(const time of document.querySelectorAll('#kidView .kv-sched .kv-time')){
+      if(time.textContent.trim()!=='12:35')continue;
+      const row=time.parentElement.querySelector('.kv-what');
+      if(row&&/^🍔\s*Lunch$/.test(row.textContent.trim())){
+        row.append(document.createTextNode(' · '+choices.join(' · ')));
+      }
+    }
+  }
+  const href=new URL('lunch-menu.json',location.href);
+  href.searchParams.set('day',new Date().toISOString().slice(0,10));
+  const ready=fetch(href,{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(data=>{
+    for(const [k,v] of Object.entries(data.days||{})){
+      if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&Array.isArray(v)&&v.length&&v.length<=8&&v.every(x=>typeof x==='string'&&x.trim()&&x.length<=150))menus[k]=v;
+    }
+    if(Object.keys(menus).length){
+      const observe=()=>{
+        let pending=false;
+        const watch=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;fill();});};
+        for(const id of ['schedule','kidView']){
+          const el=document.getElementById(id);
+          if(el)new MutationObserver(watch).observe(el,{childList:true,subtree:true});
+        }
+        document.getElementById('kidToggle')?.addEventListener('click',watch);
+        fill();
+      };
+      if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',observe,{once:true});
+      else observe();
+    }
+  }).catch(()=>{});
+  return {ready,get:k=>menus[k]||[]};
+}
 function patchPage(html){
   const replace=(s,a,b)=>{if(!s.includes(a))throw new Error('Teacher Desk recovery source mismatch: '+a.slice(0,70));return s.replace(a,b);};
   const patchScript=(s,name,fn)=>{
@@ -1632,7 +1674,7 @@ document.addEventListener('keydown',e=>{
         bubble.classList.add('hk-cam-star');bubble.replaceChildren(title,focus,ask);
       }], [22300, close]] : [[13200, close]])];`)
  .replace(", .kv-drill'",", #kvDrill:not([hidden])'"));
-  const displayInit='<style>html{background:#e1e9f4}</style><script>const tdJarMotionTools='+tdJarMotionTools.toString()+';const tdClassroom=('+tdClassroomTools.toString()+')();const tdDisplay=('+tdDisplayTools.toString()+')();const tdAnchor=('+tdAnchorWindows.toString()+')();const tdExitScene=('+tdExitSceneTools.toString()+')();const tdPetStage=('+tdPetStageTools.toString()+')();</'+'script>';
+  const displayInit='<style>html{background:#e1e9f4}</style><script>const tdJarMotionTools='+tdJarMotionTools.toString()+';const tdClassroom=('+tdClassroomTools.toString()+')();const tdLunchData=('+tdLunchMenus.toString()+')();const tdDisplay=('+tdDisplayTools.toString()+')();const tdAnchor=('+tdAnchorWindows.toString()+')();const tdExitScene=('+tdExitSceneTools.toString()+')();const tdPetStage=('+tdPetStageTools.toString()+')();</'+'script>';
   if (/<\/head>/i.test(html)) html=html.replace(/<\/head>/i,()=>'<style>'+tdDisplayCss()+tdClassroomCss()+tdAnchorCss()+tdExitSceneCss()+tdLexiaCss()+tdPetStageCss()+tdExitThemeCss()+'</style></head>');
   if(/<head[^>]*>/i.test(html)) html=html.replace(/<head[^>]*>/i,a=>a+displayInit);
   // Keep the completed One City Reads book accessible without changing the active book or progress.
@@ -1774,7 +1816,8 @@ function installClassNewsletter(getAppState) {
       school++;
       if(!d) continue;
       seen++;
-      const lunch=distinct(daysOf(d.lunch).map(clean));
+      const listedLunch=daysOf(d.lunch);
+      const lunch=distinct((listedLunch.length?listedLunch:typeof tdLunchData!=='undefined'?tdLunchData.get(k):[]).map(clean));
       if(lunch.length) lunches.push(short(k)+': '+lunch.join(', ')+'.');
       for(const a of dayAssessments(d))assessments.push({...a,day:k});
       for(const s of daysOf(d.subs)){
@@ -2829,6 +2872,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
         finally{pass.value='';b.disabled=false;}
         let queued=[];
         try{syncJar();queueInput();queued=candidateStars(ledger(),start).map(r=>r.text);}catch(_){status.textContent='Could not save Star Jar shout-outs on this device.';return;}
+        if(typeof tdLunchData!=='undefined')await tdLunchData.ready;
         const res=make(start,cache,featuredStarReasons(queued).join('\n'),starLines(celebrations.value));
         showIdeas(res.celebrationIdeas);
         if(schoolDays(start)&&!cache){status.textContent=msg||'Connect Team Plans to fill this school week.';return;}
