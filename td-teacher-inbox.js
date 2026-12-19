@@ -23,7 +23,168 @@
         .slice(0,52).map(m=>({date:m.date,body:m.body,read:!!m.read,archived:!!m.archived}));
     }catch(_){return [];}
   };
+  const AUTO='td-teacher-inbox-flags-v1';
+  const KEYDB='td-teacher-inbox-private-v1';
+  const FEED_LIMIT=1024*1024;
+  const b64=bytes=>btoa(Array.from(bytes,b=>String.fromCharCode(b)).join('')).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+  const fromB64=(s,limit)=>{
+    if(typeof s!=='string'||s.length>Math.ceil(limit*4/3)||!(/^[A-Za-z0-9_-]+$/).test(s)||s.length%4===1)throw Error('Invalid encrypted data');
+    const a=Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),ch=>ch.charCodeAt(0));
+    if(a.length>limit||b64(a)!==s)throw Error('Invalid encrypted data');return a;
+  };
+  const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
+  let dbPromise,identityPromise,identity=null,inFlight=null,remote=[],fingerprint='',showCode=false,wantRefresh=false,connection='Checking this browser…',timer,visibilityGeneration=0;
   let entries=load(),selected='',filter='all',editing='',dialog,List,View,unread,button;
+  const readFlags=()=>{
+    try{return new Map(Object.entries(JSON.parse(localStorage.getItem(AUTO)||'{}')).filter(([id,v])=>id.length<=180&&v&&typeof v==='object').slice(0,300));}
+    catch(_){return new Map();}
+  };
+  let flags=readFlags();
+  const manualId=date=>'local:'+date;
+  const records=()=>[...entries.map(e=>({...e,rowId:manualId(e.date),title:TITLE,project:'Saved copy'})),...remote.map(e=>({...e,rowId:'auto:'+e.id,auto:true,read:!!flags.get(e.id)?.read,archived:!!flags.get(e.id)?.archived}))];
+  const openKeyStore=()=>dbPromise||(dbPromise=new Promise((resolve,reject)=>{
+    if(!window.isSecureContext||!window.crypto?.subtle||!window.indexedDB){reject(Error('Private storage unavailable'));return;}
+    const request=indexedDB.open(KEYDB,1);
+    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('keys'))request.result.createObjectStore('keys');};
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=request.onblocked=()=>reject(Error('Private storage unavailable'));
+  }).catch(error=>{dbPromise=null;throw error;}));
+  async function getIdentity(){
+    const db=await openKeyStore();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction('keys','readonly'),r=tx.objectStore('keys').get('device');
+      r.onsuccess=()=>resolve(r.result||null);
+      r.onerror=()=>reject(Error('Private storage unavailable'));
+    });
+  }
+  async function enroll(){
+    const old=await getIdentity();
+    if(old)return old;
+    const pair=await crypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},false,['wrapKey','unwrapKey']);
+    const {n,e,kty}=await crypto.subtle.exportKey('jwk',pair.publicKey);
+    const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',fromB64(n,256)));
+    const value={id:b64(digest.slice(0,16)),publicKey:{kty,n,e},privateKey:pair.privateKey};
+    const db=await openKeyStore();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction('keys','readwrite'),objects=tx.objectStore('keys'),r=objects.get('device');
+      let winner;
+      r.onsuccess=()=>{winner=r.result||value;if(!r.result)objects.add(value,'device');};
+      tx.oncomplete=()=>resolve(winner);
+      tx.onerror=tx.onabort=()=>reject(Error('Private storage unavailable'));
+    });
+  }
+  function hydrateIdentity(){
+    return identityPromise||(identityPromise=getIdentity().then(v=>{
+      identity=v;return v;
+    }).finally(()=>{identityPromise=null;}));
+  }
+  const publicCode=()=>identity?'TeacherInbox1.'+b64(enc.encode(JSON.stringify(identity.publicKey))):'';
+  async function readLimited(response){
+    const n=Number(response.headers.get('content-length'));
+    if(n>FEED_LIMIT||!response.body?.getReader)throw Error('Invalid encrypted data');
+    const r=response.body.getReader(),chunks=[];
+    let total=0;
+    while(true){
+      const {done,value}=await r.read();if(done)break;
+      total+=value.length;if(total>FEED_LIMIT){void r.cancel();throw Error('Invalid encrypted data');}
+      chunks.push(value);
+    }
+    const bytes=new Uint8Array(total);let at=0;
+    for(const chunk of chunks){bytes.set(chunk,at);at+=chunk.length;}
+    return JSON.parse(dec.decode(bytes));
+  }
+  async function decryptFeed(feed,device){
+    if(feed?.v!==1||!feed.recipients||typeof feed.recipients!=='object'||Array.isArray(feed.recipients))throw Error('Invalid encrypted data');
+    if(!Object.hasOwn(feed.recipients,device.id))return null;
+    const box=feed.recipients[device.id],key=fromB64(box?.key,512),iv=fromB64(box?.iv,12),data=fromB64(box?.data,FEED_LIMIT);
+    if(key.length!==256||iv.length!==12||data.length<17)throw Error('Invalid encrypted data');
+    const aes=await crypto.subtle.unwrapKey('raw',key,device.privateKey,{name:'RSA-OAEP'},'AES-GCM',false,['decrypt']);
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:enc.encode('TeacherDeskInbox-v1:'+device.id),tagLength:128},aes,data);
+    const payload=JSON.parse(dec.decode(plain));
+    if(payload?.v!==1||!Array.isArray(payload.entries)||payload.entries.length>260)throw Error('Invalid encrypted data');
+    const seen=new Set();
+    return payload.entries.map(row=>{
+      if(!row||typeof row.id!=='string'||!/^[A-Za-z0-9_.:-]{1,180}$/.test(row.id)||seen.has(row.id)||!validDate(row.date)||
+        typeof row.title!=='string'||!row.title.trim()||row.title.length>160||typeof row.project!=='string'||!row.project.trim()||row.project.length>100||
+        typeof row.body!=='string'||!row.body.trim()||row.body.length>40000)throw Error('Invalid report');
+      seen.add(row.id);
+      const {id,date,title,project,body}=row;return {id,date,title,project,body};
+    });
+  }
+  function paintConnection(){
+    const label=dialog?.querySelector('.tdi-sync-status');
+    if(label)label.textContent=connection;
+  }
+  function stopSync(){
+    clearTimeout(timer);timer=undefined;visibilityGeneration++;
+    if(wantRefresh)inFlight?.abort();
+    if(!teacherVisible()){remote=[];fingerprint='';selected=selected.startsWith('auto:')?'':selected;paintCounter();}
+  }
+  function runSync(){
+    if(!teacherVisible()||document.hidden||inFlight)return;
+    const signal=new AbortController();inFlight=signal;
+    const generation=visibilityGeneration;
+    const still=()=>generation===visibilityGeneration&&teacherVisible()&&!document.hidden;
+    let timeout;
+    void (async()=>{
+      try{
+        const hadIdentity=!!identity,d=identity||await hydrateIdentity();
+        if(!still())return;
+        if(!hadIdentity&&d&&!editing)render();
+        if(!d){connection='Connect this browser to get updates automatically.';return;}
+        wantRefresh=true;timeout=setTimeout(()=>signal.abort(),15000);
+        const url=new URL('./td-inbox-feed.json',location.href);
+        if(url.origin!==location.origin)throw Error('Invalid update source');
+        const response=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error',signal:signal.signal});
+        if(!still())return;
+        if(response.status===404){connection='Waiting for the first update. Share your connection code with your Dot.';return;}
+        if(!response.ok)throw Error('Private updates unavailable');
+        const next=await decryptFeed(await readLimited(response),d);
+        if(!still())return;
+        if(!next){connection='This browser has not been connected yet. Share its connection code with your Dot.';return;}
+        connection='Automatic updates are connected.';
+        const nextFingerprint=JSON.stringify(next);
+        if(nextFingerprint!==fingerprint){
+          remote=next;fingerprint=nextFingerprint;paintCounter();if(!editing)render();
+        }
+      }catch(_){
+        if(still())connection=identity?'Updates could not refresh. Your saved copies are unchanged.':'Private storage is not available in this browser.';
+      }finally{
+        clearTimeout(timeout);inFlight=null;wantRefresh=false;paintConnection();
+        if(teacherVisible()&&!document.hidden&&identity)timer=setTimeout(()=>{timer=undefined;runSync();},still()?120000:500);
+      }
+    })();
+  }
+  function syncTools(){
+    const wrap=dialog.querySelector('.tdi-sync');
+    if(!wrap)return;
+    const statusLine=el('p',connection,'tdi-sync-status');statusLine.setAttribute('role','status');
+    const note=el('p','Connect each browser once. The code is public; the key that reads your updates stays on this browser.');
+    const box=el('div','','tdi-actions');
+    const connect=act(identity?'Show connection code':'Connect this browser',async()=>{
+      connect.disabled=true;connection='Preparing the connection code…';paintConnection();
+      try{
+        identity=identity||await enroll();
+        showCode=true;connection='Copy the connection code and send it to your Dot.';
+        if(dialog.open&&!editing)render();
+        runSync();
+      }catch(_){connection='Could not enable private storage in this browser.';paintConnection();}
+      finally{connect.disabled=false;}
+    });
+    box.append(connect);
+    if(identity)box.append(act('Refresh updates',()=>{clearTimeout(timer);runSync();}));
+    wrap.replaceChildren(note,statusLine,box);
+    if(showCode&&identity){
+      const code=el('textarea');code.readOnly=true;code.rows=3;code.value=publicCode();code.setAttribute('aria-label','Connection code');
+      code.style.margin='8px 0';code.style.fontFamily='monospace';
+      const copy=act('Copy connection code',async()=>{
+        try{await navigator.clipboard.writeText(code.value);connection='Connection code copied. Send it to your Dot.';}
+        catch(_){code.focus();code.select();connection='Connection code selected. Copy it and send it to your Dot.';}
+        paintConnection();
+      },true);
+      wrap.append(code,copy);
+    }
+  }
   const safeStorage=(next)=>{
     try{localStorage.setItem(KEY,JSON.stringify(next));entries=next;return true;}
     catch(_){status('Could not save to this browser. Your changes were not stored.');return false;}
@@ -39,7 +200,7 @@
     b.addEventListener('click',fn);return b;
   };
   function paintCounter(){
-    const n=entries.filter(e=>!e.archived&&!e.read).length;
+    const n=records().filter(e=>!e.archived&&!e.read).length;
     unread.hidden=n===0;unread.textContent=String(n);
     button.setAttribute('aria-label','Teacher Inbox'+(n?', '+n+' unread':''));
   }
@@ -102,8 +263,8 @@
 '@media(max-width:580px){#td-teacher-inbox .tdi-head,#td-teacher-inbox .tdi-quick{padding-top:8px;padding-bottom:8px}#td-teacher-inbox .tdi-quick{gap:6px}#td-teacher-inbox .tdi-quick button{font-size:.86rem;min-height:34px;padding:4px 7px}}'+
 '</style><div class="tdi-global"><div class="tdi-head"><div><h2 id="tdi-title">📬 Teacher Inbox</h2><p>Friday briefings and your family newsletter review.</p></div></div>'+
 '<div class="tdi-quick"></div></div><div class="tdi-newsletter-host"></div><div class="tdi-tabs" role="group" aria-label="Filter messages"></div>'+
-'<div class="tdi-grid"><div class="tdi-list" aria-label="Saved briefings"></div><section class="tdi-view" aria-label="Message"></section></div>'+
-'<p class="tdi-status" role="status"></p>';
+'<div class="tdi-grid"><div class="tdi-list" aria-label="Project updates and saved briefings"></div><section class="tdi-view" aria-label="Message"></section></div>'+
+'<details class="tdi-sync-details" style="margin:0 18px 10px"><summary>Automatic updates</summary><div class="tdi-sync"></div></details><p class="tdi-status" role="status"></p>';
     const close=act('Close',()=>dialog.close());close.autofocus=true;
     dialog.querySelector('.tdi-head').append(close);
     const quick=dialog.querySelector('.tdi-quick');
@@ -123,18 +284,19 @@
     }
     const saveButton=act('Save a briefing',()=>{editing='new';status('');render();View.querySelector('input')?.focus();});
     saveButton.classList.add('tdi-save');bar.append(saveButton);
-    const shown=entries.filter(e=>filter==='archive'?e.archived:!e.archived&&(filter!=='unread'||!e.read))
+    syncTools();
+    const shown=records().filter(e=>filter==='archive'?e.archived:!e.archived&&(filter!=='unread'||!e.read))
       .sort((a,b)=>b.date.localeCompare(a.date));
-    List.replaceChildren(el('h3','Saved briefings'));
+    List.replaceChildren(el('h3',remote.length?'Project updates':'Saved briefings'));
     if(!shown.length)List.append(el('p',filter==='archive'?'Nothing archived.':filter==='unread'?'No unread briefings.':'None saved yet.'));
     for(const m of shown){
-      const row=act(TITLE,()=>{
-        selected=m.date;editing='';status('');render();
+      const row=act(m.title,()=>{
+        selected=m.rowId;editing='';status('');render();
         View.querySelector('h3')?.focus();
       });
-      row.setAttribute('aria-pressed',String(selected===m.date));
+      row.setAttribute('aria-pressed',String(selected===m.rowId));
       if(!m.read)row.classList.add('tdi-unread');
-      row.append(el('small',pretty(m.date)+(m.read?'':' · Unread')));
+      row.append(el('small',[m.project,pretty(m.date),!m.read?'Unread':''].filter(Boolean).join(' · ')));
       List.append(row);
     }
     View.replaceChildren();
@@ -155,37 +317,44 @@
         if(keep.length>=52){status('This browser has reached 52 saved briefings. No new copy was saved.');return;}
         const next=[...keep,{date:d.value,body:value,read:old?.read||false,archived:old?.archived||false}];
         if(!safeStorage(next))return;
-        filter=old?.archived?'archive':'all';selected=d.value;editing='';paintCounter();render();status('Saved on this browser.');
+        filter=old?.archived?'archive':'all';selected=manualId(d.value);editing='';paintCounter();render();status('Saved on this browser.');
       });
       View.append(form);return;
     }
-    const item=entries.find(m=>m.date===selected);
+    const item=records().find(m=>m.rowId===selected);
     if(!item){
       View.append(el('h3','Fourth-Grade Friday Briefing'),
-        el('p','Friday briefings arrive in ChatGPT.'),
-        el('p','To keep a copy here, select Save a briefing and paste it. Saved copies stay in this browser.'));
+        el('p','Connect this browser under Automatic updates to receive briefings here.'),
+        el('p','You can still save a copy manually. Saved copies and reading status stay in this browser.'));
       return;
     }
-    const heading=el('h3',TITLE);heading.tabIndex=-1;
+    const heading=el('h3',item.title);heading.tabIndex=-1;
     const actions=el('div','','tdi-actions');
     const update=(changes,message)=>{
       const next=entries.map(m=>m.date===item.date?{...m,...changes}:m);
-      if(safeStorage(next)){if(changes.archived!==undefined){filter=changes.archived?'archive':'all';}
+      let saved;
+      if(item.auto){
+        const updated=new Map(flags);updated.set(item.id,{read:item.read,archived:item.archived,...changes});
+        try{localStorage.setItem(AUTO,JSON.stringify(Object.fromEntries([...updated].slice(-300))));flags=updated;saved=true;}
+        catch(_){status('Could not save to this browser. Your changes were not stored.');}
+      }else saved=safeStorage(next);
+      if(saved){if(changes.archived!==undefined){filter=changes.archived?'archive':'all';}
         else if(filter==='unread'&&changes.read)filter='all';
         paintCounter();render();status(message);}
     };
     actions.append(
       act(item.read?'Mark unread':'Mark as read',()=>update({read:!item.read},item.read?'Marked unread.':'Marked as read.')),
-      act(item.archived?'Move to inbox':'Archive',()=>update({archived:!item.archived},item.archived?'Moved to inbox.':'Archived.')),
-      act('Edit',()=>{editing=item.date;status('');render();View.querySelector('textarea')?.focus();})
+      act(item.archived?'Move to inbox':'Archive',()=>update({archived:!item.archived},item.archived?'Moved to inbox.':'Archived.'))
     );
-    View.append(heading,el('p',pretty(item.date)),el('div',item.body,'tdi-body'),actions);
+    if(!item.auto)actions.append(act('Edit',()=>{editing=item.date;status('');render();View.querySelector('textarea')?.focus();}));
+    View.append(heading,el('p',item.project+' · '+pretty(item.date)),el('div',item.body,'tdi-body'),actions);
   }
   button=act('📬',()=>{
     if(!teacherVisible())return;
     if(!dialog)init();
     entries=load();paintCounter();
     if(!dialog.open){dialog.showModal();status('');render();}
+    clearTimeout(timer);runSync();
   });
   button.id='td-inbox-open';button.title='Teacher Inbox';button.setAttribute('aria-haspopup','dialog');
   button.append(el('span','Inbox','tdi-nav-label'));
@@ -199,12 +368,14 @@
   document.head.append(navStyle);
   function showIfTeacher(){
     button.hidden=!teacherVisible();
-    if(button.hidden&&dialog?.open)dialog.close();
+    if(button.hidden){stopSync();if(dialog?.open)dialog.close();}
+    else if(!timer)runSync();
   }
   const watch=new MutationObserver(showIfTeacher);
   watch.observe(board,{attributes:true,attributeFilter:['hidden','class','style']});
   watch.observe(document.getElementById('deskUI'),{attributes:true,attributeFilter:['hidden','class','style']});
-  window.addEventListener('storage',e=>{if(e.key===KEY){entries=load();paintCounter();if(!editing)render();}});
+  window.addEventListener('storage',e=>{if(e.key===KEY||e.key===AUTO){entries=load();flags=readFlags();paintCounter();if(!editing)render();}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSync();else runSync();});
   paintCounter();showIfTeacher();
   return true;
   }
