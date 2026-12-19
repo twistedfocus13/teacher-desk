@@ -4491,23 +4491,106 @@ function tdVocabularyVisualReview(){
   const el=(tag,txt,cl)=>{const n=document.createElement(tag);if(txt)n.textContent=txt;if(cl)n.className=cl;return n;};
   const link=(txt,href)=>{const n=el('a',txt);n.href=href;n.target='_blank';n.rel='noopener noreferrer';return n;};
   const has=(o,k)=>Object.prototype.hasOwnProperty.call(o||{},k);
-  const getOptions=k=>has(options,k)?options[k]:[];
   const state=()=>typeof data!=='undefined'&&data?.[decisionKey]&&typeof data[decisionKey]==='object'?data[decisionKey]:{};
-  let previewId=0, dialog, active, closeTimer=0, refreshTimer=0, storySig='';
-  function updateDecision(word,idx,status){
-    const hasChoice=getOptions(word)[idx];
+  const slideFound=new Map(),slideJobs=new Map(),slideUrls=new Map(),zips=new Map();
+  const mediaRoot=/^ppt\/media\/[\w .-]+\.(?:png|jpe?g|gif|webp)$/i;
+  const safeSlide=m=>m&&typeof m.id==='string'&&/^ss-[\w-]+$/.test(m.id)&&mediaRoot.test(m.media||'')&&Number.isInteger(m.page)&&m.page>0&&typeof m.title==='string';
+  const slideKey=m=>'uploaded-slide:'+m.id+':'+m.page+':'+m.media+':'+(m.version||'');
+  const record=(term,m)=>[slideKey(m),null,'Uploaded slideshow · '+m.title+' · slide '+m.page,'Original slideshow picture for '+term+'.',m];
+  const getOptions=k=>{
+    const m=state()[k]?.tdSlideSource, known=safeSlide(m)?record(k,m):null, candidate=slideFound.get(k);
+    return [...(candidate?[candidate]:[]),...(known&&known[0]!==candidate?.[0]?[known]:[]),...(has(options,k)?options[k]:[])];
+  };
+  let dialog, active, pinnedCard=null, closeTimer=0, refreshTimer=0;
+  const tags=(doc,name)=>doc?[...doc.getElementsByTagNameNS('*',name)]:[];
+  async function readSlideXml(z,path){
+    const b=await z.read(path,1600000);
+    return b?new DOMParser().parseFromString(await b.text(),'application/xml'):null;
+  }
+  const titleWord=v=>norm(v).replace(/^(?:vocabulary|word|picture of|illustration of|image of)\s*[:–-]?\s+/,'').replace(/[.:!?]+$/,'').trim();
+  async function vocabSlideZip(id){
+    if(zips.has(id))return zips.get(id);
+    const job=(async()=>{const file=await tdMediaFiles.blobFor({id});return file&&file.size<=45e6?tdMediaFiles.zip(file):null;})();
+    zips.set(id,job);
+    if(zips.size>3)zips.delete(zips.keys().next().value);
+    return job;
+  }
+  async function scanVocabSlides(group,terms){
+    if(typeof tdMediaFiles==='undefined')return;
+    const subjects=group==='story'?['reading','writing']:['math'];
+    const wanted=group==='math' ? ['U5'] : group==='math6' ? ['U6'] : ['U4','U3'];
+    const files=[...new Map(subjects.flatMap(tdMediaFiles.batchSources).filter(x=>x.upload&&x.id.startsWith('ss-')&&/^(pptx|ppsx|potx)$/.test(x.ext)&&wanted.includes(x.unit)).map(x=>[x.id,x])).values()];
+    files.sort((a,b)=>wanted.indexOf(a.unit)-wanted.indexOf(b.unit));
+    const set=new Set(terms);
+    for(const source of files.slice(0,4)){
+      try{
+        if(!dialog?.open)return;
+        const z=await vocabSlideZip(source.id);if(!z)continue;
+        const doc=await readSlideXml(z,'ppt/presentation.xml'), links=await readSlideXml(z,'ppt/_rels/presentation.xml.rels');
+        const map=new Map(tags(links,'Relationship').map(r=>[r.getAttribute('Id'),r.getAttribute('Target')]));
+        const path=t=>t.startsWith('/')?t.slice(1):t.startsWith('ppt/')?t:'ppt/'+t;
+        const ordered=tags(doc,'sldId').map(r=>map.get([...r.attributes].find(a=>a.localName==='id'&&a.prefix)?.value)).filter(x=>/^(?:\/?ppt\/)?slides\/slide\d+\.xml$/.test(x||'')).map(path);
+        if(!ordered.length)continue;
+        const size=tags(doc,'sldSz')[0], area=Number(size?.getAttribute('cx'))*Number(size?.getAttribute('cy'));
+        for(let j=0;j<Math.min(240,ordered.length);j++){
+          if(!dialog?.open)return;
+          if(j%12===0)await new Promise(resolve=>setTimeout(resolve,0));
+          const slide=await readSlideXml(z,ordered[j]);
+          if(!slide||slide.documentElement?.getAttribute('show')==='0')continue;
+          const lines=tags(slide,'p').map(p=>tags(p,'t').map(t=>t.textContent).join('')).filter(v=>v.trim());
+          const head=new Set(lines.slice(0,6).map(titleWord).filter(word=>set.has(word)&&!slideFound.has(word)));
+          const pictures=tags(slide,'pic').map(p=>{
+            const prop=tags(p,'cNvPr')[0],b=tags(p,'blip')[0],e=tags(p,'ext').find(n=>n.hasAttribute('cx')&&n.hasAttribute('cy'));
+            const tagsFor=[prop?.getAttribute('descr'),prop?.getAttribute('title')].filter(Boolean).map(titleWord);
+            return {tagsFor,area:Number(e?.getAttribute('cx'))*Number(e?.getAttribute('cy')),embed:b&&[...b.attributes].find(a=>a.localName==='embed')?.value};
+          }).filter(p=>p.embed);
+          if(!pictures.length)continue;
+          for(const p of pictures)for(const word of p.tagsFor)if(set.has(word)&&!slideFound.has(word))head.add(word);
+          if(!head.size)continue;
+          const link=await readSlideXml(z,'ppt/slides/_rels/'+ordered[j].split('/').pop()+'.rels');
+          const biggest=[...pictures].sort((a,b)=>b.area-a.area)[0];
+          const onlyMain=head.size===1&&area>0&&biggest.area>=area*.10&&pictures.filter(x=>x.area>biggest.area*.52).length===1;
+          for(const word of head){
+            const named=pictures.filter(p=>p.tagsFor.includes(word));
+            const picked=named.length===1?named[0]:named.length===0&&onlyMain?biggest:null;
+            const rel=tags(link,'Relationship').find(r=>r.getAttribute('Id')===picked?.embed&&r.getAttribute('TargetMode')!=='External');
+            const dst=rel?.getAttribute('Target')||'', media=dst.startsWith('../media/')?'ppt/'+dst.slice(3):'';
+            if(!mediaRoot.test(media)||!z.files.has(media))continue;
+            slideFound.set(word,record(word,{id:source.id,page:j+1,media,title:String(source.title||'Lesson slides').slice(0,140),version:String(source.key||'').slice(0,250)}));
+          }
+        }
+      }catch(_){}
+    }
+  }
+  async function slideUrl(entry){
+    if(slideUrls.has(entry[0]))return slideUrls.get(entry[0]);
+    const m=entry[4];if(!safeSlide(m)||typeof tdMediaFiles==='undefined')return '';
+    const visible=['reading','writing','math'].flatMap(tdMediaFiles.batchSources).find(x=>x.id===m.id);
+    if(!visible||String(visible.key||'').slice(0,250)!==m.version)return '';
+    const z=await vocabSlideZip(m.id), raw=z&&await z.read(m.media,9500000);if(!raw)return '';
+    const ext=m.media.split('.').pop().toLowerCase(),type='/'+(ext==='jpg'?'jpeg':ext);
+    const url=URL.createObjectURL(raw.slice(0,raw.size,'image'+type));slideUrls.set(entry[0],url);return url;
+  }
+  function updateDecision(word,entry,status){
+    const hasChoice=getOptions(word).find(x=>x[0]===entry?.[0]);
     if(!hasChoice||!['approved','rejected','pending'].includes(status)||typeof data==='undefined'||typeof save!=='function')return false;
     const url=hasChoice[0], prev=state()[word]||{}, next={...prev,[url]:status};
     if(status==='approved')for(const n of Object.keys(next))if(n!==url&&next[n]==='approved')next[n]='pending';
+    if(safeSlide(hasChoice[4]))next.tdSlideSource=hasChoice[4];
     data[decisionKey]={...state(),[word]:next};
     save();queue();return true;
   }
-  function status(word,idx){return state()[word]?.[getOptions(word)[idx]?.[0]]||'pending';}
+  function status(word,entry){return state()[word]?.[entry?.[0]]||'pending';}
   function approved(word){
-    const choices=getOptions(word), i=choices.findIndex((_,j)=>status(word,j)==='approved');
+    const choices=getOptions(word), i=choices.findIndex(entry=>status(word,entry)==='approved');
     return i>=0?choices[i]:null;
   }
-  function image(entry,cls){const i=el('img',null,cls);i.alt=entry[3];i.loading='lazy';i.decoding='async';i.referrerPolicy='no-referrer';i.src=entry[0];return i;}
+  function image(entry,cls){
+    const i=el('img',null,cls);i.alt=entry[3];i.loading='lazy';i.decoding='async';i.referrerPolicy='no-referrer';
+    if(entry[4])slideUrl(entry).then(url=>{if(url)i.src=url;else i.dispatchEvent(new Event('error'));},()=>i.dispatchEvent(new Event('error')));
+    else i.src=entry[0];
+    return i;
+  }
   function button(text,cl){const n=el('button',text,cl);n.type='button';return n;}
   function openReview(){
     if(document.querySelector('#kidView:not([hidden])'))return;
@@ -4522,7 +4605,7 @@ function tdVocabularyVisualReview(){
     const main=el('div',null,'td-vv-review-body');
     main.append(el('p','Review web-sourced examples before Class View can show them. Only the picture you approve for a word appears. Approval can be undone.'));
     const choice=el('select');choice.setAttribute('aria-label','Vocabulary picture collection');
-    for(const [id,name] of [['math','Math · Fraction Action'],['story','Benchmark story words']]){
+    for(const [id,name] of [['math','Math · Fraction Action'],['math6','Math · Multiply, Divide, Conquer!'],['story','Benchmark story words']]){
       const option=el('option',name);option.value=id;choice.append(option);
     }
 
@@ -4535,8 +4618,10 @@ function tdVocabularyVisualReview(){
     footer.append(previous,el('small','Swipe or use the arrow keys','td-vv-swipe-hint'),next);
     main.append(toolbar,deck,footer);
     const words=Object.keys(options),first=words.indexOf('contraption');
+    const looking=el('small',null,'td-vv-slide-status');looking.setAttribute('role','status');toolbar.append(looking);
     let cursor=0, alt=0, direction=0;
-    const list=()=>choice.value==='math'?words.slice(0,first):words.slice(first);
+    const math6=['product','factor','quotient','dividend','divisor','remainder','equation','not equal to (≠)','estimate','partial products','standard algorithm'];
+    const list=()=>choice.value==='math'?words.slice(0,first):choice.value==='math6'?math6:words.slice(first);
     function move(n){
       const target=Math.max(0,Math.min(list().length-1,cursor+n));if(target===cursor)return;
       direction=n>0?1:-1;cursor=target;alt=0;draw();
@@ -4544,7 +4629,7 @@ function tdVocabularyVisualReview(){
     function draw(){
       const terms=list();const term=terms[cursor];if(!term)return;
       const candidates=getOptions(term);
-      if(!direction){const ok=candidates.findIndex((_,j)=>status(term,j)==='approved');if(ok>=0&&alt===0)alt=ok;}
+      if(alt>=candidates.length)alt=0;
       const show=alt,entry=candidates[show];
       progress.textContent='Word '+(cursor+1)+' of '+terms.length;
       previous.disabled=cursor===0;next.disabled=cursor===terms.length-1;
@@ -4553,15 +4638,19 @@ function tdVocabularyVisualReview(){
       direction=0;
       const heading=el('div',null,'td-vv-word-card-heading'),chip=el('small',null,'td-vv-badge'),word=el('h3',term,'td-vv-word-title');
       function label(){
-        const flags=candidates.map((_,j)=>status(term,j)),review=flags.includes('approved')?'approved':flags.every(x=>x==='rejected')?'rejected':'pending';
-        chip.textContent=review==='approved'?'Approved':review==='rejected'?'Not approved':'Ready to review';
+        const flags=candidates.map(entry=>status(term,entry)),review=flags.includes('approved')?'approved':flags.length&&flags.every(x=>x==='rejected')?'rejected':'pending';
+        chip.textContent=!flags.length?'No picture yet':review==='approved'?'Approved':review==='rejected'?'Not approved':'Ready to review';
         chip.dataset.status=review;
       }
       heading.append(word,chip);row.append(heading);label();
+      if(!entry){
+        row.append(el('p','There’s no verified picture for this word yet. Unapproved images won’t appear in Class View.'));
+        deck.replaceChildren(row);return;
+      }
       if(candidates.length>1){
         const picks=el('div',null,'td-vv-alternates');picks.setAttribute('aria-label','Pictures for this word');
         candidates.forEach((_,j)=>{
-          const b=button('Picture '+(j+1),'td-vv-neutral');b.setAttribute('aria-pressed',String(j===show));
+          const b=button((candidates[j][4]?'Slide picture':'Web picture')+' '+(j+1),'td-vv-neutral');b.setAttribute('aria-pressed',String(j===show));
           b.onclick=()=>{if(alt===j)return;alt=j;direction=2;draw();deck.querySelectorAll('.td-vv-alternates button')[j]?.focus();};
           picks.append(b);
         });
@@ -4573,18 +4662,18 @@ function tdVocabularyVisualReview(){
       const pic=image(entry,'td-vv-example');pic.draggable=false;
       let loaded=false,failed=false;
       function update(){
-        const flag=status(term,show);yes.disabled=!loaded||flag==='approved';no.disabled=flag==='rejected';undo.hidden=flag!=='approved';
+        const flag=status(term,entry);yes.disabled=!loaded||flag==='approved';no.disabled=flag==='rejected';undo.hidden=flag!=='approved';
         result.textContent=failed?'Image did not load. This picture cannot be approved here.':flag==='approved'?'Available on hover in Class View.':flag==='rejected'?'Disapproved. Not available in Class View.':'Teacher preview only.';
       }
       pic.addEventListener('load',()=>{loaded=true;failed=false;update();});
       pic.addEventListener('error',()=>{failed=true;update();});
       function action(flag){
-        if(!updateDecision(term,show,flag)){result.textContent='Could not save the decision.';return;}
+        if(!updateDecision(term,entry,flag)){result.textContent='Could not save the decision.';return;}
         label();update();
       }
       yes.onclick=()=>action('approved');no.onclick=()=>action('rejected');undo.onclick=()=>action('pending');
       controls.append(yes,no,undo);
-      pane.append(pic,el('p',entry[3]),link(entry[2]+' ↗',entry[1]),controls,result);
+      pane.append(pic,el('p',entry[3]),entry[1]?link(entry[2]+' ↗',entry[1]):el('small',entry[2]),controls,result);
       row.append(pane);deck.replaceChildren(row);if(pic.complete&&pic.naturalWidth)loaded=true;update();
     }
     let swipe=null;
@@ -4603,9 +4692,23 @@ function tdVocabularyVisualReview(){
       if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(e.key==='ArrowRight'?1:-1);}
     };
     previous.onclick=()=>move(-1);next.onclick=()=>move(1);
-    choice.onchange=()=>{cursor=0;alt=0;direction=0;draw();};
+    function findSlides(){
+      const group=choice.value, words=list();looking.textContent='Checking uploaded slides…';
+      let job=slideJobs.get(group);
+      if(!job){
+        job=scanVocabSlides(group,words).finally(()=>slideJobs.delete(group));slideJobs.set(group,job);
+      }
+      job.then(()=>{
+        if(!dialog.open||!looking.isConnected||choice.value!==group)return;
+        const num=words.filter(w=>slideFound.has(w)).length;
+        looking.textContent=num?num+' matching '+(num===1?'slide picture':'slide pictures')+' found.':'No unambiguous slide pictures found. Web options are still here.';
+        alt=0;draw();
+      }).catch(()=>{if(looking.isConnected)looking.textContent='Slides could not be checked. Web pictures are still available.';});
+    }
+    choice.onchange=()=>{cursor=0;alt=0;direction=0;draw();findSlides();};
     dialog.replaceChildren(header,main);draw();
     if(!dialog.open)dialog.showModal();
+    findSlides();
   }
   function reviewMount(){
     const anchor=document.getElementById('td-subject-launch');
@@ -4625,14 +4728,17 @@ function tdVocabularyVisualReview(){
     const tip=document.getElementById('td-vv-tooltip');if(tip){tip.hidden=true;tip.replaceChildren();}
     if(active)active.setAttribute('aria-expanded','false');active=null;
   }
-  function scheduleClose(){clearTimeout(closeTimer);closeTimer=setTimeout(()=>{if(document.activeElement!==active&&!document.getElementById('td-vv-tooltip')?.contains(document.activeElement))closeTip();},180);}
+  function clearPin(){pinnedCard?.classList.remove('td-vv-pinned');pinnedCard=null;}
+  function scheduleClose(){clearTimeout(closeTimer);closeTimer=setTimeout(()=>{if(!pinnedCard&&document.activeElement!==active&&!document.getElementById('td-vv-tooltip')?.contains(document.activeElement))closeTip();},180);}
   function openTip(b){
     clearTimeout(closeTimer);
     const entry=approved(b.dataset.tdVvWord);if(!entry)return;
     if(active===b&&!getTip().hidden)return;
     closeTip();const tip=getTip();active=b;active.setAttribute('aria-expanded','true');
     tip.replaceChildren(image(entry,'td-vv-class-image'));
-    const caption=el('figcaption',entry[3]+' ');caption.append(link(entry[2],entry[1]));tip.append(caption);
+    const caption=el('figcaption',entry[3]+' ');
+    if(entry[1])caption.append(link(entry[2],entry[1]));else caption.append(el('small',entry[2]));
+    const close=button('Close picture','td-vv-tip-close');close.onclick=()=>{clearPin();closeTip();};caption.append(close);tip.append(caption);
     const r=b.getBoundingClientRect(), width=Math.min(305,innerWidth-24), maxHeight=Math.min(255,innerHeight-24);
     tip.style.width=width+'px';tip.style.left=Math.max(12,Math.min(r.left,innerWidth-width-12))+'px';
     if(r.bottom+maxHeight>innerHeight&&r.top>maxHeight){tip.style.bottom=(innerHeight-r.top+8)+'px';tip.style.top='auto';}
@@ -4655,7 +4761,7 @@ function tdVocabularyVisualReview(){
   }
   function classUpdate(){
     const root=document.querySelector('#kidView:not([hidden])');
-    if(!root){if(active)closeTip();return;}
+    if(!root){if(active)closeTip();clearPin();return;}
     const tab=typeof kvTab==='string'?kvTab:root.querySelector('.kv-nav button.on[data-kv-tab],.kv-nav button.active[data-kv-tab]')?.dataset.kvTab;
     for(const box of root.querySelectorAll('.kv-vocab')){
       const commit=currentStory(box,tab), was=box.querySelector('.td-bench-class-group');
@@ -4686,14 +4792,22 @@ function tdVocabularyVisualReview(){
       }
     }
     if(active&&!active.isConnected)closeTip();
+    if(pinnedCard&&!pinnedCard.isConnected)clearPin();
   }
   function queue(){if(!refreshTimer)refreshTimer=setTimeout(()=>{refreshTimer=0;reviewMount();classUpdate();},110);}
-  document.addEventListener('pointerover',e=>{const b=e.target.closest?.('[data-td-vv-word]');if(e.pointerType==='mouse'&&b)openTip(b);});
+  document.addEventListener('pointerover',e=>{const b=e.target.closest?.('[data-td-vv-word]');if(e.pointerType==='mouse'&&b&&!pinnedCard)openTip(b);});
   document.addEventListener('pointerout',e=>{const b=e.target.closest?.('[data-td-vv-word]');if(b&&!b.contains(e.relatedTarget)&&!document.getElementById('td-vv-tooltip')?.contains(e.relatedTarget))scheduleClose();});
-  document.addEventListener('focusin',e=>{const b=e.target.closest?.('[data-td-vv-word]');if(b)openTip(b);});
+  document.addEventListener('focusin',e=>{const b=e.target.closest?.('[data-td-vv-word]');if(b&&!pinnedCard)openTip(b);});
   document.addEventListener('focusout',e=>{if(e.target.closest?.('[data-td-vv-word],#td-vv-tooltip'))scheduleClose();});
-  document.addEventListener('click',e=>{const b=e.target.closest?.('[data-td-vv-word]');if(b){openTip(b);}else if(active&&!e.target.closest?.('#td-vv-tooltip'))closeTip();});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&active){e.stopPropagation();closeTip();}});
+  document.addEventListener('click',e=>{
+    const card=e.target.closest?.('#kidView .kv-vocab .kv-vlist li');
+    if(card){
+      if(pinnedCard!==card){clearPin();pinnedCard=card;card.classList.add('td-vv-pinned');}
+      const b=card.querySelector('[data-td-vv-word]');if(b)openTip(b);else closeTip();return;
+    }
+    if(!e.target.closest?.('#td-vv-tooltip')){clearPin();if(active)closeTip();}
+  });
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(active||pinnedCard)){e.stopPropagation();clearPin();closeTip();}});
   window.addEventListener('resize',closeTip,{passive:true});
   document.addEventListener('scroll',e=>{if(active&&!e.target?.closest?.('#td-vv-tooltip'))closeTip();},{passive:true,capture:true});
   const root=document.getElementById('kidView');
@@ -5117,7 +5231,7 @@ document.addEventListener('keydown',e=>{
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdLinkIxlSkills.toString()+')();('+tdVAUnitSections.toString()+')();('+tdCanvasSubjectTabs.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-rw-planning-sections">'+"\n#readingCard .ixl-sets{margin:.74rem 0;padding:.68rem .74rem .75rem;border:1px solid #bed0e4;border-radius:.82rem;background:#f7faff;color:#263650}\n#readingCard .ixl-sets>summary{cursor:pointer;padding:.5rem .65rem;border-radius:.48rem;background:#e5edf8;color:#1c385b;font-weight:800;line-height:1.35}\n#readingCard .ixl-sets>summary:focus-visible{outline:2px solid #3f6793;outline-offset:2px}\n#readingCard .ixl-sets>p{margin:.52rem .24rem;color:#263650}\n#readingCard .ixl-sets>p>a{color:#294f82}\n#readingCard .ixl-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;align-items:start}\n#readingCard .ixl-cols>div{--ix-head:#dbeaff;--ix-line:#b9cdeb;min-width:0;padding:.62rem .7rem;border:1px solid var(--ix-line);border-radius:.65rem;background:#fbfdff;color:#243550}\n#readingCard .ixl-cols>div:nth-child(2){--ix-head:#f2dff0;--ix-line:#d9bdd5;background:#fffafe}\n#readingCard .ixl-cols>div>b{display:inline-block;background:var(--ix-head);padding:.25rem .48rem;border-radius:.37rem;margin:0 .25rem .32rem 0;font-weight:800;line-height:1.3}\n#readingCard .ixl-cols button.copy{display:inline-block;border:1px solid var(--ix-line);border-radius:.4rem;background:#fff;color:#2d4361;cursor:pointer;margin:0 0 .2rem;padding:.22rem .46rem;font-size:.73rem;font-weight:750;vertical-align:baseline}\n#readingCard .ixl-cols .ixl-list{list-style:none;display:grid;gap:.34rem;padding:0;margin:.28rem 0 0}\n#readingCard .ixl-cols .ixl-list>li{padding:.34rem .45rem;border:1px solid var(--ix-line);border-radius:.4rem;background:#fff;line-height:1.35;overflow-wrap:anywhere}\n#readingCard .ixl-cols .ixl-list>li .muted{display:inline-block;margin-left:.1rem;padding:.04rem .32rem;border-radius:.28rem;background:#edf2f8;color:#405778;font-size:.73rem}\n#rwUnits .unit{margin:.92rem 0;padding:.75rem .78rem;border:1px solid #bccfe4;border-radius:.78rem;background:#f9fcff;color:#253650}\n#rwUnits .unit>h3{margin:0 0 .55rem;padding:.48rem .62rem;border-radius:.46rem;background:#e4eefc;color:#19375c;font-weight:800}\n#rwUnits .unit>div:first-of-type{padding:.45rem .6rem;border:1px solid #c8d9ec;border-left:4px solid #638cc2;border-radius:.45rem;background:#eff6ff;line-height:1.65}\n#rwUnits .unit>dl{display:grid;grid-template-columns:minmax(5.7rem,max-content) minmax(0,1fr);gap:.36rem 0;margin:.56rem 0}\n#rwUnits .unit>dl>dt,#rwUnits .unit>dl>dd{min-width:0;margin:0;padding:.36rem .52rem;border-block:1px solid #d4e1ee;background:#fff;color:#253650;overflow-wrap:anywhere}\n#rwUnits .unit>dl>dt{border-left:1px solid #d4e1ee;border-radius:.42rem 0 0 .42rem;background:#edf4fc;font-weight:790}\n#rwUnits .unit>dl>dd{border-right:1px solid #d4e1ee;border-radius:0 .42rem .42rem 0}\n#rwUnits .unit>details{margin:.48rem 0;padding:.43rem .64rem;border:1px solid #ccdaeb;border-radius:.50rem;background:#fff;color:#243650}\n#rwUnits .unit>details>summary{cursor:pointer;font-weight:780;line-height:1.42;color:#2c4b77}\n#rwUnits .unit>details:has(.eq){border-color:#d7c0dd;background:#fbf5fd}\n#rwUnits .unit .eq{display:grid;gap:.34rem;margin:.4rem 0 .1rem;padding:0;list-style:none}\n#rwUnits .unit .eq>li{margin:0;padding:.34rem .52rem;border:1px solid #e3d4ea;border-left:3px solid #a574b3;border-radius:.38rem;background:#fff;line-height:1.42}\n@media(max-width:760px){#readingCard .ixl-cols{grid-template-columns:minmax(0,1fr);gap:.58rem}}\n@media(max-width:470px){#rwUnits .unit>dl{grid-template-columns:minmax(0,1fr);gap:0}#rwUnits .unit>dl>dt{border:1px solid #d4e1ee;border-radius:.42rem .42rem 0 0}#rwUnits .unit>dl>dd{margin-bottom:.34rem;border:1px solid #d4e1ee;border-top:0;border-radius:0 0 .42rem .42rem}}\n"+'</style></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-board-content-fit">'+"\n#kidView .ex-ixlrow{display:block;margin:.3em 0}\n#kidView .ex-ixl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10.2em),1fr));gap:.3em .42em;align-items:stretch}\n#kidView .ex-ixl>b{grid-column:1/-1;color:var(--ex-ink,#173354);font-size:.78em;line-height:1.15;margin:0}\n#kidView .ex-ixl .ex-ixlc{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:.35em;min-width:0;max-width:none;padding:.23em .33em;border:1px solid var(--ex-line,#c9d7e6);border-radius:.43em;background:var(--ex-card,#fff);color:var(--ex-ink,#21364f);box-sizing:border-box}\n#kidView .ex-ixl .ex-ixlc>i{font-style:normal;font-size:.72em;line-height:1.22;overflow-wrap:anywhere;white-space:normal;min-width:0}\n#kidView .ex-ixl a.td-board-ixl-code{display:grid;place-items:center;min-width:2.65em;min-height:1.78em;padding:.13em .36em;border-radius:.42em;font-weight:850;font-size:.74em;box-sizing:border-box}\n#kidView .ex-ixl a.td-board-ixl-code>.kv-code{min-width:0;width:auto;margin:0;padding:0;font:inherit;background:transparent!important;color:inherit!important;border:0}\n#kidView .kv-vocab{min-width:0;max-width:100%;box-sizing:border-box}\n#kidView .kv-vlist{grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));align-items:stretch;gap:.5em;min-width:0;max-width:100%;box-sizing:border-box}\n#kidView .kv-vlist>li{min-width:0;max-width:100%;box-sizing:border-box;line-height:1.34;white-space:normal;overflow-wrap:anywhere;word-break:normal}\n#kidView .kv-vlist>li>b{display:block;min-width:0;max-width:100%;margin-bottom:.2em;line-height:1.18;font-size:1.15em;white-space:normal;overflow-wrap:anywhere;hyphens:auto}\n\n/* ViewSonic: make the existing lesson content larger, without restoring animated effects. */\n@media(min-width:850px) and (min-height:675px){\n html.td-lite-board #kidView .mm-ex .ex-subs:not(.td-focus) .ex-subj{\n   font-size:clamp(1em,2.4vh,1.21em);gap:.34em;padding:.64em .73em;\n }\n html.td-lite-board #kidView .mm-ex .ex-subs:not(.td-focus) .ex-lt{\n   font-size:1em;line-height:1.24;overflow-wrap:anywhere;min-width:0;\n }\n html.td-lite-board #kidView .mm-ex .ex-subs:not(.td-focus) .ex-turn{font-size:.86em;line-height:1.23}\n html.td-lite-board #kidView .mm-ex .ex-subs:not(.td-focus) .ex-tkt textarea{min-height:2.15em;line-height:1.2}\n html.td-lite-board #kidView .mm-ex .ex-side h2{font-size:1.14em;line-height:1.15}\n html.td-lite-board #kidView .mm-ex .ex-side .ex-dlist li{padding:.34em .43em;line-height:1.24;overflow-wrap:anywhere}\n}\n@media(min-width:1050px) and (min-height:820px){\n html.td-lite-board #kidView .mm-ex .ex-subs:not(.td-focus) .ex-subj{font-size:clamp(1.08em,2.66vh,1.35em);gap:.43em}\n html.td-lite-board #kidView .mm-ex .ex-subs:not(.td-focus) .ex-tkt textarea:not(:placeholder-shown){min-height:2.75em}\n}\n"+'</style></body>');
-  if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-vocab-visuals">'+"\n#td-vocab-pictures{--tc:#a78bfa}\n.td-vv-review{width:min(60rem,calc(100% - 1.5rem));max-height:85vh;padding:0;color:#25334f;background:#f3f6fd;border:1px solid #96abd9;border-radius:.85rem;box-shadow:0 16px 70px #17263f63}\n.td-vv-review::backdrop{background:#14233bb0}\n.td-vv-review-header{position:sticky;top:0;display:flex;gap:1rem;justify-content:space-between;align-items:center;padding:.8rem 1rem;background:#dfebff;border-bottom:1px solid #a8bbdf;z-index:1}\n.td-vv-review-header h2{margin:0;font-size:1.16rem}\n.td-vv-review-body{padding:.15rem 1rem .9rem}\n.td-vv-review-body select{background:#fff;color:#233b5c;padding:.33em;border:1px solid #adbfdb;border-radius:.35em;margin-bottom:.4rem}\n.td-vv-card-tools,.td-vv-pager{display:flex;align-items:center;justify-content:space-between;gap:.55rem;flex-wrap:wrap;margin:.35rem 0}\n.td-vv-card-tools select{margin:0;min-width:0;max-width:100%}\n.td-vv-pager{margin:.65rem 0 .15rem}\n.td-vv-progress{margin:0;color:#4b5080;font-size:.86rem;font-weight:800;white-space:nowrap}\n.td-vv-review-deck{overflow:hidden;touch-action:pan-y}\n.td-vv-word-card{padding:.65rem .8rem;background:linear-gradient(#fff,#f6f3ff);border:1px solid #b8c8e6;border-radius:.72rem}\n.td-vv-word-card-heading{background:none;color:#203255;box-shadow:none;position:static;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.3rem;padding:0;margin:0 0 .42rem}\n.td-vv-word-title{margin:0;text-transform:capitalize;font-size:clamp(1.13rem,4vw,1.6rem);font-weight:850}\n.td-vv-alternates{display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.42rem}\n.td-vv-alternates button[aria-pressed=true]{background:#e9defb;border-color:#ae94db;color:#3c245f}\n.td-vv-pager button:disabled{opacity:.47;cursor:default}\n.td-vv-swipe-hint{color:#4a5369;text-align:center}\n.td-vv-review-deck .td-vv-example{user-select:none;-webkit-user-drag:none}\n@media(prefers-reduced-motion:no-preference){.td-vv-from-right{animation:td-vv-in-r .18s ease both}.td-vv-from-left{animation:td-vv-in-l .18s ease both}}\n@keyframes td-vv-in-r{from{transform:translateX(12%);opacity:.42}to{transform:none;opacity:1}}\n@keyframes td-vv-in-l{from{transform:translateX(-12%);opacity:.42}to{transform:none;opacity:1}}\n.td-vv-review-rows{display:grid;gap:.35rem}\n.td-vv-candidate{min-width:0;background:white;color:#173350;border:1px solid #bdcde7;border-radius:.52rem;padding:.38rem .58rem}\n.td-vv-candidate-title{cursor:pointer}\n.td-vv-candidate-title strong{text-transform:capitalize}\n.td-vv-badge{margin-left:.65rem;color:#59444d;border-radius:.3rem;background:#f3e9ed;padding:.12rem .36rem}\n.td-vv-badge[data-status=approved]{background:#daf3de;color:#15552d}\n.td-vv-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:.55rem;margin-top:.42rem}\n.td-vv-option{min-width:0;padding:.48rem;border:1px solid #d6e0f0;border-radius:.44rem;background:#f8faff}\n.td-vv-option p{margin:.24rem 0}.td-vv-option a{font-size:.8rem;color:#315688}\n.td-vv-example{display:block;height:min(13rem,32vh);width:100%;object-fit:contain;border-radius:.4rem;background:#fff;border:1px solid #e0e6ef;box-sizing:border-box}\n.td-vv-option button,.td-vv-neutral{font:inherit;font-size:.82rem;font-weight:750;border:1px solid #b0bed8;border-radius:.4rem;padding:.38rem .5rem;cursor:pointer;background:#fff;color:#243c64}\n.td-vv-option button:disabled{opacity:.57;cursor:default}.td-vv-option .td-vv-yes{background:#d9f0df;color:#1e5836}.td-vv-option .td-vv-no{background:#fff1ef;color:#853c3a}\n.td-vv-decisions{display:flex;flex-wrap:wrap;gap:.35rem;margin:.48rem 0 .22rem}\n#kidView .td-bench-class-group{margin-top:.7em;padding:.48em .58em;border:1px solid #c4a9df;border-left:4px solid #8961b9;border-radius:.66em;background:#f7effc;color:#402c59}\n#kidView .td-bench-class-group h3,#kidView .td-bench-class-group p{margin:.1em 0 .38em;font-size:1em}\n#kidView .td-bench-class-group p{font-size:.83em}\n#kidView .td-bench-class-group .kv-vlist li{border-left-color:#9263bf;background:#fffafd;color:#3c2858}\n#kidView .td-bench-class-group .kv-vlist li small{display:block;color:#614982;font-size:.72em}\n#kidView .td-bench-class-group .kv-vlist li b{color:#482c68}\n#kidView .td-vv-word{color:inherit;border:0;border-bottom:2px dotted #9263bf;border-radius:0;box-shadow:none;background:none;text-align:left;padding:0;font:inherit;line-height:inherit;cursor:help;white-space:normal;overflow-wrap:anywhere;max-width:100%}\n#kidView .td-vv-word:focus-visible{outline:2px solid #8561b2;outline-offset:2px}\n#td-vv-tooltip{position:fixed;z-index:5000;margin:0;box-sizing:border-box;max-height:245px;overflow:auto;background:#fffdf4;color:#352946;border:1px solid #c8b6e0;border-radius:.62rem;box-shadow:0 8px 27px #21345257;padding:.45rem;font:600 .84rem/1.32 system-ui;pointer-events:auto}\n#td-vv-tooltip[hidden]{display:none!important}\n#td-vv-tooltip .td-vv-class-image{display:block;max-height:138px;width:100%;object-fit:contain;background:#fff;border-radius:.33rem}\n#td-vv-tooltip figcaption{padding:.35rem .2rem .16rem;overflow-wrap:anywhere}#td-vv-tooltip a{font-size:.72rem;color:#43356b}\n"+'</style><script>('+tdVocabularyVisualReview.toString()+')();</'+'script></body>');
+  if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-vocab-visuals">'+"\n#td-vocab-pictures{--tc:#a78bfa}\n.td-vv-review{width:min(60rem,calc(100% - 1.5rem));max-height:85vh;padding:0;color:#25334f;background:#f3f6fd;border:1px solid #96abd9;border-radius:.85rem;box-shadow:0 16px 70px #17263f63}\n.td-vv-review::backdrop{background:#14233bb0}\n.td-vv-review-header{position:sticky;top:0;display:flex;gap:1rem;justify-content:space-between;align-items:center;padding:.8rem 1rem;background:#dfebff;border-bottom:1px solid #a8bbdf;z-index:1}\n.td-vv-review-header h2{margin:0;font-size:1.16rem}\n.td-vv-review-body{padding:.15rem 1rem .9rem}\n.td-vv-review-body select{background:#fff;color:#233b5c;padding:.33em;border:1px solid #adbfdb;border-radius:.35em;margin-bottom:.4rem}\n.td-vv-card-tools,.td-vv-pager{display:flex;align-items:center;justify-content:space-between;gap:.55rem;flex-wrap:wrap;margin:.35rem 0}\n.td-vv-card-tools select{margin:0;min-width:0;max-width:100%}\n.td-vv-pager{margin:.65rem 0 .15rem}\n.td-vv-progress{margin:0;color:#4b5080;font-size:.86rem;font-weight:800;white-space:nowrap}\n.td-vv-review-deck{overflow:hidden;touch-action:pan-y}\n.td-vv-word-card{padding:.65rem .8rem;background:linear-gradient(#fff,#f6f3ff);border:1px solid #b8c8e6;border-radius:.72rem}\n.td-vv-word-card-heading{background:none;color:#203255;box-shadow:none;position:static;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.3rem;padding:0;margin:0 0 .42rem}\n.td-vv-word-title{margin:0;text-transform:capitalize;font-size:clamp(1.13rem,4vw,1.6rem);font-weight:850}\n.td-vv-alternates{display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.42rem}\n.td-vv-alternates button[aria-pressed=true]{background:#e9defb;border-color:#ae94db;color:#3c245f}\n.td-vv-pager button:disabled{opacity:.47;cursor:default}\n.td-vv-swipe-hint{color:#4a5369;text-align:center}\n.td-vv-review-deck .td-vv-example{user-select:none;-webkit-user-drag:none}\n@media(prefers-reduced-motion:no-preference){.td-vv-from-right{animation:td-vv-in-r .18s ease both}.td-vv-from-left{animation:td-vv-in-l .18s ease both}}\n@keyframes td-vv-in-r{from{transform:translateX(12%);opacity:.42}to{transform:none;opacity:1}}\n@keyframes td-vv-in-l{from{transform:translateX(-12%);opacity:.42}to{transform:none;opacity:1}}\n.td-vv-review-rows{display:grid;gap:.35rem}\n.td-vv-candidate{min-width:0;background:white;color:#173350;border:1px solid #bdcde7;border-radius:.52rem;padding:.38rem .58rem}\n.td-vv-candidate-title{cursor:pointer}\n.td-vv-candidate-title strong{text-transform:capitalize}\n.td-vv-badge{margin-left:.65rem;color:#59444d;border-radius:.3rem;background:#f3e9ed;padding:.12rem .36rem}\n.td-vv-badge[data-status=approved]{background:#daf3de;color:#15552d}\n.td-vv-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:.55rem;margin-top:.42rem}\n.td-vv-option{min-width:0;padding:.48rem;border:1px solid #d6e0f0;border-radius:.44rem;background:#f8faff}\n.td-vv-option p{margin:.24rem 0}.td-vv-option a{font-size:.8rem;color:#315688}\n.td-vv-example{display:block;height:min(13rem,32vh);width:100%;object-fit:contain;border-radius:.4rem;background:#fff;border:1px solid #e0e6ef;box-sizing:border-box}\n.td-vv-option button,.td-vv-neutral{font:inherit;font-size:.82rem;font-weight:750;border:1px solid #b0bed8;border-radius:.4rem;padding:.38rem .5rem;cursor:pointer;background:#fff;color:#243c64}\n.td-vv-option button:disabled{opacity:.57;cursor:default}.td-vv-option .td-vv-yes{background:#d9f0df;color:#1e5836}.td-vv-option .td-vv-no{background:#fff1ef;color:#853c3a}\n.td-vv-decisions{display:flex;flex-wrap:wrap;gap:.35rem;margin:.48rem 0 .22rem}\n#kidView .td-bench-class-group{margin-top:.7em;padding:.48em .58em;border:1px solid #c4a9df;border-left:4px solid #8961b9;border-radius:.66em;background:#f7effc;color:#402c59}\n#kidView .td-bench-class-group h3,#kidView .td-bench-class-group p{margin:.1em 0 .38em;font-size:1em}\n#kidView .td-bench-class-group p{font-size:.83em}\n#kidView .td-bench-class-group .kv-vlist li{border-left-color:#9263bf;background:#fffafd;color:#3c2858}\n#kidView .td-bench-class-group .kv-vlist li small{display:block;color:#614982;font-size:.72em}\n#kidView .td-bench-class-group .kv-vlist li b{color:#482c68}\n#kidView .td-vv-word{color:inherit;border:0;border-bottom:2px dotted #9263bf;border-radius:0;box-shadow:none;background:none;text-align:left;padding:0;font:inherit;line-height:inherit;cursor:help;white-space:normal;overflow-wrap:anywhere;max-width:100%}\n#kidView .td-vv-word:focus-visible{outline:2px solid #8561b2;outline-offset:2px}\n#kidView .kv-vocab .kv-vlist li:hover,#kidView .kv-vocab .kv-vlist li:focus-within{background:#eaf7ff;border-color:#57a5d0;box-shadow:inset 0 0 0 1px #7ccbf0,0 0 .5em #64bae67a}\n#kidView .kv-vocab .kv-vlist li.td-vv-pinned{background:#fff3d1!important;border-color:#bb7a14!important;outline:2px solid #bf7c18;outline-offset:-2px;box-shadow:0 0 .6em #f5af4270}\n.td-vv-slide-status{font-size:.76rem;color:#455774}\n#td-vv-tooltip .td-vv-tip-close{display:block;margin-top:.43em;padding:.25em .45em;background:#eee7fa;border:1px solid #a98ebe;border-radius:.35em;color:#3c265a;font:inherit}\n#td-vv-tooltip{position:fixed;z-index:5000;margin:0;box-sizing:border-box;max-height:245px;overflow:auto;background:#fffdf4;color:#352946;border:1px solid #c8b6e0;border-radius:.62rem;box-shadow:0 8px 27px #21345257;padding:.45rem;font:600 .84rem/1.32 system-ui;pointer-events:auto}\n#td-vv-tooltip[hidden]{display:none!important}\n#td-vv-tooltip .td-vv-class-image{display:block;max-height:138px;width:100%;object-fit:contain;background:#fff;border-radius:.33rem}\n#td-vv-tooltip figcaption{padding:.35rem .2rem .16rem;overflow-wrap:anywhere}#td-vv-tooltip a{font-size:.72rem;color:#43356b}\n"+'</style><script>('+tdVocabularyVisualReview.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-dock-timer-css">'+"\n#kvDockPop .kv-dock-tools :is(.td-timer-side-toggle,.td-pet-minimize,.td-timer-minimize){color:#2a3d64;background:#eff5ff;border:1px solid #aabdd9;min-height:28px}\n#kvDockPop .kv-dock-tools button[hidden],#kvTimerBox .td-endless-controls[hidden]{display:none!important}\n#kvDockPop[data-mode=pet].td-dock-paired .kv-dock-box{display:grid;grid-template-columns:minmax(0,2.35fr) minmax(13rem,1fr);grid-template-rows:auto auto auto;gap:.55em;align-content:start}\n#kvDockPop.win[data-mode=pet]:not(.td-dock-minimized) .kv-dock-box{width:min(965px,calc(100vw - 2 * var(--td-panel-gap,12px)))!important}\n#kvDockPop.win[data-mode=pet].td-dock-paired:not(.td-dock-pet-min) .kv-dock-box{width:min(1120px,calc(100vw - 2 * var(--td-panel-gap,12px)))!important}\n#kvDockPop[data-mode=pet].td-dock-paired .kv-dock-tools{grid-column:1/-1;grid-row:1}\n#kvDockPop[data-mode=pet].td-dock-paired #kvPet{grid-column:1;grid-row:2}\n#kvDockPop[data-mode=pet].td-dock-paired #kvHab{grid-column:1;grid-row:3}\n#kvDockPop[data-mode=pet].td-dock-paired #kvTimerBox{display:block!important;grid-column:2;grid-row:2/4;min-width:0;align-self:start}\n#kvDockPop[data-mode=pet].td-dock-pet-min :is(#kvPet,#kvHab){display:none!important}\n#kvDockPop[data-mode=pet].td-dock-pet-min.td-dock-paired #kvTimerBox{grid-column:1/-1}\n#kvDockPop.td-dock-minimized{pointer-events:none}\n#kvDockPop.td-dock-minimized .kv-dock-bg,#kvDockPop.td-dock-minimized .kv-dock-box>.kv-card,#kvDockPop.td-dock-minimized :is(.kv-dock-grab,[data-kv-look],.td-fit-window){display:none!important}\n#kidView #kvDockPop:not([hidden]) #kvTimerBox.td-timer-audio-only{display:block!important;position:fixed!important;top:0!important;left:-12000px!important;right:auto!important;bottom:auto!important;width:220px!important;opacity:0!important;pointer-events:none!important;clip-path:inset(100%)!important}\n#kidView #kvTimerBox.td-timer-audio-only :is(button,select,input){visibility:hidden!important}\n#kvDockPop.td-dock-minimized .kv-dock-box{position:fixed!important;inset:auto var(--td-panel-gap,12px) var(--td-panel-gap,12px) auto!important;width:max-content!important;max-width:calc(100vw - 24px)!important;height:auto!important;min-height:0!important;min-width:0!important;padding:.32em!important;border:1px solid #a0b6d9;resize:none!important;overflow:visible!important;pointer-events:auto}\n#kvDockPop.td-dock-minimized .kv-dock-tools{position:static;padding:0}\n#kvTimerBox.td-timer-endless [data-kv-timer=\"class\"]{display:none!important}\n#kvTimerBox.td-timer-endless [data-ct-min].on{background:#fff;color:#214173;box-shadow:none}\n#kvTimerBox .td-endless-controls{display:grid;gap:.42em;justify-items:center;padding:.6em;border:1px solid #96accd;border-radius:.62em;background:#e7f1ff;color:#213a63;text-align:center}\n#kvTimerBox .td-endless-clock{font-size:clamp(1.45rem,4.8vw,2.9rem);font-variant-numeric:tabular-nums;font-weight:900}\n#kvTimerBox .td-endless-controls button{font:inherit;font-weight:750;border:1px solid #91aed2;border-radius:.38em;padding:.36em .56em;background:#fff;color:#163357}\n#kvTimerBox .td-endless-controls button:disabled{opacity:.65}\n#kvTimerBox .td-endless-choice{display:flex;align-items:center;flex-wrap:wrap;gap:.36em;margin-top:.42em;font-size:.86em;color:#362759;font-weight:750}\n#kvTimerBox .td-endless-choice[hidden]{display:none!important}\n#kvTimerBox .td-endless-choice select{font:inherit;color:inherit;max-width:100%;border:1px solid #af9ed4;border-radius:.5em;background:#fff;padding:.33em .45em}\n#kvTimerBox .td-timer-media{position:relative;display:grid;gap:.26em;margin-top:.48em}\n#kvTimerBox .td-timer-player{display:block;width:100%;max-height:min(38vh,280px);aspect-ratio:16/9;border:0;border-radius:.52em;background:#15233d}\n#kvTimerBox .td-timer-youtube{justify-self:center;font-size:.79em}\n@media(max-width:690px){\n #kvDockPop[data-mode=pet].td-dock-paired .kv-dock-box{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto}\n #kvDockPop[data-mode=pet].td-dock-paired #kvTimerBox{grid-column:1;grid-row:3}\n #kvDockPop[data-mode=pet].td-dock-paired #kvHab{grid-row:4}\n}\n"+'</style><script>('+tdDockTimerTools.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-compact-vocab">'+"\n#kidView .kv-vocab.td-vv-compact {padding:.55em .62em}\n#kidView .kv-vocab.td-vv-compact>h2{margin:0 0 .12em;line-height:1.1;font-size:1.27em}\n#kidView .kv-vocab.td-vv-compact>.kv-goal{margin:.12em 0 .38em;font-size:.86em;line-height:1.2}\n#kidView .kv-vocab.td-vv-compact .kv-vlist{grid-template-columns:repeat(auto-fit,minmax(min(100%,9.8rem),1fr));gap:.34em;margin:.1em 0 0}\n#kidView .kv-vocab.td-vv-compact .kv-vlist>li{padding:.38em .52em;line-height:1.25;font-size:.88em}\n#kidView .kv-vocab.td-vv-compact .kv-vlist>li>b{font-size:1.08em;line-height:1.2;margin-bottom:.14em}\n#kidView .td-vv-compact .td-bench-class-group{margin-top:.5em;padding:.4em .45em;min-width:0;box-sizing:border-box}\n#kidView .td-vv-compact .td-bench-class-group h3{font-size:.97em;margin:0 0 .12em}\n#kidView .td-vv-compact .td-bench-class-group p{font-size:.76em;margin:0 0 .22em}\n#kidView .td-vv-compact .td-bench-class-group .kv-vlist{grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5rem),1fr))}\n@media(min-width:1120px){\n #kidView .kv-vocab.td-vv-with-stories{display:grid;grid-template-columns:minmax(0,2.45fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:.12em .55em;align-items:start}\n #kidView .td-vv-with-stories>h2{grid-column:1;grid-row:1}\n #kidView .td-vv-with-stories>.kv-goal{grid-column:1;grid-row:2}\n #kidView .td-vv-with-stories>.kv-vlist{grid-column:1;grid-row:3}\n #kidView .td-vv-with-stories>.td-bench-class-group{grid-column:2;grid-row:1/4;margin:0}\n}\n@media(max-width:580px){\n #kidView .kv-vocab.td-vv-compact .kv-vlist{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr))}\n}\n"+'</style></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-timer-thumbnail">'+"\n#kvTimerBox.td-timer-visual-preset [data-kv-timer=\"class\"],#kvTimerBox.td-timer-visual-preset .td-endless-controls,#kvTimerBox .td-timer-media [hidden]{display:none!important}\n#kvTimerBox .td-timer-poster{display:grid;position:relative;isolation:isolate;place-items:center;aspect-ratio:16/9;width:100%;min-height:6rem;max-height:min(40vh,310px);padding:0;overflow:hidden;border:1px solid #879dc2;border-radius:.66em;color:#fff;background:#203451;cursor:pointer}\n#kvTimerBox .td-timer-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;pointer-events:none}\n#kvTimerBox .td-timer-play-icon{border:1px solid #fff;background:#141f43e8;color:#fff;border-radius:999px;font-size:1.55em;line-height:1;display:grid;place-items:center;padding:.42em .48em .42em .58em}\n#kvTimerBox .td-timer-poster-name{position:absolute;left:.42em;right:.42em;bottom:.4em;padding:.26em .42em;text-align:left;background:#182b4ae6;border-radius:.3em;color:#fff;font-size:.75em;line-height:1.16}\n#kvTimerBox .td-timer-poster:focus-visible{outline:3px solid #7088bd;outline-offset:2px}\n#kvTimerBox .td-timer-video-stop{justify-self:center;min-height:28px;font:700 .77em system-ui;color:#21395e;background:#f8fbff;border:1px solid #a9bcdf;border-radius:.38em;padding:.27em .54em}\n"+'</style></body>');
