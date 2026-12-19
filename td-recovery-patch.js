@@ -868,6 +868,9 @@ html.mm-tall #mmView .mm-wx .kv-wx-word{display:block;font-size:.86em}
 #kidView .kv-sched .kv-what{min-width:0;line-height:1.23;word-break:normal;overflow-wrap:break-word}
 #kidView .kv-sched .td-schedule-food{display:grid;margin:.19em 0 .1em;grid-auto-rows:minmax(min-content,1fr);font-size:.92em;color:#3c5571}
 #kidView .kv-sched .td-schedule-food>[role=listitem]{display:block;padding:.22em .05em;border-top:1px solid #c7d8e8a1;line-height:1.13}
+#mmView .td-mm-feed-lunch .kv-lunch{display:grid;list-style:none;padding:0;align-content:start;font-size:clamp(.72rem,.92em,1.2rem);font-weight:700}
+#mmView .td-mm-feed-lunch .kv-lunch>li:last-child{border-bottom:0}
+#mmView .td-mm-lunch-empty{margin:.22em 0;color:#604631;font-size:.9em}
 #mmView .td-mm-lunch .kv-lunch li{display:flex;align-items:center;padding:.15em 0;border:0;border-bottom:1px solid #d6dfed;line-height:1.1;overflow-wrap:break-word}
 #mmView .td-mm-jar .mm-tb{display:flex;flex:1;min-height:0}
 #mmView .td-mm-jar-open{font:inherit;border:0;background:transparent;color:#352567;cursor:pointer;padding:0;width:100%;height:100%;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;align-items:center}
@@ -1809,8 +1812,30 @@ html.td-lite-board .td-lite-badge{flex:0 0 auto;align-self:center;font:750 .65em
 `;}
 function tdLunchMenus(){
   const menus={};
+  function meetingTile(k,choices){
+    const grid=document.querySelector('#kidView #mmView .td-mm-meeting .mm-grid');
+    const husky=grid?.querySelector('.mm-husky'),col=husky?.parentElement;if(!col)return;
+    let box=col.querySelector('.td-mm-feed-lunch');
+    const provided=Array.from(col.children).some(e=>e!==box&&(e.matches('.td-mm-lunch,.kv-c-lunch')||e.matches('.mm-orange')&&/lunch/i.test(e.textContent)));
+    if(provided){box?.remove();return;}
+    const key=k+'|'+choices.join('|');
+    if(box?.dataset.menu===key)return;
+    if(!box){box=document.createElement('section');box.className='mm-tile mm-orange td-mm-lunch td-mm-feed-lunch';husky.after(box);}
+    box.dataset.menu=key;
+    const heading=document.createElement('h2');heading.textContent='🍔 Lunch';
+    const body=document.createElement('div');body.className='mm-tb';
+    if(choices.length){
+      const ol=document.createElement('ul');ol.className='kv-lunch';ol.setAttribute('aria-label','Lunch choices');
+      for(const choice of choices){const li=document.createElement('li');li.textContent=choice;ol.append(li);}
+      body.append(ol);
+    }else{
+      const p=document.createElement('p');p.className='td-mm-lunch-empty';p.textContent='Menu not posted yet';body.append(p);
+    }
+    box.replaceChildren(heading,body);
+  }
   function fill(){
     const k=tdClassroom.read().k, choices=menus[k]||[];
+    meetingTile(k,choices);
     const rows=choices.length?[...document.querySelectorAll('#schedule li > .grow')]:[];
     for(const row of rows){
       if(!/^🍔\s*Lunch$/.test(row.textContent.trim()))continue;
