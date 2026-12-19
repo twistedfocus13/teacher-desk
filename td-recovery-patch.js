@@ -2192,7 +2192,15 @@ function tdSlideshowCharts(files) {
   function el(t,text,cl){
     const e=document.createElement(t);if(text)e.textContent=text;if(cl)e.className=cl;return e;
   }
-  function idFor(s,r){return s.id+'|'+r.page+'|'+r.subj;}
+  function idFor(s,r){return s.id+'|'+r.page+'|'+r.subj+(r.variant?'|'+r.variant:'');}
+  function curatedWriting(source){
+    if(source.rawId!=='mxtpaa0k90cn'||source.ext!=='pdf'||source.unit!=='U4'||source.linked)return [];
+    const base={page:29,kind:'pdf',subj:'writing'};
+    return [
+      {...base,variant:'scene-prompt',title:'New fictional scene · Writing prompt',crop:[.025,.028,.454,.944]},
+      {...base,variant:'scene-checklist',title:'New fictional scene · Writing checklist',crop:[.508,.028,.470,.944]}
+    ];
+  }
   function already(s,r){
     const n=normalize(r.title).replace(/anchorchart(s)?/g,'');
     return acList().some(x=>x.subj===r.subj&&x.unit===s.unit&&
@@ -2212,7 +2220,15 @@ function tdSlideshowCharts(files) {
       const vp=page.getViewport({scale:Math.min(2.2,1750/Math.max(natural.height,natural.width))});
       const cv=el('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);
       await page.render({canvasContext:cv.getContext('2d',{alpha:false}),viewport:vp}).promise;
-      return await new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(Error('Could not render the slide')),'image/png'));
+      let output=cv;
+      if(r.crop){
+        const [left,top,width,height]=r.crop;
+        const x=Math.floor(left*cv.width),y=Math.floor(top*cv.height);
+        const w=Math.min(cv.width-x,Math.ceil(width*cv.width)),h=Math.min(cv.height-y,Math.ceil(height*cv.height));
+        output=el('canvas');output.width=w;output.height=h;
+        output.getContext('2d',{alpha:false}).drawImage(cv,x,y,w,h,0,0,w,h);
+      }
+      return await new Promise((ok,no)=>output.toBlob(b=>b?ok(b):no(Error('Could not render the slide')),'image/png'));
     });
   }
   function openSource(s){
@@ -2294,7 +2310,7 @@ function tdSlideshowCharts(files) {
       const b=await picture(s,r);if(!d.open)return;
       url=URL.createObjectURL(b);
       const img=el('img');img.alt=r.title;img.src=url;pane.insertBefore(img,status);
-      status.textContent=r.kind==='pdf'?'Original slide':'Original chart image from the slide';
+      status.textContent=r.crop?'Original excerpt from slide '+r.page:r.kind==='pdf'?'Original slide':'Original chart image from the slide';
       if(r.reference||(r.contextOnly&&!r.chart))return;
       const button=el('button',already(s,r)?'Already saved':'Add to Class View');button.type='button';button.disabled=already(s,r);
       button.onclick=async()=>{
@@ -2323,7 +2339,7 @@ function tdSlideshowCharts(files) {
     const found=[];
     const references=[];
     const seen=new Set(), selectedUnit=sec.querySelector('[name=unit]')?.value;
-    for(const s of sources.filter(s=>!selectedUnit||s.unit===selectedUnit))for(const r of map.get(s.key)?.rows||[]){
+    for(const s of sources.filter(s=>!selectedUnit||s.unit===selectedUnit))for(const r of [...(subj==='writing'?curatedWriting(s):[]),...(map.get(s.key)?.rows||[])]){
       if(r.subj!==subj&&!(r.reference&&subj===s.subj))continue;
       if(r.reference){references.push([s,r]);continue;}
       if(already(s,r))continue;
@@ -2338,6 +2354,9 @@ function tdSlideshowCharts(files) {
     if(box?.dataset.signature===sig)return;
     if(!box){box=el('section',null,'td-slide-chart-auto');sec.append(box);}
     box.dataset.signature=sig;
+    for(const empty of sec.querySelectorAll('p.muted')){
+      if(!box.contains(empty)&&/^No charts yet\./.test(empty.textContent.trim()))empty.hidden=!!found.length;
+    }
     const h=el('strong',found.length?'From slideshows ('+found.length+')':'From slideshows');
     const status=el('p',scanned<sources.length?'Checking slideshows ('+scanned+' of '+sources.length+')…':
       !sources.length?'Upload a slideshow to look for anchor charts.':
