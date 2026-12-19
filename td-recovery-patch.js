@@ -2989,6 +2989,100 @@ function tdAllSubjectMedia(video,chart){
 }
 
 // A book view over the original resource panels: no duplicate forms and no changes to Class View.
+function tdMaterialsPrintTools(){
+  const subjects=['reading','writing','math','va'], memo=new WeakMap(), date=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+  let timer,checked=0,loading=false;
+  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
+  const dateLabel=k=>date.format(new Date(k+'T12:00:00Z'));
+  function href(f){try{const u=new URL(f?.url||'');if(/^https?:$/.test(u.protocol)&&!u.username&&!u.password)return u.href;}catch(_){}return '';}
+  function rowsFor(subj,unit,dates,published,team,cache){
+    const items=new Map(), group=subj==='writing'?'reading':subj;
+    for(const d of dates){
+      const shared=published?.[d];
+      const fallback=shared?.subs?.find(s=>s.key===subj||s.key===group)?.what?.match(/\bUnit\s*(\d+)\b/i)?.[1];
+      const tagged=prKey(group,d).split('|')[1]||(fallback?'U'+fallback:'');
+      if(tagged!==unit||shared?.closed)continue;
+      const live=team&&Array.isArray(shared?.print);
+      if(!cache.has(d))cache.set(d,live?prViewRows(d):prRowsDay(d));
+      for(const r of cache.get(d)||[]){
+        if(r.s!==subj||!r.title)continue;
+        const title=String(r.title).trim(),f=r.file||null,url=href(f),pages=String(r.pages||f?.page||'');
+        if(!title)continue;
+        const type=r.kind==='ticket'?'Exit ticket':'Student copy';
+        const key=JSON.stringify([title.toLowerCase().replace(/\s+/g,' '),type,pages,url||f?.f||f?.id||f?.name||'']);
+        const old=items.get(key);
+        if(old){if(!old.dates.includes(d))old.dates.push(d);old.shared=old.shared||live;}
+        else items.set(key,{title,f,url,pages,type,dates:[d],shared:live});
+      }
+    }
+    return [...items.values()];
+  }
+  function draw(pane,unit,items,checking,team){
+    const sig=JSON.stringify([unit,checking,team,items.map(({f,...x})=>[x,!!f])]);
+    let box=pane.querySelector('.td-material-print');
+    if(box&&memo.get(box)===sig)return;
+    if(!box){box=el('section',null,'td-material-print');pane.append(box);}
+    memo.set(box,sig);
+    const h=el('h4','From the Print List'+(items.length?' ('+items.length+')':''));
+    const info=el('p',checking?'Checking the shared Print List…':items.length?'Student copies and exit tickets for the whole unit, including anything already printed.':'No print items are listed for this subject and unit yet.');
+    info.setAttribute('role','status');box.replaceChildren(h,info);
+    if(!items.length)return;
+    const list=el('ul');
+    for(const x of items){
+      const item=el('li'),text=el('div',null,'td-material-print-text');
+      const pages=x.pages?'Print '+(/[-–,]/.test(x.pages)?'pages ':'page ')+x.pages+' only':'';
+      const meta=[x.type,pages,x.dates.map(dateLabel).join(', '),team&&!x.shared?'Teacher Desk only':''].filter(Boolean).join(' · ');
+      text.append(el('strong',x.title),el('small',meta));item.append(text);
+      let b;
+      if(x.url){b=el('a','Open to print','td-material-print-open');b.href=x.url;b.target='_blank';b.rel='noopener noreferrer';}
+      else if(x.f&&!x.f.url&&typeof lpOpenItem==='function'){b=el('button','Open to print','td-material-print-open');b.type='button';b.onclick=()=>lpOpenItem(x.f);}
+      else b=el('span','No file linked','td-material-print-missing');
+      if(b.matches('a,button'))b.setAttribute('aria-label','Open '+x.title+' to print');
+      item.append(b);list.append(item);
+    }
+    box.append(list);
+  }
+  function panels(){
+    if(document.hidden)return [];
+    return [...document.querySelectorAll('.sm-box.td-book-panel:not([hidden]) > details[open]')]
+      .map(pane=>{const f=pane.querySelector('form[data-sm-subj]');return {pane,subj:f?.dataset.smSubj,unit:f?.querySelector('[name=unit]')?.value};})
+      .filter(x=>subjects.includes(x.subj)&&x.unit&&x.pane.getClientRects().length&&!x.pane.closest('#kidView'));
+  }
+  function queue(){if(!timer)timer=setTimeout(()=>{timer=null;run();},140);}
+  function run(){
+    const views=panels();
+    if(!views.length||typeof prKey!=='function'||typeof prViewRows!=='function'||typeof prRowsDay!=='function'||typeof CAL==='undefined')return;
+    const team=typeof prHasTeam==='function'&&prHasTeam();
+    const published=team&&typeof prPublished!=='undefined'&&prPublishedKey===data.teamKey?prPublished?.days:null;
+    if(team&&!loading&&Date.now()-checked>60000&&typeof prRefreshPublished==='function'){
+      loading=true;checked=Date.now();Promise.resolve(prRefreshPublished()).catch(()=>{}).finally(()=>{loading=false;queue();});
+    }
+    const dates=[...new Set([...Object.keys(CAL),...Object.keys(published||{})])].filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
+    const cache=new Map();
+    for(const {pane,subj,unit} of views){
+      try{draw(pane,unit,rowsFor(subj,unit,dates,published,team,cache),loading&&!published,team);}
+      catch(_){
+        if(!pane.querySelector('.td-material-print')){
+          const box=el('section',null,'td-material-print');box.append(el('h4','From the Print List'),el('p','Could not check the Print List right now.'));pane.append(box);
+        }
+      }
+    }
+  }
+  const css=el('style');
+  css.textContent='.td-material-print{margin:.85rem 0 .15rem;padding:.68rem .75rem;border:1px solid #b9abd5;border-radius:.68rem;background:#fcf7ff;color:#37274d;min-width:0}'+
+    '.td-material-print h4{margin:0 0 .28rem;font-size:.98rem}.td-material-print p{margin:.18rem 0 .42rem;font-size:.8rem}'+
+    '.td-material-print ul{display:grid;gap:.38rem;list-style:none;padding:0;margin:.38rem 0 0}.td-material-print li{display:flex;align-items:center;justify-content:space-between;gap:.38rem .65rem;flex-wrap:wrap;min-width:0;padding:.47rem .55rem;border:1px solid #e0d3ed;border-radius:.48rem;background:#fffdfb}'+
+    '.td-material-print-text{flex:1 1 10rem;min-width:0;overflow-wrap:anywhere}.td-material-print-text strong,.td-material-print-text small{display:block;font-size:.85rem;line-height:1.28}.td-material-print-text small{color:#594b6c;font-size:.74rem;margin-top:.16rem}'+
+    '.td-material-print-open{border:1px solid #ac92cf;border-radius:.4rem;padding:.28rem .55rem;background:#eee3f9;color:#432867;font:inherit;font-size:.76rem;font-weight:750;white-space:nowrap;cursor:pointer}.td-material-print-missing{color:#6a5876;font-size:.74rem}';
+  document.head.append(css);
+  document.addEventListener('td:resource-view',queue);
+  document.addEventListener('td:manual-unit',queue);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue();});
+  document.addEventListener('change',ev=>{if(ev.target.matches?.('input[type=date]'))queue();});
+  setInterval(()=>{if(!document.hidden&&panels().length)queue();},30000);
+  queue();
+}
+
 function tdDashboardSubjectLayout(){
   const subjects=[
     {id:'readingCard',name:'Reading & Writing',icon:'📖',tone:'#38bdf8'},
@@ -3610,7 +3704,7 @@ document.addEventListener('keydown',e=>{
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>'+tdSourceResourceCard.toString()+'\n'+tdAnchorIdeas.toString()+'\n('+tdSourceResourceCSS.toString()+')();\nconst tdMediaFiles=('+tdUnitVideoTools.toString()+')();tdMediaFiles.install();const tdChartFinder=('+tdSlideshowCharts.toString()+')(tdMediaFiles);tdChartFinder.install();('+tdAllSubjectMedia.toString()+')(tdMediaFiles,tdChartFinder);</'+'script></body>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdInstallEnhancementGuides.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>tdManualNav.install();</'+'script></body>');
-  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdResourceBook.toString()+')();('+tdDashboardSubjectLayout.toString()+')();</'+'script></body>');
+  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdResourceBook.toString()+')();('+tdDashboardSubjectLayout.toString()+')();('+tdMaterialsPrintTools.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>const tdFirstSlide=('+tdFirstSlidePreview.toString()+')();'+tdCoverPdf.toString()+';('+tdStartCoverQueue.toString()+')();</'+'script></body>');
   return html;
 }
