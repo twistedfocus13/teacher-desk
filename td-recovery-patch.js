@@ -5610,7 +5610,7 @@ function tdVocabularyVisualReview(){
     if(!originals.length)return false;
     function read(list,kind){
       return [...(list?.children||[])].map(li=>({
-        word:defs(li.querySelector('b')),def:defs(li.querySelector('span')),kind,
+        word:defs(li.querySelector('b')),def:defs([...li.children].find(n=>n.tagName==='SPAN')||(kind==='unit'?[...li.children].find(n=>n.tagName==='SMALL'):null)),kind,
         title:kind==='bench'?defs(li.querySelector('small')):''
       })).filter(row=>row.word&&row.def);
     }
