@@ -3186,7 +3186,14 @@ function tdDashboardSubjectLayout(){
 }
 @media screen and (min-width:1051px){
  html:not(.calm) body:not(.dplanning) > main > #schedCard{grid-area:2 / 1 / auto / 3}
- html:not(.calm) body.dplanning > main > #todoCard{grid-area:2 / 1 / auto / -1}
+ html:not(.calm) body.dplanning > main > #weekCard{grid-area:2 / 1 / auto / 3!important}
+ html:not(.calm) body.dplanning > main > #tileCard{grid-area:3 / 1 / auto / 3!important}
+ html:not(.calm) body.dplanning > main > #todoCard{grid-area:2 / 3 / span 2 / 4!important}
+}
+@media screen and (min-width:761px) and (max-width:1050px){
+ html:not(.calm) body.dplanning > main > #weekCard{grid-area:2 / 1 / auto / 2!important}
+ html:not(.calm) body.dplanning > main > #tileCard{grid-area:3 / 1 / auto / 2!important}
+ html:not(.calm) body.dplanning > main > #todoCard{grid-area:2 / 2 / span 2 / 3!important}
 }
 @media print{.td-subject-switch{display:none!important}}
 `;
