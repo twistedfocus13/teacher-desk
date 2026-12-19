@@ -2143,6 +2143,7 @@ function tdTeacherManualCss(){return `
 
 function tdAnchorIdeas(){
   const layouts=[
+    ['4.RL.1.C',/inference|character|action/i,'What can I infer about this character?',[['Notice','Find something the character says, does, or thinks.'],['Infer','Ask what that clue suggests about the character.'],['Prove it','I infer ___ because the text shows ___.']]],
     ['4.RL.2.D',/point of view|first.person|third.person/i,'Who is telling the story?',[['First person','A character tells the story: “I opened the door.”'],['Third person','A narrator tells about the characters: “Mia opened the door.”'],['Prove it','Find a clue in the narration, not just inside dialogue.']]],
     ['4.RL.2.C',/narrator|speaker of a poem/i,'Narrator or speaker?',[['In a story','The narrator tells what happens.'],['In a poem','The speaker is the voice we hear. It isn’t always the poet.'],['Prove it','Who is speaking? Point to words that helped you decide.']]],
     ['4.RL.2.B',/genre|fantasy|drama|poetry/i,'Spot the genre clues',[['Story','Look for a setting, characters, and events.'],['Drama or poem','A drama may use stage directions. A poem may use lines and stanzas.'],['Prove it','Name the genre and show two features from the text.']]],
@@ -2157,14 +2158,14 @@ function tdAnchorIdeas(){
   const up=s=>String(s||'').toUpperCase();
   const unitOf=s=>norm(s).match(/\bUnit\s*(\d+|SOL)\b/i)?.[1]?.toUpperCase();
   const rx=/^(?:4\.[A-Z]{1,5}(?:\.\d+)?(?:\.[A-Z])?|VS\.\d+[a-z]?)$/i;
-  function lessonFor(subj,unit){
+  function lessonFor(subj,unit,guide=[]){
     const pair=panels[subj];if(!pair||!unit)return null;
     const info=document.getElementById(pair[1])?.querySelector('.unit');
     const day=document.getElementById(pair[0])?.querySelector('.day.today');
-    if(!info)return null;
-    const unitTitle=norm(info.firstElementChild?.textContent)||norm(info.textContent).slice(0,90);
+    if(!info&&!guide.length)return null;
+    const unitTitle=norm(info?.firstElementChild?.textContent)||norm(info?.textContent).slice(0,90);
     const listed=unitOf(unitTitle);
-    if(listed&&(listed==='SOL'?unit!=='SOL'&&unit!=='USOL':unit!=='U'+listed))return null;
+    const correctUnit=!listed||(listed==='SOL'?unit==='SOL'||unit==='USOL':unit==='U'+listed);
     const dayLabel=norm(day?.querySelector('.what')?.textContent), dayUnit=unitOf(dayLabel);
     const useDay=Boolean(dayLabel&&(!dayUnit||unit==='U'+dayUnit));
     const skill=useDay?[...day.querySelectorAll('.what,.lessons,.ixl-day')].filter(e=>{
@@ -2172,7 +2173,7 @@ function tdAnchorIdeas(){
     }).map(e=>norm(e.textContent)).join(' '):'';
     const plan=useDay?(day.querySelector('textarea')?.value||'').slice(0,5000):'';
     const options=new Map();
-    for(const chip of info.querySelectorAll('.std')){
+    for(const chip of (correctUnit&&info?info.querySelectorAll('.std'):[])){
       const side=norm(chip.parentElement?.firstChild?.textContent);
       if((subj==='reading'&&/^writing/i.test(side))||(subj==='writing'&&/^reading/i.test(side)))continue;
       for(const b of chip.querySelectorAll('.pop b')){
@@ -2182,7 +2183,26 @@ function tdAnchorIdeas(){
         if(desc&&!options.has(up(code)))options.set(up(code),{code,desc:desc.slice(0,550)});
       }
     }
-    if(!options.size)return null;
+    if(guide.length){
+      const nativeOptions=options.size?options:new Map();
+      const subjectRows=guide.filter(row=>subj==='writing'?/^4\.(W|FFW|LU|C)\b/i.test(row.code):!/^4\.(W|FFW|LU|C)\b/i.test(row.code));
+      const guides=subjectRows.length?subjectRows:[];
+      const dayNumber=dayLabel.match(/\bDay\s+(\d+)/i)?.[1], weekNumber=dayLabel.match(/\bWeek\s+(\d+)/i)?.[1];
+      const entries=guides.map((x,i)=>({
+        ...x, value:'guide-'+i, desc:nativeOptions.get(up(x.code))?.desc||x.desc||'Use this standard from the enhancement guide. Open the guide for the complete wording.'
+      }));
+      if(entries.length){
+        const candidates=useDay&&correctUnit&&dayNumber&&weekNumber
+          ?entries.filter(x=>Number(x.week)===Number(weekNumber)&&Number(x.day)===Number(dayNumber)):[];
+        const use=candidates.length?candidates:entries;
+        const pick=candidates.find(x=>layouts.some(([c,m])=>up(c)===up(x.code)&&m.test(skill+' '+plan)))||
+          use.find(x=>layouts.some(([c,m])=>up(c)===up(x.code)&&m.test(x.desc||'')))||use[0];
+        const matched=layouts.find(([c,m])=>up(c)===up(pick.code)&&m.test(skill+' '+plan+' '+(pick.desc||'')));
+        return {options:entries,pick,matched:matched?.[2]||'',level:'Enhancement guide',day:candidates.length?dayLabel:'',fromGuide:true};
+      }
+      if(!correctUnit)return null;
+    }
+    if(!options.size||!correctUnit)return null;
     const noteCodes=new Set((plan.match(/\b4\.[A-Z]{1,5}(?:\.\d+)?(?:\.[A-Z])?\b|\bVS\.\d+[a-z]?\b/gi)||[]).map(up));
     const exact=[...options.values()].filter(o=>noteCodes.has(up(o.code)));
     const eligible=c=>options.has(up(c))&&(!exact.length||noteCodes.has(up(c)));
@@ -2202,17 +2222,22 @@ function tdAnchorIdeas(){
     if(idea.day)panel.append(e('p',idea.day,'td-idea-lesson'));
     const pick=e('select');pick.setAttribute('aria-label','Choose a listed standard for the anchor chart');
     const blank=e('option','Choose a listed standard…');blank.value='';pick.append(blank);
-    for(const o of idea.options){const opt=e('option',o.code+' · '+o.desc.slice(0,85));opt.value=o.code;pick.append(opt);}
-    pick.value=idea.pick?.code||'';
+    const oid=o=>o.value||o.code;
+    for(const o of idea.options){
+      const loc=[o.week?'Week '+o.week:'',o.day?'Day '+o.day:'',o.lesson?'Lesson '+o.lesson:''].filter(Boolean).join(' · ');
+      const opt=e('option',loc?loc+' · '+o.code:o.code+' · '+o.desc.slice(0,85));opt.value=oid(o);pick.append(opt);
+    }
+    pick.value=idea.pick?oid(idea.pick):'';
     if(idea.options.length>1){const label=e('label','Base the idea on:','td-idea-choice');label.append(pick);panel.append(label);}
     const target=e('div');panel.append(target);
     function draw(){
-      const std=idea.options.find(o=>o.code===pick.value);
+      const std=idea.options.find(o=>oid(o)===pick.value);
       if(!std){target.replaceChildren(e('p','Choose a listed standard. The lesson does not identify one specific match.'));return;}
-      const current=std.code===idea.pick?.code;
+      const current=idea.pick&&oid(std)===oid(idea.pick);
       const r=layouts.find(x=>up(x[0])===up(std.code)&&(!current||!idea.matched||x[2]===idea.matched));
       const title=e('h4',r?r[2]:'Show the thinking: '+std.code);
-      const code=e('small',std.code+' · '+(current?idea.level:'Listed unit standard'),'td-idea-code');
+      const provenance=idea.fromGuide?['Enhancement guide',std.week?'Week '+std.week:'',std.day?'Day '+std.day:'',std.lesson?'Lesson '+std.lesson:'',std.page?'p. '+std.page:''].filter(Boolean).join(' · '):current?idea.level:'Listed unit standard';
+      const code=e('small',std.code+' · '+provenance,'td-idea-code');
       const bubbles=e('div',null,'td-idea-bubbles');
       const focus=std.desc.split(/[.!?](?:\s|$)/)[0];
       const entries=r?r[3]:[
@@ -2593,6 +2618,72 @@ function tdSlideshowCharts(files) {
       footer.append(button);
     }catch(e){if(d.open)status.textContent=e.message||'Could not load the chart.';}
   }
+  const guideIndices=new Map();
+  const guideHosts=new WeakMap();
+  function guideSources(unit){
+    if(typeof tmList!=='function')return [];
+    return tmList('reading').filter(x=>x.unit===unit&&x.id&&x.file&&(x.tdEnhancementGuide||/enhancement[\s_-]+guide|\bCEG\b/i.test((x.title||'')+' '+(x.name||'')))&&(/\.pdf$/i.test(x.name||'')||/pdf/i.test(x.type||'')))
+      .map(x=>({id:'tm-'+x.id,key:JSON.stringify([x.id,unit,x.at,x.name]),week:Number(((x.title||'')+' '+(x.name||'')).match(/\b(?:week|w)[\s_.-]*(\d+)\b/i)?.[1])||0}));
+  }
+  function codesIn(line){
+    return [...line.matchAll(/\b4\.[A-Z]{1,5}(?:\.\d+)?(?:\.[A-Z])?\b|\bVS\.\d+[a-z]?\b/gi)]
+      .map(m=>({code:m[0],desc:line.slice((m.index||0)+m[0].length).trim().replace(/^[\s:;–-]+/,'')}));
+  }
+  async function guideRows(source){
+    const file=await files.blobFor(source);if(!file)return [];
+    return withPdf(file,async doc=>{
+      const rows=[],wide=[];
+      let day=0,lesson=0,prev;
+      for(let n=1;n<=Math.min(doc.numPages,32);n++){
+        const p=await doc.getPage(n), data=await p.getTextContent();
+        const width=p.getViewport({scale:1}).width;
+        const lines=new Map();
+        for(const item of data.items){
+          if(!item.str||!item.transform)continue;
+          const x=item.transform[4], y=Math.round(item.transform[5]/3)*3;
+          if(x<=width*.26){if(!lines.has(y))lines.set(y,[]);lines.get(y).push([x,item.str]);}
+        }
+        for(const [,line] of [...lines].sort((a,b)=>b[0]-a[0])){
+          const t=line.sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join(' ').replace(/\s+/g,' ').trim();
+          const d=t.match(/\bDay\s*(\d+)\b/i), l=t.match(/\bLesson\s*(\d+)\b/i);
+          if(d){day=Number(d[1]);lesson=0;prev=null;}
+          if(l){lesson=Number(l[1]);prev=null;}
+          const found=codesIn(t);
+          for(const a of found){
+            const row={...a,week:source.week,day,lesson,page:n};
+            rows.push(row);prev=row;
+          }
+          if(!found.length&&prev&&!d&&!l&&t&&prev.desc.length<170)prev.desc=(prev.desc+' '+t).trim().slice(0,200);
+        }
+        for(const t of data.items)for(const a of codesIn(t.str||''))wide.push({...a,week:source.week,page:n});
+        p.cleanup();
+      }
+      const seen=new Set();
+      return (rows.length?rows:wide).filter(x=>{
+        const k=[x.code.toUpperCase(),x.week,x.day||0,x.lesson||0].join('|');
+        if(seen.has(k))return false;seen.add(k);return true;
+      });
+    },12000).catch(()=>[]);
+  }
+  function getGuideIndex(unit){
+    const sources=guideSources(unit);
+    // Unit 2 includes older viewer-only PDFs. This entry is from its verified Week 1 first page,
+    // not an inferred daily assignment or a copy of the PDF.
+    const verified=unit==='U2'&&typeof CEG_FILES!=='undefined'&&CEG_FILES.includes('ceg-U2-W1.pdf')&&!sources.some(s=>s.week===1)
+      ?[{code:'4.RL.1.C',desc:'Infer what a character is like by using their words, actions, and thoughts.',week:1,day:1,lesson:2,page:1}]:[];
+    const key=unit+'|'+JSON.stringify(sources.map(s=>s.key));
+    if(!guideIndices.has(key)){
+      const result={pending:!!sources.length,rows:verified};
+      guideIndices.set(key,result);
+      if(result.pending)(async()=>{
+        const rows=[...verified];
+        for(const source of sources)try{rows.push(...await guideRows(source));}catch(_){}
+        result.rows=rows.sort((a,b)=>(a.week||0)-(b.week||0)||(a.page||0)-(b.page||0)||(a.day||0)-(b.day||0));
+        result.pending=false;queue();
+      })();
+    }
+    return guideIndices.get(key);
+  }
   function draw(sec,subj,sources){
     const found=[];
     const references=[];
@@ -2609,8 +2700,11 @@ function tdSlideshowCharts(files) {
     const unavailable=sources.some(s=>map.get(s.key)?.unsupported);
     const hasSaved=acList().some(x=>x.subj===subj&&x.unit===selectedUnit);
     const checkedThisUnit=sources.filter(x=>x.unit===selectedUnit).every(x=>map.has(x.key));
-    const suggestion=!hasSaved&&!found.length&&checkedThisUnit?ideas.lessonFor(subj,selectedUnit):null;
-    const sig=JSON.stringify([scanned,sources.length,partial,unavailable,suggestion,hasSaved,found.map(([s,r])=>[s.key,r.page,r.title]),references.map(([s,r])=>[s.key,r.page,r.title])]);
+    const needsIdea=!hasSaved&&!found.length&&checkedThisUnit;
+    const guide=needsIdea&&(subj==='reading'||subj==='writing')&&selectedUnit?getGuideIndex(selectedUnit):null;
+    const suggestion=needsIdea?ideas.lessonFor(subj,selectedUnit,guide?.rows||[]):null;
+    const guidePending=!!guide?.pending;
+    const sig=JSON.stringify([scanned,sources.length,partial,unavailable,suggestion,hasSaved,guidePending,found.map(([s,r])=>[s.key,r.page,r.title]),references.map(([s,r])=>[s.key,r.page,r.title])]);
     let box=sec.querySelector('.td-slide-chart-auto');
     if(box?.dataset.signature===sig)return;
     if(!box){box=el('section',null,'td-slide-chart-auto');sec.append(box);}
@@ -2623,7 +2717,9 @@ function tdSlideshowCharts(files) {
       !sources.length?'Upload a slideshow to look for anchor charts.':
       found.length?'Open a chart to see the original, or add it to Class View.':'No additional labeled anchor charts found.','muted');
     status.setAttribute('role','status');box.replaceChildren(h,status);
+    if(guidePending)box.append(el('p','Checking standards in this unit’s enhancement guides…','muted'));
     if(suggestion)ideas.show(box,suggestion);
+    else if(needsIdea&&!guidePending)box.append(el('p','No suggestion yet. This subject has no readable, matching standard for the selected unit. Check the guide or the lesson plan.','muted'));
     const units=new Map();
     for(const [s,r] of found){
       let rows=units.get(s.unit);
