@@ -1,12 +1,13 @@
 /* Teacher Desk Inbox. Loaded only by the unlocked teacher dashboard. */
 (() => {
   'use strict';
+  function mount(){
   const nav=document.querySelector('#deskUI > nav');
   const board=document.getElementById('kidView');
   if(!nav||!board||document.getElementById('td-inbox-open')||
      new URLSearchParams(location.search).get('board')==='lite')return;
   const KEY='td-teacher-inbox-local-v1';
-  const BRIEFING='https://chatgpt.com/c/6b2692bc-60ac-83ea-856b-2d145ffc5437';
+  const BRIEFING='https://chatgpt.com/scheduled';
   const TITLE='Fourth-Grade Friday Briefing';
   const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)
     &&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
@@ -50,11 +51,12 @@
   function teacherVisible(){
     return board.hidden&&nav.isConnected&&nav.getClientRects().length>0;
   }
-  function showNewsletter(){
+  function showNewsletter(openPreview=false){
     const t=document.getElementById('td-newsletter-tile');
     if(!t){status('The Class Newsletter editor is not ready. Wait for the page to finish loading and try again.');return;}
     dialog.close();
     t.click();
+    if(openPreview)document.querySelector('#td-newsletter[open] button[data-act="preview"]')?.click();
   }
   function init(){
     dialog=el('dialog');
@@ -94,7 +96,7 @@
     const close=act('Close',()=>dialog.close());close.autofocus=true;
     dialog.querySelector('.tdi-head').append(close);
     const quick=dialog.querySelector('.tdi-quick');
-    quick.append(act('Open newsletter preview & editor',showNewsletter,true),link('Open Friday Briefing in ChatGPT ↗',BRIEFING),
+    quick.append(act('Preview saved newsletter',()=>showNewsletter(true),true),act('Open newsletter editor',()=>showNewsletter()),link('Open scheduled briefings in ChatGPT ↗',BRIEFING),
       el('p','Newsletter approvals stay in the existing editor. Nothing is automatically sent to families.'));
     List=dialog.querySelector('.tdi-list');View=dialog.querySelector('.tdi-view');
     dialog.addEventListener('close',()=>{editing='';View.replaceChildren();List.replaceChildren();});
@@ -192,4 +194,7 @@
   watch.observe(document.getElementById('deskUI'),{attributes:true,attributeFilter:['hidden','class','style']});
   window.addEventListener('storage',e=>{if(e.key===KEY){entries=load();paintCounter();if(!editing)render();}});
   paintCounter();showIfTeacher();
+  return true;
+  }
+  if(!mount()&&document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});
 })();
