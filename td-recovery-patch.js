@@ -2344,7 +2344,8 @@ function tdResourceBook(){
       if(!tabBar){
         tabBar=make('div',null,'td-book-tabs');tabBar.setAttribute('role','tablist');
         tabBar.setAttribute('aria-label',({readingCard:'Reading & Writing',mathCard:'Math',vaCard:'VA Studies'})[id]+' resource book');
-        list[0][1].before(tabBar);
+        // Keep the native Manual / Anchor Charts siblings adjacent. Place the tabs above the book using CSS order.
+        grid.append(tabBar);
       }
       if(tabBar.dataset.tabs!==sig){
         tabBar.dataset.tabs=sig;
@@ -2385,12 +2386,12 @@ function tdResourceBook(){
   paint.textContent=`
 .res-grid.td-resource-book{row-gap:.25rem}
 .td-resource-book .td-book-tabs,.td-resource-book .td-book-panel{grid-column:1/-1;min-width:0;max-width:100%;box-sizing:border-box}
-.td-resource-book .td-book-tabs{display:flex;flex-wrap:wrap;gap:.28rem;align-items:flex-end;margin:.4rem .32rem -.29rem;padding:0 .42rem;z-index:1;position:relative}
+.td-resource-book .td-book-tabs{order:1;display:flex;flex-wrap:wrap;gap:.28rem;align-items:flex-end;margin:.4rem .32rem -.29rem;padding:0 .42rem;z-index:1;position:relative}
 .td-resource-book .td-book-tab{background:#edcead;color:#422c2b;border:1px solid #986044;border-bottom:0;border-radius:.52rem .52rem 0 0;box-shadow:inset 0 2px #fff1ce;min-height:2.05rem;padding:.32rem .62rem;font-size:.84rem;font-weight:790}
 .td-resource-book .td-book-tab:nth-child(2){background:#e4d8f7}.td-resource-book .td-book-tab:nth-child(3){background:#e4e9bf}.td-resource-book .td-book-tab:nth-child(4){background:#f2d4da}.td-resource-book .td-book-tab:nth-child(5){background:#d4e7ef}.td-resource-book .td-book-tab:nth-child(6){background:#f5e3ba}
 .td-resource-book .td-book-tab[aria-selected=true]{background:#fff1d7;color:#321f23;border-color:#8e5b46;box-shadow:inset 0 2px #fff8e9;transform:translateY(1px)}
 .td-resource-book .td-book-tab:focus-visible{outline:2px solid #5c37a6;outline-offset:1px}
-.td-resource-book .td-book-panel{display:block!important;margin:0 0 .5rem!important;padding:.68rem .8rem .84rem!important;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;height:clamp(15rem,43vh,30rem);border:1px solid #986044;border-radius:.38rem 1rem .62rem .62rem;background:#fff1d7;color:#332333;box-shadow:inset 0 -4px #ead1ae,inset 0 -7px #fff1d7,0 3px #895745,0 5px #67423d}
+.td-resource-book .td-book-panel{order:2;display:block!important;margin:0 0 .5rem!important;padding:.68rem .8rem .84rem!important;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;height:clamp(15rem,43vh,30rem);border:1px solid #986044;border-radius:.38rem 1rem .62rem .62rem;background:#fff1d7;color:#332333;box-shadow:inset 0 -4px #ead1ae,inset 0 -7px #fff1d7,0 3px #895745,0 5px #67423d}
 .td-resource-book .td-book-panel[hidden]{display:none!important}
 .td-resource-book .td-book-panel.td-book-pair{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:.85rem;background:linear-gradient(90deg,#fff4dd 0%,#fcebd2 48.8%,#d6ad89 49.8%,#e3bd94 50.2%,#fff1d7 51.25%,#fff5de 100%)}
 .td-resource-book .td-book-panel.td-book-pair[hidden]{display:none!important}
