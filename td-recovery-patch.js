@@ -2034,6 +2034,7 @@ function tdSlideshowCharts(files) {
   let pending,running=false,again=false,preview;
   const groups=['reading','writing','math','va'];
   const labelRx=/\banchor[\s_-]*chart(?:s)?\b/i;
+  const revisitRx=/\b(?:anchor[\s_-]*chart(?:s)?\s+(?:revisit|review|reference)|(?:revisit|review|refer to)\s+(?:(?:the|our|this)\s+)?anchor[\s_-]*chart(?:s)?)\b/i;
   const writingRx=/\b(writing|writer.s|paragraph|essay|thesis|opinion writing|peer edit|conventions|revision)\b/i;
   const imageType={'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','gif':'image/gif','webp':'image/webp'};
   const normalize=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -2097,7 +2098,7 @@ function tdSlideshowCharts(files) {
           const t=found?.getAttribute('Target')||'';
           if(/^\.\.\/media\/[\w .-]+\.(?:png|jpe?g|gif|webp)$/i.test(t)&&z.files.has('ppt/'+t.slice(3)))media='ppt/'+t.slice(3);
         }
-        rows.push({title:title.slice(0,150),page:index+1,kind:media?'image':'slide',media,subj:sub(source,title)});
+        rows.push({title:title.slice(0,150),page:index+1,kind:media?'image':'slide',media,subj:sub(source,title+' '+text.slice(0,2).join(' ')),reference:revisitRx.test(title)});
       }
       if(index%12===0)await pause();
     }
@@ -2124,8 +2125,8 @@ function tdSlideshowCharts(files) {
       limit=doc.numPages>350;
       for(let i=1;i<=Math.min(350,doc.numPages);i++){
         const p=await doc.getPage(i);
-        const title=heading(pageLines(await p.getTextContent()));
-        if(title)rows.push({title,page:i,kind:'pdf',subj:sub(source,title)});
+        const lines=pageLines(await p.getTextContent()), title=heading(lines);
+        if(title)rows.push({title,page:i,kind:'pdf',subj:sub(source,title+' '+lines.slice(0,2).join(' ')),...(revisitRx.test(title)?{reference:true}:{})});
         p.cleanup();if(i%8===0)await pause();
       }
       return {rows,partial:limit};
@@ -2149,7 +2150,7 @@ function tdSlideshowCharts(files) {
   }
   async function scan(s) {
     if(s.linked||!/^(pptx|ppsx|potx|pdf)$/.test(s.ext))return {rows:[],unsupported:true};
-    const id='td-slide-chart-index-v1:'+s.id;
+    const id='td-slide-chart-index-v2:'+s.id;
     try{
       const b=await timeout(inboxGet(id),2800), j=b&&JSON.parse(await b.text());
       if(j?.key===s.key&&Array.isArray(j.rows))return j;
@@ -2191,23 +2192,76 @@ function tdSlideshowCharts(files) {
     if(btn)btn.click();
     else if(typeof ssFileUrl==='function')ssFileUrl(s.rawId).then(url=>{if(url)window.open(url,'_blank','noopener');});
   }
+  async function earlier(s,r) {
+    const file=await getFile(s);
+    if(!file||s.ext!=='pdf')return [];
+    return withPdf(file,async doc=>{
+      const result=[];
+      for(let page=1;page<r.page;page++){
+        const p=await doc.getPage(page), lines=pageLines(await p.getTextContent());
+        const claimed=heading(lines);
+        const title=claimed||lines.find(x=>x.length>4&&x.length<130)||'Earlier slide';
+        const labels=lines.filter(l=>labelRx.test(l));
+        const practice=lines.slice(0,7).some(x=>/independent practice options|workstation options|directions/i.test(x));
+        result.push({page,title,kind:'pdf',subj:r.subj,contextOnly:true,chart:!!claimed&&!revisitRx.test(claimed)&&!practice,
+          matches:labels.slice(0,4),head:lines.slice(0,4)});
+        p.cleanup();if(page%8===0)await pause();
+      }
+      return result;
+    },16500);
+  }
+  function referencePanel(d,s,r) {
+    const section=el('section',null,'td-chart-reference');
+    section.append(el('strong','This slide refers to a chart; it isn’t the chart itself.'));
+    const summary=el('p','Checking earlier slides from this deck…');summary.setAttribute('role','status');section.append(summary);
+    if(s.ext!=='pdf'){summary.textContent='Open the original PowerPoint to check earlier slides.';return section;}
+    earlier(s,r).then(rows=>{
+      if(!d.open)return;
+      const named=rows.filter(x=>x.chart), mentions=rows.filter(x=>!x.chart&&x.matches.length);
+      summary.textContent=named.length?'Earlier slides labeled as anchor charts (this reminder does not say which one):':'No earlier slide is labeled as the actual chart in this deck.';
+      const showRow=(holder,item)=>{
+        const btn=el('button','Slide '+item.page+' · '+item.title);btn.type='button';btn.onclick=()=>show(s,item);
+        const div=el('div');div.append(btn);
+        for(const line of item.matches)if(line!==item.title)div.append(el('small',line));holder.append(div);
+      };
+      for(const item of named.reverse())showRow(section,item);
+      if(mentions.length){
+        const notes=el('details');notes.append(el('summary','Earlier mentions ('+mentions.length+')'));
+        for(const item of mentions.reverse())showRow(notes,item);
+        section.append(notes);
+      }
+      const last=rows.slice(-6).reverse();
+      if(last.length){
+        const near=el('details');near.append(el('summary','Browse the six preceding slides'));
+        for(const item of last)showRow(near,item);
+        section.append(near);
+      }
+    }).catch(()=>{if(d.open)summary.textContent='Couldn’t check the earlier slides on this device.';});
+    return section;
+  }
   async function show(s,r) {
     preview?.close();
     const d=el('dialog',null,'td-slide-chart-dialog');preview=d;
-    const close=el('button','Close');close.type='button';close.onclick=()=>d.close();
-    const title=el('h3',r.title), label=el('p',s.title+' · Slide '+r.page);
+    const close=el('button','Close','td-chart-close');close.type='button';close.onclick=()=>d.close();
+    const title=el('h3',r.reference?'Anchor chart reference':r.title), label=el('p',s.title+' · Slide '+r.page,'td-chart-source');
+    title.id='td-chart-preview-title';d.setAttribute('aria-labelledby',title.id);
+    const header=el('header',null,'td-chart-header');const headings=el('div');headings.append(title,label);header.append(headings,close);
+    const pane=el('div',null,'td-chart-preview-pane'), footer=el('footer',null,'td-chart-actions');
     const status=el('p',r.kind==='slide'?'This chart is built from PowerPoint text and shapes. Open the original deck at the slide shown above. A PDF copy lets Teacher Desk preview the whole slide.':'Loading the original chart…');
     status.setAttribute('role','status');
     const open=el('button','Open slideshow');open.type='button';open.onclick=()=>openSource(s);
-    d.append(close,title,label,status,open);document.body.append(d);d.showModal();
+    footer.append(open);pane.append(status);
+    d.append(header,pane,footer);document.body.append(d);d.showModal();
+    if(r.reference)pane.prepend(referencePanel(d,s,r));
     let url='';
     d.addEventListener('close',()=>{if(url)URL.revokeObjectURL(url);d.remove();},{once:true});
     if(r.kind==='slide')return;
     try{
       const b=await picture(s,r);if(!d.open)return;
       url=URL.createObjectURL(b);
-      const img=el('img');img.alt=r.title;img.src=url;d.insertBefore(img,status);
+      const img=el('img');img.alt=r.title;img.src=url;pane.insertBefore(img,status);
       status.textContent=r.kind==='pdf'?'Original slide':'Original chart image from the slide';
+      if(r.reference||(r.contextOnly&&!r.chart))return;
       const button=el('button',already(s,r)?'Already saved':'Add to Class View');button.type='button';button.disabled=already(s,r);
       button.onclick=async()=>{
         if(already(s,r))return;
@@ -2228,21 +2282,24 @@ function tdSlideshowCharts(files) {
           status.textContent=uploaded?'Saved. It’s ready for Class View on your other devices.':'Saved on this device. Use “not online yet” on the chart to retry sync.';
         }catch(_){button.disabled=false;status.textContent='Could not save the chart. Please try again.';}
       };
-      d.append(button);
+      footer.append(button);
     }catch(e){if(d.open)status.textContent=e.message||'Could not load the chart.';}
   }
   function draw(sec,subj,sources){
     const found=[];
+    const references=[];
     const seen=new Set(), selectedUnit=sec.querySelector('[name=unit]')?.value;
     for(const s of sources.filter(s=>!selectedUnit||s.unit===selectedUnit))for(const r of map.get(s.key)?.rows||[]){
-      if(r.subj!==subj||already(s,r))continue;
+      if(r.subj!==subj&&!(r.reference&&subj===s.subj))continue;
+      if(r.reference){references.push([s,r]);continue;}
+      if(already(s,r))continue;
       const key=idFor(s,r);
       if(seen.has(key))continue;seen.add(key);found.push([s,r]);
     }
     const scanned=sources.filter(s=>map.has(s.key)).length;
     const partial=sources.some(s=>map.get(s.key)?.partial||map.get(s.key)?.failed);
     const unavailable=sources.some(s=>map.get(s.key)?.unsupported);
-    const sig=JSON.stringify([scanned,sources.length,partial,unavailable,found.map(([s,r])=>[s.key,r.page,r.title])]);
+    const sig=JSON.stringify([scanned,sources.length,partial,unavailable,found.map(([s,r])=>[s.key,r.page,r.title]),references.map(([s,r])=>[s.key,r.page,r.title])]);
     let box=sec.querySelector('.td-slide-chart-auto');
     if(box?.dataset.signature===sig)return;
     if(!box){box=el('section',null,'td-slide-chart-auto');sec.append(box);}
@@ -2260,6 +2317,15 @@ function tdSlideshowCharts(files) {
       }
       const row=el('li'), btn=el('button',r.title,'ac-chip linkish');btn.type='button';btn.onclick=()=>show(s,r);
       row.append(btn,el('small',s.title+' · Slide '+r.page+(r.kind==='slide'?' · Opens in PowerPoint':''),'muted'));rows.append(row);
+    }
+    if(references.length){
+      const row=el('details',null,'td-chart-references');
+      row.append(el('summary','Chart references, not charts ('+references.length+')'));
+      for(const [s,r] of references){
+        const line=el('div'), b=el('button',r.title,'ac-chip linkish');b.type='button';b.onclick=()=>show(s,r);
+        line.append(b,el('small',s.title+' · Slide '+r.page,'muted'));row.append(line);
+      }
+      box.append(row);
     }
     if(unavailable)box.append(el('p','Linked or older decks aren’t scanned here. Upload a PowerPoint or PDF copy.','muted'));
     if(partial){
@@ -2293,7 +2359,7 @@ function tdSlideshowCharts(files) {
   function queue(){if(!pending)pending=setTimeout(()=>run().catch(()=>{}),240);}
   function install(){
     if(typeof acList!=='function'||typeof data==='undefined')return;
-    const style=el('style');style.textContent='.td-slide-chart-auto{margin:.7rem 0 .2rem;border:1px solid currentColor;border-radius:.6rem;padding:.55rem .7rem}.td-slide-chart-auto p,.td-slide-chart-auto small{margin:.25em .35em;font-size:.82em}.td-slide-chart-auto ul{margin:.3em 0;padding-inline-start:1em}.td-slide-chart-auto li{margin:.22em 0}.td-slide-chart-auto .ac-chip{white-space:normal;overflow-wrap:anywhere;text-align:left;max-width:100%}.td-slide-chart-dialog{max-width:min(94vw,1100px);max-height:90vh}.td-slide-chart-dialog img{display:block;max-width:100%;max-height:68vh;object-fit:contain;margin:.4rem auto}.td-slide-chart-dialog button{margin-inline-end:.5em}';document.head.append(style);
+    const style=el('style');style.textContent='.td-slide-chart-auto{margin:.7rem 0 .2rem;border:1px solid currentColor;border-radius:.6rem;padding:.55rem .7rem}.td-slide-chart-auto p,.td-slide-chart-auto small{margin:.25em .35em;font-size:.82em}.td-slide-chart-auto ul{margin:.3em 0;padding-inline-start:1em}.td-slide-chart-auto li{margin:.22em 0}.td-slide-chart-auto .ac-chip{white-space:normal;overflow-wrap:anywhere;text-align:left;max-width:100%}.td-slide-chart-dialog{width:min(94vw,1030px);max-width:94vw;max-height:90vh;box-sizing:border-box;overflow:auto;border:1px solid #65529e;border-radius:16px;padding:0;background:#f7f2fd;color:#271f45;box-shadow:0 24px 75px #16152b6b}.td-slide-chart-dialog::backdrop{background:#16152b85}.td-chart-header{display:flex;justify-content:space-between;align-items:flex-start;gap:.65rem;padding:.8rem 1rem;background:#37276b;color:#fff;position:sticky;top:0;z-index:1}.td-chart-header h3,.td-chart-source{margin:0}.td-chart-header h3{font-size:1.22rem}.td-chart-source{font-size:.82rem;margin-top:.25rem;color:#e9ddff}.td-chart-preview-pane{padding:.9rem 1rem}.td-chart-preview-pane img{display:block;width:auto;max-width:100%;max-height:65vh;object-fit:contain;margin:.35rem auto;border-radius:.45rem;box-shadow:0 1px 6px #50476540}.td-chart-preview-pane>p{font-size:.84rem;margin:.6rem 0 .15rem}.td-chart-actions{display:flex;flex-wrap:wrap;gap:.45rem;padding:.7rem 1rem;border-top:1px solid #dfd4ef;background:#eee6fb}.td-slide-chart-dialog button{font:inherit;font-size:.85rem;border:1px solid #8a73c5;border-radius:.45rem;background:#fff;color:#332466;padding:.34rem .58rem;cursor:pointer}.td-slide-chart-dialog button:disabled{opacity:.6;cursor:default}.td-chart-reference{background:#fff1d7;color:#4b331d;border:1px solid #d6ab70;border-radius:.55rem;padding:.6rem .7rem;margin-bottom:.7rem}.td-chart-reference p{margin:.35em 0;font-size:.88rem}.td-chart-reference details,.td-chart-references{margin:.35em 0}.td-chart-reference small{display:block;font-size:.79rem;margin:.22em 0}.td-chart-reference details div{padding:.16rem 0}.td-chart-references>div{margin:.3rem 0}';document.head.append(style);
     document.addEventListener('toggle',e=>{if(e.target.matches?.('details')&&e.target.open&&views().length)queue();},true);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue();});
     document.addEventListener('td:manual-unit',queue);
@@ -2454,6 +2520,43 @@ function tdFirstSlidePreview(){
   return {render};
 }
 
+function tdStartCoverQueue(){
+  if(typeof pvDecorate!=='function')return;
+  let pending,busy=false,again=false;
+  const checked=new Set();
+  const queue=()=>{if(!pending)pending=setTimeout(()=>{pending=null;run().catch(()=>{});},65);};
+  async function run(){
+    if(busy){again=true;return;}
+    if(document.hidden)return;
+    busy=true;
+    try{
+      pvDecorate();
+      for(const chip of document.querySelectorAll('.ss-box:not([hidden]) .pv-card')){
+        if(!chip.getClientRects().length||chip.closest('[hidden]'))continue;
+        const btn=chip.querySelector('[data-ss-open]'), it=btn&&pvItem(btn);
+        if(!it)continue;
+        const hint=chip.querySelector('.pv-ico');
+        if(pvUrls[it.k]){pvShow(chip,pvUrls[it.k]);continue;}
+        if(checked.has(it.k)){if(hint)hint.textContent='Open slideshow';continue;}
+        checked.add(it.k);
+        if(hint)hint.textContent='Loading slide one…';
+        let url='';
+        try{url=await tdMediaFiles.timed(pvMake(it),30000);}catch(_){}
+        if(url){
+          pvUrls[it.k]=url;
+          for(const tile of document.querySelectorAll('.ss-box .pv-card'))if(tile.dataset.pvKey===it.k)pvShow(tile,url);
+        }else if(hint)hint.textContent='Open slideshow';
+      }
+    } finally {busy=false;if(again){again=false;queue();}}
+  }
+  document.addEventListener('td:manual-unit',queue);
+  document.addEventListener('visibilitychange',queue);
+  document.addEventListener('click',e=>{if(e.target.closest?.('[data-td-book-tab],#readingCard,#mathCard,#vaCard'))queue();});
+  const observer=new MutationObserver(rs=>{if(rs.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches?.('.ss-box,.ss-sec')||n.querySelector?.('.ss-sec')))))queue();});
+  observer.observe(document.body,{childList:true,subtree:true});
+  queue();
+}
+
 function patchPage(html){
   const lite=typeof location!=='undefined'&&new URLSearchParams(location.search).get('board')==='lite';
   const replace=(s,a,b)=>{if(!s.includes(a))throw new Error('Teacher Desk recovery source mismatch: '+a.slice(0,70));return s.replace(a,b);};
@@ -2507,7 +2610,9 @@ function patchPage(html){
     s=s.replace("    const ico = (btn.textContent.trim().match(/^\\S+/) || ['📄'])[0];","    const ico = it.pre==='ss-' ? 'Open slideshow' : (btn.textContent.trim().match(/^\\S+/) || ['📄'])[0];");
     s=s.replace("    const k = chip.dataset.pvKey;\n    if (pvUrls", "    if(chip.closest('[hidden]'))return;\n    const k = chip.dataset.pvKey;\n    if (pvUrls");
     s=s.replace('const chip = pvQ.shift(); if (!chip.isConnected) continue;', "const chip = pvQ.shift(); if (!chip.isConnected||chip.closest('[hidden]')) continue;");
-    s=s.replace("const kept = await inboxGet('pv-' + k)", "const kept = await inboxGet('pv-' + k)");
+    s=s.replace("function pvQueueIn(det) {", "function pvQueueIn(det) {\n  if(det.matches('.ss-sec'))return;");
+    s=s.replace("  if (!f && !isVid && x.up !== undefined && window.cloudFile)", "  if (!f && pre==='ss-' && typeof tdMediaFiles!=='undefined') f=await tdMediaFiles.blobFor({id:k});\n  if (!f && pre!=='ss-' && !isVid && x.up !== undefined && window.cloudFile)");
+
     s=s.replace("  const pic = isImg ? await pvShrink", "  let pic = isImg ? await pvShrink");
     s=s.replace("await pvZipPic(f) :", "await pvZipPic(f).catch(()=>null) :");
     s=s.replace("  if (!pic) return null;\n  await inboxPut('pv-' + k, pic)", "  if (!pic && pre==='ss-' && /\\.(pptx|ppsx|potx)$/i.test(n) && typeof tdFirstSlide!=='undefined' && !tdLiteBoard) pic=await tdFirstSlide.render(f).catch(()=>null);\n  if (!pic) return null;\n  await inboxPut('pv-' + k, pic)");
@@ -2710,7 +2815,7 @@ document.addEventListener('keydown',e=>{
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdInstallEnhancementGuides.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>tdManualNav.install();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdResourceBook.toString()+')();</'+'script></body>');
-  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>const tdFirstSlide=('+tdFirstSlidePreview.toString()+')();(()=>{if(typeof pvDecorate!=="function")return;let pending;const queue=()=>{if(!pending)pending=setTimeout(()=>{pending=null;pvDecorate();},60);}; if(typeof pvNone!=="undefined"){for(const k of pvNone)if(k.startsWith("ss-"))pvNone.delete(k);}document.addEventListener("td:manual-unit",queue);document.addEventListener("click",e=>{if(e.target.closest?.("[data-td-book-tab],#readingCard,#mathCard,#vaCard"))queue();});queue();})();</'+'script></body>');
+  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>const tdFirstSlide=('+tdFirstSlidePreview.toString()+')();('+tdStartCoverQueue.toString()+')();</'+'script></body>');
   return html;
 }
 // Runs only inside the unlocked Teacher Desk view. Does not send or publish drafts.
