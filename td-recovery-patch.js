@@ -679,7 +679,7 @@ function tdClassroomTools(){
         const picture=panel.querySelector('.td-ex-vocab-picture');if(picture)window.tdExitSpotlightImage(st.words[st.pick]?.word,picture);
       }
       if(on&&panel.open&&st.words.length>1&&now>=st.nextAt){
-        if(panel.matches(':hover')||panel.contains(document.activeElement)||panel.querySelector('.td-vv-pinned'))st.nextAt=now+900;
+        if(panel.matches(':hover')||panel.contains(document.activeElement)||panel.querySelector('.td-vv-pinned')||document.querySelector('#td-ex-vocab-photo[open]'))st.nextAt=now+900;
         else{st.pick=(st.pick+1)%st.words.length;st.nextAt=now+7200;paint(panel,st);}
       }
     }
@@ -689,8 +689,15 @@ function tdClassroomTools(){
       st.last=st.pick;
       const li=el('li',null,'td-ex-vocab-feature'),b=el('b',w.word);
       const tag=el('small',w.kind==='bench'?'Benchmark Story Word'+(w.title?' · '+w.title:''):'Word spotlight','td-ex-vocab-kicker');
-      const pic=el('div',null,'td-ex-vocab-picture');
-      pic.append(el('span','No approved picture yet','td-ex-vocab-no-picture'));
+      const pic=el('button',null,'td-ex-vocab-picture');pic.type='button';pic.disabled=true;
+      pic.setAttribute('aria-label','Enlarge picture for '+w.word);pic.setAttribute('aria-haspopup','dialog');
+      const zoom=el('span','⤢ Enlarge','td-ex-vocab-enlarge');zoom.setAttribute('aria-hidden','true');
+      pic.append(el('span','No approved picture yet','td-ex-vocab-no-picture'),zoom);
+      pic.addEventListener('click',()=>{
+        const img=pic.querySelector('img');
+        if(!pic.hasAttribute('data-picture-ready')||!img?.complete||!img.naturalWidth)return;
+        openVocabPhoto(pic,img,w);
+      });
       li.dataset.wordKind=w.kind;
       li.append(tag,pic,b,el('span',w.def,'td-ex-vocab-definition'));hero.replaceChildren(li);
       if(typeof window.tdExitSpotlightImage==='function')window.tdExitSpotlightImage(w.word,pic);
@@ -698,6 +705,23 @@ function tdClassroomTools(){
         const on=Number(x.dataset.vocabPos)===st.pick;x.toggleAttribute('data-current',on);x.querySelector('button')?.setAttribute('aria-pressed',String(on));
       }
     }
+  }
+  function openVocabPhoto(trigger,img,w){
+    let d=document.getElementById('td-ex-vocab-photo');
+    if(!d){
+      d=document.createElement('dialog');d.id='td-ex-vocab-photo';d.setAttribute('aria-labelledby','td-ex-vocab-photo-title');
+      d.addEventListener('click',ev=>{if(ev.target===d)d.close();});
+      d.addEventListener('close',()=>{const back=d._tdReturn;d._tdReturn=null;d.replaceChildren();if(back?.isConnected&&!back.disabled)back.focus({preventScroll:true});});
+      document.body.append(d);
+    }
+    const card=document.createElement('div');card.className='td-ex-photo-card';
+    const header=document.createElement('div');header.className='td-ex-photo-head';
+    const h=document.createElement('h2');h.id='td-ex-vocab-photo-title';h.textContent=w.word;
+    const close=document.createElement('button');close.type='button';close.textContent='Close';close.onclick=()=>d.close();
+    const shown=img.cloneNode(false);shown.className='td-ex-photo-image';shown.loading='eager';
+    const text=document.createElement('p');text.textContent=w.def;
+    header.append(h,close);card.append(header,shown,text);d.replaceChildren(card);d._tdReturn=trigger;
+    if(!d.open)d.showModal();close.focus();
   }
   function timeText(min){
     const h=Math.floor(min/60),m=min%60;
@@ -941,6 +965,20 @@ html.tab-hidden #kidView .ex-tl .ex-lamp.ex-arrow,html.tab-hidden #kidView .ex-t
 #kidView .td-ex-vocab-picture .td-ex-vocab-inline-photo{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;visibility:hidden;background:#f7f4ff}
 #kidView .td-ex-vocab-picture[data-picture-ready] .td-ex-vocab-inline-photo{visibility:visible}
 #kidView .td-ex-vocab-picture[data-picture-ready] .td-ex-vocab-no-picture{display:none}
+#kidView button.td-ex-vocab-picture{width:100%;padding:0;font:inherit;opacity:1;box-shadow:none;transform:none}
+#kidView button.td-ex-vocab-picture[data-picture-ready]{cursor:zoom-in}
+#kidView button.td-ex-vocab-picture:focus-visible{outline:3px solid #5b459d;outline-offset:2px}
+#kidView .td-ex-vocab-enlarge{display:none;position:absolute;right:.24em;bottom:.24em;z-index:1;background:#faf8ff;color:#3c2b71;border:1px solid #b5a3dc;border-radius:.4em;padding:.12em .36em;font-size:.62em;font-weight:800}
+#kidView [data-picture-ready]>.td-ex-vocab-enlarge{display:inline-block}
+#td-ex-vocab-photo{margin:auto;width:min(38rem,calc(100% - 1.3rem));max-height:calc(100vh - 1.3rem);max-height:calc(100dvh - 1.3rem);box-sizing:border-box;border:1px solid #a8a0cf;border-radius:.95rem;background:#f8f6ff;color:#223354;box-shadow:0 1rem 3.2rem #17254665;padding:0;overflow:auto}
+#td-ex-vocab-photo::backdrop{background:#1b264e7a}
+#td-ex-vocab-photo .td-ex-photo-card{display:grid;gap:.64rem;padding:.7rem .8rem .8rem}
+#td-ex-vocab-photo .td-ex-photo-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+#td-ex-vocab-photo h2,#td-ex-vocab-photo p{margin:0;overflow-wrap:anywhere}
+#td-ex-vocab-photo h2{font-size:clamp(1.15rem,3vw,1.7rem);line-height:1.16}
+#td-ex-vocab-photo button{border:1px solid #a496cb;border-radius:.55rem;padding:.36rem .65rem;background:#ece7fa;color:#342e60;font:inherit;font-weight:800;cursor:pointer}
+#td-ex-vocab-photo button:focus-visible{outline:2px solid #654c9f;outline-offset:2px}
+#td-ex-vocab-photo .td-ex-photo-image{display:block;width:100%;height:min(57vh,32rem);max-width:none;object-fit:contain;background:#fff;border-radius:.55rem;border:1px solid #d9d1e9;box-sizing:border-box}
 #kidView .td-ex-vocab-no-picture{margin:.16em .12em;font-size:.62em;text-align:center}
 #kidView .td-ex-vocab .td-ex-vocab-rail{min-width:0}
 #kidView .td-ex-vocab .td-ex-vocab-rail .td-ex-vocab-index{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,6.4em),1fr));gap:.21em}
@@ -4872,10 +4910,10 @@ function tdVocabularyVisualReview(){
   window.tdExitSpotlightImage=function(word,host){
     const entry=approved(norm(word||''));
     const key=entry?.[0]||'none';if(host.dataset.pictureKey===key)return;
-    host.dataset.pictureKey=key;host.removeAttribute('data-picture-ready');
+    host.dataset.pictureKey=key;host.removeAttribute('data-picture-ready');host.disabled=true;
     host.querySelector('img')?.remove();if(!entry)return;
     const img=image(entry,'td-ex-vocab-inline-photo');img.loading='eager';
-    const show=()=>{if(host.dataset.pictureKey===key&&img.parentElement===host&&img.naturalWidth>0)host.setAttribute('data-picture-ready','');};
+    const show=()=>{if(host.dataset.pictureKey===key&&img.parentElement===host&&img.naturalWidth>0){host.setAttribute('data-picture-ready','');host.disabled=false;}};
     img.addEventListener('load',show);host.prepend(img);if(img.complete)show();
   };
   function button(text,cl){const n=el('button',text,cl);n.type='button';return n;}
