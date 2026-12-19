@@ -3923,8 +3923,23 @@ function tdMaterialsPrintTools(mathMaterials){
     box.replaceChildren(el('h4','Unit '+unit.slice(1)+' PDFs · '+group.title),
       el('p','Opens in your ChatGPT account. Answer keys are labeled separately.'),list,progress);
   }
-  function draw(pane,unit,items,checking,team){
-    const sig=JSON.stringify([unit,checking,team,items.map(({f,dates,...x})=>[x,[...dates],!!f])]);
+  const normalize=v=>String(v||'').toLowerCase().normalize('NFKD').replace(/\b(?:week|w)\s*\d+\s*(?:lesson|l)\s*\d+\b/g,' ').replace(/\.(pdf|docx?|pptx?)$/,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const lessonTag=v=>String(v||'').match(/\b(?:week|w)\s*(\d+)\s*(?:lesson|l)\s*(\d+)\b/i)?.slice(1).map(Number)||null;
+  function existingUnitMaterial(pane,x,week,lessons){
+    const candidates=[...pane.querySelectorAll('a[href]')].filter(a=>!a.closest('.td-material-print,form')&&a.getClientRects().length);
+    const matches=new Set();
+    for(const a of candidates){
+      const title=(a.getAttribute('title')||a.textContent||'').trim();
+      const label=title.replace(/[↗🔗📄]/gu,'').trim();
+      const explicit=lessonTag(label);
+      if(normalize(label)!==normalize(x.title)||!explicit||explicit[0]!==week||!lessons.includes(explicit[1]))continue;
+      const url=href({url:a.href});if(url)matches.add(url);
+    }
+    return matches.size===1?[...matches][0]:'';
+  }
+  function draw(pane,subj,unit,items,checking,team){
+    const relevant=[...pane.querySelectorAll('a[href]')].filter(a=>!a.closest('.td-material-print,form')&&lessonTag(a.getAttribute('title')||a.textContent)).map(a=>[a.textContent,a.href]);
+    const sig=JSON.stringify([unit,checking,team,relevant,items.map(({f,dates,...x})=>[x,[...dates],!!f])]);
     let box=pane.querySelector('.td-material-print:not(.td-bench-additional):not(.td-math-unit-downloads)');
     if(box&&memo.get(box)===sig)return;
     if(!box){box=el('section',null,'td-material-print');pane.append(box);}
@@ -3938,19 +3953,34 @@ function tdMaterialsPrintTools(mathMaterials){
       if(!days.has(d))days.set(d,[]);
       days.get(d).push({x,shared});
     }
+    let color=0;
     for(const [d,rows] of [...days].sort(([a],[b])=>a.localeCompare(b))){
       const day=el('section',null,'td-material-print-day'),list=el('ul');
+      day.dataset.pastel=String(color++%7);
       day.append(el('h5',dateLabel(d)),list);
       for(const {x,shared} of rows){
         const item=el('li'),text=el('div',null,'td-material-print-text');
       const pages=x.pages?'Print '+(/[-–,]/.test(x.pages)?'pages ':'page ')+x.pages+' only':'';
-      const meta=[x.type,pages,team&&!shared?'Teacher Desk only':''].filter(Boolean).join(' · ');
+      const bench=subj==='reading'||subj==='writing', tag=lessonTag(x.title);
+      const cal=bench&&typeof CAL!=='undefined'?CAL[d]:null;
+      const week=cal?.unit===unit?Number(cal.week)||null:null;
+      const contextCheck=subj==='reading'&&unit==='U3'&&d==='2026-12-01'&&/^context clues quick check a or b$/i.test(x.title);
+      const lesson=tag?'Week '+tag[0]+' · Lesson '+tag[1]:contextCheck?'Week 2 · Day 2 · Lessons 4–6':null;
+      const verified=bench&&!x.url&&!x.f?(contextCheck?existingUnitMaterial(pane,x,2,[4,5,6]):tag&&week===tag[0]?existingUnitMaterial(pane,x,week,[tag[1]]):''):'';
+      const meta=[x.type,pages,lesson,team&&!shared?'Teacher Desk only':''].filter(Boolean).join(' · ');
       text.append(el('strong',x.title),el('small',meta));item.append(text);
       let b;
-      if(x.url){b=el('a','Open to print','td-material-print-open');b.href=x.url;b.target='_blank';b.rel='noopener noreferrer';}
+      if(verified){b=el('a','Open Benchmark material','td-material-print-open');b.href=verified;b.target='_blank';b.rel='noopener noreferrer';}
+      else if(x.url){b=el('a','Open to print','td-material-print-open');b.href=x.url;b.target='_blank';b.rel='noopener noreferrer';}
       else if(x.f&&!x.f.url&&typeof lpOpenItem==='function'){b=el('button','Open to print','td-material-print-open');b.type='button';b.onclick=()=>lpOpenItem(x.f);}
+      else if(contextCheck){
+        const u=href({url:typeof TM_BU_URL==='string'?TM_BU_URL:'https://www.benchmarkuniverse.com/'});
+        b=el('a','Find in Benchmark ↗','td-material-print-open');b.href=u;b.target='_blank';b.rel='noopener noreferrer';
+        b.setAttribute('aria-label','Find '+x.title+' in Benchmark Universe; direct file not linked');
+        text.append(el('small','Benchmark Additional Resources: Unit 3 → Week 2. Direct file link not verified.'));
+      }
       else b=el('span','No file linked','td-material-print-missing');
-      if(b.matches('a,button'))b.setAttribute('aria-label','Open '+x.title+' to print');
+      if(b.matches('a,button')&&!b.hasAttribute('aria-label'))b.setAttribute('aria-label','Open '+x.title+' to print');
         item.append(b);list.append(item);
       }
       box.append(day);
@@ -3975,7 +4005,7 @@ function tdMaterialsPrintTools(mathMaterials){
     const dates=[...new Set([...Object.keys(CAL),...Object.keys(published||{})])].filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
     const cache=new Map();
     for(const {pane,subj,unit} of views){
-      try{draw(pane,unit,rowsFor(subj,unit,dates,published,team,cache),loading&&!published,team);}
+      try{draw(pane,subj,unit,rowsFor(subj,unit,dates,published,team,cache),loading&&!published,team);}
       catch(_){
         if(!pane.querySelector('.td-material-print:not(.td-bench-additional):not(.td-math-unit-downloads)')){
           const box=el('section',null,'td-material-print');box.append(el('h4','From the Print List'),el('p','Could not check the Print List right now.'));pane.append(box);
@@ -3990,7 +4020,8 @@ function tdMaterialsPrintTools(mathMaterials){
     '.td-material-print-text{flex:1 1 10rem;min-width:0;overflow-wrap:anywhere}.td-material-print-text strong,.td-material-print-text small{display:block;font-size:.85rem;line-height:1.28}.td-material-print-text small{color:#594b6c;font-size:.74rem;margin-top:.16rem}'+
     '.td-material-print-open{border:1px solid #ac92cf;border-radius:.4rem;padding:.28rem .55rem;background:#eee3f9;color:#432867;font:inherit;font-size:.76rem;font-weight:750;white-space:nowrap;cursor:pointer}.td-material-print-missing{color:#6a5876;font-size:.74rem}';
   css.textContent+='.td-material-print-day{margin:.65rem 0 0;padding:.4rem .45rem .48rem;border-radius:.52rem;border:1px solid #dbc9eb;background:#f4edf9}'+
-    '.td-material-print-day h5{margin:0;color:#4b3568;font-size:.82rem;line-height:1.3}'+
+    '.td-material-print-day[data-pastel="0"]{background:#eaf5ff;border-color:#b0d0ed}.td-material-print-day[data-pastel="1"]{background:#e8f7ee;border-color:#b1dbbf}.td-material-print-day[data-pastel="2"]{background:#fff0e2;border-color:#e9c8a4}.td-material-print-day[data-pastel="3"]{background:#f3eafa;border-color:#d7bce6}.td-material-print-day[data-pastel="4"]{background:#ffeaf1;border-color:#ecc0cf}.td-material-print-day[data-pastel="5"]{background:#fff7d8;border-color:#e3d095}.td-material-print-day[data-pastel="6"]{background:#e6f7f5;border-color:#a8d7cf}'+
+    '.td-material-print-day h5{margin:0;color:#3b2c4a;font-size:.82rem;line-height:1.3}'+
     '.td-math-unit-downloads{border-color:#deb788;background:#fff8eb;color:#4c321e}'+
     '.td-math-unit-downloads ul{grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr))}'+
     '.td-math-unit-downloads li{border-color:#ead5b7;padding:0}'+
