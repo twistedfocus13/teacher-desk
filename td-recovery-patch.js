@@ -803,14 +803,13 @@ function tdAnchorCss(){
 }
 
 function tdExitSceneTools(){
-  let frame=0, stage, ticker, screen, loop, tickerFrame=0, last=0, offset=0, speed=55, held=false, observed=[], lastMask='';
-  try{held=localStorage.getItem('td-word-street-paused')==='1';}catch(_){}
+  let frame=0, stage, ticker, screen, loop, tickerFrame=0, last=0, offset=0, speed=55, observed=[], lastMask='';
   const split=()=>document.querySelector('#mmView:not([hidden]) .mm-ex');
   const kv=()=>document.getElementById('kidView');
   function motion(p,delta,width,rate){return width>0?p+Math.min(80,Math.max(0,delta))*rate/1000:0;}
   function animate(ms){
     tickerFrame=0;
-    if(!ticker?.isConnected||kv()?.hidden||document.hidden||held){last=0;return;}
+    if(!ticker?.isConnected||kv()?.hidden||document.hidden){last=0;return;}
     const run=ticker.querySelector('.vt-run'), set=run?.firstElementChild;
     if(!run||!set){last=0;return;}
     const lap=ticker._tdLap||set.offsetWidth;
@@ -827,26 +826,15 @@ function tdExitSceneTools(){
     if(view&&set){ticker.style.setProperty('--td-vt-window',view.clientWidth+'px');ticker._tdLap=set.offsetWidth;}
   }
   function start(){
-    if(tickerFrame||held||document.hidden||kv()?.hidden||!ticker?.isConnected)return;
+    if(tickerFrame||document.hidden||kv()?.hidden||!ticker?.isConnected)return;
     last=0;tickerFrame=requestAnimationFrame(animate);
   }
   function attachTicker(t, onLoop){
     if(ticker!==t){ticker=t;offset=0;last=0;}
     loop=onLoop;
-    if(!t.classList.contains('td-vt-driven')){
-      t.classList.add('td-vt-driven');
-      const b=document.createElement('button');b.type='button';b.className='td-vt-play';
-      b.addEventListener('click',()=>{
-        held=!held;try{localStorage.setItem('td-word-street-paused',held?'1':'0');}catch(_){}
-        paint(b);start();
-      });t.append(b);paint(b);
-    }
+    t.classList.add('td-vt-driven');
     speed=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?28:55;
     refreshWidth();start();
-  }
-  function paint(b){
-    b.textContent=held?'▶':'Ⅱ';
-    b.setAttribute('aria-label',held?'Play Word Street':'Pause Word Street');b.title=b.getAttribute('aria-label');
   }
   // A screen-space mask lets pointer events and pet positions stay where they were.
   function petMask(w,h,rects){
@@ -992,8 +980,6 @@ html.mm-on #kidView #kvTicker.td-vt-driven{z-index:2200}
 #kidView #kvTicker.td-vt-driven .vt-run{animation:none!important;will-change:transform;flex:none}
 #kidView #kvTicker.td-vt-driven .vt-set{flex:none;min-width:var(--td-vt-window,0px)}
 #kidView #kvTicker.td-vt-driven .vt-win{min-width:0}
-#kvTicker .td-vt-play{flex:none;min-width:36px;padding:0 .55em;border:0;border-left:1px solid #67789f;color:#fff;background:#243558;font:700 .85em system-ui;cursor:pointer}
-#kvTicker .td-vt-play:focus-visible{outline:2px solid #ffe183;outline-offset:-3px}
 html[data-theme] #kidView .mm.mm-ex{background:radial-gradient(ellipse at 26% 4%,#526493 0%,transparent 58%),linear-gradient(153deg,#263950 0%,#382c55 62%,#152233 100%);color:#152245}
 #kidView .mm-ex .ex-grid{background-image:repeating-linear-gradient(113deg,transparent 0 28px,#c7d7ff13 29px,transparent 30px 55px);gap:1em}
 html[data-theme] #kidView .mm-ex .mm-banner{background:linear-gradient(124deg,#26385f,#18253f 68%);border-bottom:1px solid #98aad0;color:#f7f7ff;box-shadow:inset 0 1px 0 #ffffff45,0 .32em 0 #101a32,0 .6em .85em #0a112e66}
@@ -1014,7 +1000,7 @@ html[data-theme] #kidView .mm-ex .ex-subj,html[data-theme] #kidView .mm-ex .ex-s
 #mmView .mm-ex .td-ac-launch{box-shadow:0 .13em 0 #694eb094}
 #td-ex-pet-depth{position:fixed;inset:0;pointer-events:none;z-index:2105}
 #td-ex-pet-depth .hp-pet{pointer-events:auto}
-@media print{#td-ex-pet-depth,.td-vt-play{display:none!important}}
+@media print{#td-ex-pet-depth{display:none!important}}
 `;
 }
 
