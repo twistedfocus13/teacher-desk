@@ -7,7 +7,6 @@
   if(!nav||!board||document.getElementById('td-inbox-open')||
      new URLSearchParams(location.search).get('board')==='lite')return;
   const KEY='td-teacher-inbox-local-v1';
-  const BRIEFING='https://chatgpt.com/scheduled';
   const TITLE='Fourth-Grade Friday Briefing';
   const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)
     &&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
@@ -38,9 +37,6 @@
   const act=(label,fn,primary=false)=>{
     const b=el('button',label,primary?'tdi-primary':'');b.type='button';
     b.addEventListener('click',fn);return b;
-  };
-  const link=(label,href)=>{
-    const a=el('a',label);a.href=href;a.target='_blank';a.rel='noopener noreferrer';return a;
   };
   function paintCounter(){
     const n=entries.filter(e=>!e.archived&&!e.read).length;
@@ -89,15 +85,29 @@
 '#td-teacher-inbox textarea{width:100%;min-height:140px;resize:vertical}'+
 '#td-teacher-inbox .tdi-status{margin:0 18px 13px;font-size:.9rem;min-height:1.4em}'+
 '@media(max-width:580px){#td-inbox-open .tdi-nav-label{display:none}#td-teacher-inbox .tdi-grid{grid-template-columns:1fr;gap:8px}#td-teacher-inbox .tdi-list{max-height:170px;overflow:auto}#td-teacher-inbox .tdi-quick,#td-teacher-inbox .tdi-head,#td-teacher-inbox .tdi-tabs,#td-teacher-inbox .tdi-grid{padding-left:11px;padding-right:11px}}'+
-'</style><div class="tdi-head"><div><h2 id="tdi-title">📬 Teacher Inbox</h2><p>Friday briefings and your family newsletter review.</p></div></div>'+
-'<div class="tdi-quick"></div><div class="tdi-tabs" role="group" aria-label="Filter messages"></div>'+
+'#td-teacher-inbox .tdi-global{position:sticky;top:0;z-index:2;background:var(--tdi-light);box-shadow:0 2px 6px #18334e17}'+
+'#td-teacher-inbox .tdi-quick{background:#f0eaff;border-bottom:1px solid #d0bcec}'+
+'#td-teacher-inbox .tdi-quick .tdi-label{flex:1 0 100%;font-size:.76rem;letter-spacing:.07em;text-transform:uppercase;color:#56367a}'+
+'#td-teacher-inbox .tdi-quick button{background:#fff;color:#45266e;border-color:#aa90ce}'+
+'#td-teacher-inbox .tdi-quick .tdi-primary{background:#573685;color:#fff;border-color:#573685}'+
+'#td-teacher-inbox .tdi-quick p{color:#56367a}'+
+'#td-teacher-inbox .tdi-tabs{background:#e4f5f0;border-bottom:1px solid #b9e0d7;padding-bottom:11px}'+
+'#td-teacher-inbox .tdi-tabs button{background:#f9fffd;color:#154c43;border-color:#93c4b9}'+
+'#td-teacher-inbox .tdi-tabs button[aria-pressed="true"]{background:#175a4d;color:#fff;border-color:#175a4d}'+
+'#td-teacher-inbox .tdi-tabs .tdi-save{background:#ffe6a6;color:#503200;border-color:#cb9b3d}'+
+'#td-teacher-inbox .tdi-list{background:#f1faf7;border-color:#b9dcd3}'+
+'#td-teacher-inbox .tdi-list h3{color:#184e43}'+
+'#td-teacher-inbox .tdi-view h3{color:#18334e}'+
+'@media(max-width:580px){#td-teacher-inbox .tdi-head,#td-teacher-inbox .tdi-quick{padding-top:8px;padding-bottom:8px}#td-teacher-inbox .tdi-quick{gap:6px}#td-teacher-inbox .tdi-quick button{font-size:.86rem;min-height:34px;padding:4px 7px}}'+
+'</style><div class="tdi-global"><div class="tdi-head"><div><h2 id="tdi-title">📬 Teacher Inbox</h2><p>Friday briefings and your family newsletter review.</p></div></div>'+
+'<div class="tdi-quick"></div></div><div class="tdi-tabs" role="group" aria-label="Filter messages"></div>'+
 '<div class="tdi-grid"><div class="tdi-list" aria-label="Saved briefings"></div><section class="tdi-view" aria-label="Message"></section></div>'+
 '<p class="tdi-status" role="status"></p>';
     const close=act('Close',()=>dialog.close());close.autofocus=true;
     dialog.querySelector('.tdi-head').append(close);
     const quick=dialog.querySelector('.tdi-quick');
-    quick.append(act('Preview saved newsletter',()=>showNewsletter(true),true),act('Open newsletter editor',()=>showNewsletter()),link('Open scheduled briefings in ChatGPT ↗',BRIEFING),
-      el('p','Newsletter approvals stay in the existing editor. Nothing is automatically sent to families.'));
+    quick.append(el('strong','Family newsletter','tdi-label'),act('Preview saved newsletter',()=>showNewsletter(true),true),act('Open newsletter editor',()=>showNewsletter()),
+      el('p','Preview or edit before you approve. Nothing is sent automatically.'));
     List=dialog.querySelector('.tdi-list');View=dialog.querySelector('.tdi-view');
     dialog.addEventListener('close',()=>{editing='';View.replaceChildren();List.replaceChildren();});
     document.body.append(dialog);
@@ -110,7 +120,8 @@
       const t=act(label,()=>{filter=key;selected='';editing='';status('');render();});
       t.setAttribute('aria-pressed',String(key===filter));bar.append(t);
     }
-    bar.append(act('Save a briefing',()=>{editing='new';status('');render();View.querySelector('input')?.focus();}));
+    const saveButton=act('Save a briefing',()=>{editing='new';status('');render();View.querySelector('input')?.focus();});
+    saveButton.classList.add('tdi-save');bar.append(saveButton);
     const shown=entries.filter(e=>filter==='archive'?e.archived:!e.archived&&(filter!=='unread'||!e.read))
       .sort((a,b)=>b.date.localeCompare(a.date));
     List.replaceChildren(el('h3','Saved briefings'));
@@ -150,8 +161,8 @@
     const item=entries.find(m=>m.date===selected);
     if(!item){
       View.append(el('h3','Fourth-Grade Friday Briefing'),
-        el('p','The scheduled briefing still arrives in ChatGPT. Automatic delivery to Teacher Desk is not connected.'),
-        el('p','To keep a copy here, open the briefing in ChatGPT and use Save a briefing. Saved copies, read status, and archive state stay in this browser.'));
+        el('p','Friday briefings arrive in ChatGPT.'),
+        el('p','To keep a copy here, select Save a briefing and paste it. Saved copies stay in this browser.'));
       return;
     }
     const heading=el('h3',TITLE);heading.tabIndex=-1;
