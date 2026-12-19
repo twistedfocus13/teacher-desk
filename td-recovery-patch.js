@@ -194,26 +194,31 @@ function tdDisplayTools(){
   const rr=typeof ResizeObserver==='function'?new ResizeObserver(queue):null;
   function syncBoardSky(){
     if(tdLiteBoard)return;
-    const board=document.querySelector('#kidView:not([hidden]) #mmView:not([hidden]) > .mm');
-    if(!board)return;
+    const kid=document.querySelector('#kidView:not([hidden])');
+    if(!kid)return;
+    const local=kid.querySelector('#mmView:not([hidden]) > .mm');
+    const enabled=root.dataset.fxoff!=='1';
+    const board=local||kid;
+    kid.classList.toggle('td-sky-global-active',!local&&enabled);
+    if(local)for(const stale of kid.querySelectorAll(':scope > .td-global-sky'))if(!stale.hidden)stale.hidden=true;
     function plane(front){
       const selector=front?'.td-board-sky-front':'.td-board-sky-back';
       let sky=board.querySelector(':scope > '+selector);
       if(!sky){
-        sky=document.createElement('div');sky.className='td-board-sky '+selector.slice(1);
+        sky=document.createElement('div');sky.className='td-board-sky '+selector.slice(1)+(local?'':' td-global-sky');
         const cloud=(name)=>'<svg class="td-cloud-shape td-cloud-'+name+'" viewBox="0 0 244 119" focusable="false"><path d="M40 108C18 108 9 95 11 79c1-14 13-25 30-25 5-21 24-36 46-34 9 0 19 4 26 10 10-15 28-24 46-21 20 3 35 17 39 34 17-2 33 8 36 25 5 23-10 40-33 40Z"/><path d="M33 76c4-9 12-13 23-12 4-16 16-26 32-26m40 0c7-11 18-16 28-14"/></svg>';
-        sky.innerHTML=cloud('one')+cloud('two')+'<div class="td-sky-particles"></div>';
+        sky.innerHTML=cloud('one')+(local?cloud('two'):'')+'<div class="td-sky-particles"></div>';
         sky.setAttribute('aria-hidden','true');if(front)board.append(sky);else board.prepend(sky);
       }
       return sky;
     }
-    const back=plane(false), front=plane(true), enabled=root.dataset.fxoff!=='1';
+    const back=plane(false), front=plane(true);
     const live=document.getElementById('wxFx'),kind=live?.dataset.wx||root.dataset.wx||'';
     for(const [i,sky] of [back,front].entries()){
       if(sky.hidden===enabled)sky.hidden=!enabled;
       if(!enabled||(sky.dataset.wx===kind&&sky._source===live))continue;
       sky.dataset.wx=kind;sky._source=live;
-      const particles=live?[...live.querySelectorAll('i')]:[];
+      const particles=live&&local?[...live.querySelectorAll('i')]:[];
       const stride=Math.max(1,Math.ceil(particles.length/(i?5:14)));
       const sample=particles.filter((_,j)=>j%stride===(i&&stride>1?1:0));
       // The front plane uses a different phase to avoid painting the same cloud twice.
@@ -1048,8 +1053,8 @@ html[data-theme] #kidView .mm-ex :is(.ex-subj,.ex-side){
 #kidView #mmView .td-board-sky-back .td-cloud-two{right:-6%;bottom:-5%;animation-direction:alternate-reverse}
 #kidView #mmView .td-board-sky-front .td-cloud-shape{width:clamp(126px,15%,250px);opacity:.78}
 #kidView #mmView .td-board-sky-front .td-cloud-shape path:first-child{fill:#eef6ffb0;stroke:#7288bbb8}
-#kidView #mmView .td-board-sky-front .td-cloud-one{right:-4%;top:39%}
-#kidView #mmView .td-board-sky-front .td-cloud-two{left:37%;bottom:-3%;animation-direction:alternate-reverse}
+#kidView #mmView .td-board-sky-front .td-cloud-one{right:-7%;top:23%;opacity:.44}
+#kidView #mmView .td-board-sky-front .td-cloud-two{left:-3%;bottom:-4%;opacity:.48;animation-direction:alternate-reverse}
 #kidView #mmView .td-board-sky-front .td-cloud-two path:first-child{fill:#e1ecffc4;stroke:#6d84bfb8}
 #kidView #mmView .td-board-sky-back:is([data-wx=rain],[data-wx=storm],[data-wx=fog]){background:linear-gradient(158deg,#9fb6d7,var(--ex-board,#e7f3ff) 86%)}
 html[data-theme]:not([data-fxoff="1"]) #kidView .mm-ex :is(.ex-subj,.ex-side){
@@ -1059,9 +1064,23 @@ html[data-theme]:not([data-fxoff="1"]) #kidView .mm-ex :is(.ex-subj,.ex-side){
 html[data-theme=night] #kidView #mmView .td-board-sky-back{background:linear-gradient(158deg,#465e8c,#202b42 85%)}
 html[data-theme=night] #kidView #mmView .td-cloud-shape path:first-child{fill:#a7bce6;stroke:#677eaf}
 html[data-theme=night] #kidView #mmView .td-board-sky-front .td-cloud-shape{opacity:.5}
-@keyframes tdCloudBank{to{transform:translateX(15%) translateY(-5%)}}
+@keyframes tdCloudBank{from{transform:translateX(-8%) translateY(1%)}to{transform:translateX(32%) translateY(-5%)}}
+@keyframes tdCloudQuiet{from{transform:translateX(-4%)}to{transform:translateX(8%)}}
+#kidView > .td-global-sky{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#kidView > .td-global-sky[hidden],html[data-fxoff="1"] #kidView > .td-global-sky{display:none!important}
+#kidView.td-sky-global-active{isolation:isolate}
+#kidView > .td-global-sky.td-board-sky-back{z-index:0}
+#kidView > .td-global-sky.td-board-sky-front{z-index:16}
+#kidView > .td-global-sky .td-cloud-shape{position:absolute;pointer-events:none;width:clamp(118px,17vw,233px);height:auto;filter:none;animation:tdCloudBank 23s ease-in-out infinite alternate}
+#kidView > .td-global-sky .td-cloud-shape path:first-child{fill:#e8f5ff;stroke:#6f88b5;stroke-width:4;stroke-linejoin:round}
+#kidView > .td-global-sky .td-cloud-shape path+path{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round}
+#kidView > .td-global-sky.td-board-sky-back .td-cloud-shape{top:20%;left:-3%;opacity:.77}
+#kidView > .td-global-sky.td-board-sky-front .td-cloud-shape{right:-6%;bottom:6%;width:clamp(110px,15vw,195px);opacity:.46;animation-direction:alternate-reverse}
+#kidView.td-sky-global-active .kv-card{position:relative;z-index:1}
+html.tab-hidden #kidView .td-global-sky .td-cloud-shape{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){#kidView > .td-global-sky .td-cloud-shape{animation-name:tdCloudQuiet;animation-duration:28s}}
 html.tab-hidden #kidView #mmView :is(.td-cloud-shape,.td-sky-particles i){animation-play-state:paused!important}
-@media(prefers-reduced-motion:reduce){#kidView #mmView .td-cloud-shape{animation:none!important}#kidView #mmView .td-sky-particles i{display:none!important}}
+@media(prefers-reduced-motion:reduce){#kidView #mmView .td-cloud-shape{animation-name:tdCloudQuiet!important;animation-duration:28s!important}#kidView #mmView .td-sky-particles i{display:none!important}}
 #kidView #mmView .mm:not(.mm-ex)>:is(.mm-trim,.mm-banner,.mm-grid,.td-mm-overnight-grid,.mm-free,.mm-ruler){position:relative;z-index:1}
 html.tab-hidden #kidView #mmView .td-board-sky i{animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){#kidView #mmView .td-board-sky i{display:none!important}}
@@ -1413,12 +1432,20 @@ function tdPetStageCss(){
 #kidView .td-stage-card[data-spot="center"]{visibility:visible;z-index:3;opacity:1;transform:translateX(-50%) scale(1)}
 #kidView .td-stage-card[data-spot="prev"]{visibility:visible;z-index:2;opacity:.83;transform:translateX(-70%) rotateY(18deg) rotate(-8deg) scale(.71)}
 #kidView .td-stage-card[data-spot="next"]{visibility:visible;z-index:2;opacity:.83;transform:translateX(-30%) rotateY(-18deg) rotate(8deg) scale(.71)}
+#kidView .mm-ex .ex-done{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#kidView .mm-ex .td-pet-stage{flex:0 0 auto;min-width:0}
+#kidView .td-stage-deck{flex:1 0 auto;align-items:center;justify-items:center;min-height:0;padding:.21em 0 .24em}
+#kidView .td-stage-deck .td-stage-card{position:relative;left:auto;grid-area:1/1;width:94%;transform:scale(.71)}
+#kidView .td-stage-deck .td-stage-card[data-spot="center"]{transform:scale(1)}
+#kidView .td-stage-deck .td-stage-card[data-spot="prev"]{transform:translateX(-19%) rotateY(18deg) rotate(-8deg) scale(.71)}
+#kidView .td-stage-deck .td-stage-card[data-spot="next"]{transform:translateX(19%) rotateY(-18deg) rotate(8deg) scale(.71)}
+#kidView .td-stage-deck .td-stage-bookmark-paper{padding:.58em .42em 1.04em;clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - .39em),0 100%);min-height:0}
 #kidView .td-stage-icon,#kidView .td-stage-card b{display:block}
 #kidView .td-stage-card b{font-weight:850;overflow-wrap:anywhere;font-size:1.05em}
-#kidView .td-stage-card small{display:none;color:#314e5b;font-size:.85em}
-#kidView .td-stage-card[data-spot="center"] small{display:block}
-#kidView .td-stage-card .td-stage-why{display:none}
-#kidView .td-stage-card[data-spot="center"] .td-stage-why{display:block;font-size:.82em;line-height:1.21;margin:.26em .1em 0;padding-top:.24em;border-top:1px solid var(--td-card-ink);color:#203c52;font-weight:650}
+#kidView .td-stage-card small{display:block;visibility:hidden;color:#314e5b;font-size:.85em}
+#kidView .td-stage-card[data-spot="center"] small{visibility:visible}
+#kidView .td-stage-card .td-stage-why{display:block;visibility:hidden;font-size:.82em;line-height:1.21;margin:.26em .1em 0;padding-top:.24em;border-top:1px solid var(--td-card-ink);color:#203c52;font-weight:650}
+#kidView .td-stage-card[data-spot="center"] .td-stage-why{visibility:visible}
 #kidView .td-stage-foot{position:relative;z-index:3;display:flex;flex-direction:column;flex:1.38 0 10.8em;min-height:10.8em;padding:1.68em .26em .16em;background:repeating-linear-gradient(0deg,#e2bd90 0,#e7c79d .51em,#c9a479 .56em,#ead0aa .59em,#ead0aa 1.07em,#d4af87 1.11em);border:1px solid #aa7447;border-radius:.5em;box-shadow:inset 0 .15em .34em #744f3659}
 #kidView .td-library-floor{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:.07em .55em}
 #kidView .td-library-table{position:relative;isolation:isolate;min-width:0;min-height:0}
