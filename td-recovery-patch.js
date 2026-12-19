@@ -1236,6 +1236,17 @@ html[data-theme] #kidView .mm-ex .ex-subj,html[data-theme] #kidView .mm-ex .ex-s
 #kidView .mm-ex .ex-tl .td-lamp-on:nth-child(2) .ex-lamp::after{content:"";position:absolute;inset:auto 13% 9%;height:34%;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2034%2016%22%3E%3Cellipse%20cx%3D%226%22%20cy%3D%2211%22%20rx%3D%223%22%20ry%3D%221.5%22%20fill%3D%22%23fb8a91%22%2F%3E%3Cellipse%20cx%3D%2228%22%20cy%3D%2211%22%20rx%3D%223%22%20ry%3D%221.5%22%20fill%3D%22%23fb8a91%22%2F%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%227%22%20rx%3D%222.6%22%20ry%3D%224.1%22%20fill%3D%22%23443153%22%2F%3E%3Cellipse%20cx%3D%2224%22%20cy%3D%227%22%20rx%3D%222.6%22%20ry%3D%224.1%22%20fill%3D%22%23443153%22%2F%3E%3Ccircle%20cx%3D%229%22%20cy%3D%225.7%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2223%22%20cy%3D%225.7%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M14%2011q3%204%206%200%22%20fill%3D%22none%22%20stroke%3D%22%23443153%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;pointer-events:none}
 #kidView .mm-ex .ex-tl .td-lamp-on:nth-child(2) .ex-lw{transform:translateY(-.24em)}
 #kidView .mm-ex .ex-tl > * .ex-words{padding-inline:.2em}
+
+#kidView .mm.mm-ex>.mm-banner{
+ --td-banner-ink:#203455;--td-banner-base:linear-gradient(112deg,#e5f2ff 0%,#ece7fb 57%,#fff2cf 100%);
+ --td-banner-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22136%22%20height%3D%2260%22%20viewBox%3D%220%200%20136%2060%22%3E%3Cg%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M21%206v16m-7-12%2014%208m0-8-14%208M108%2036v14m-6-10%2012%206m0-6-12%206%22%20stroke%3D%22%237ea6cf%22%20stroke-opacity%3D%22.33%22%20stroke-width%3D%221.3%22%2F%3E%3Cpath%20d%3D%22M58%2033l2.5%204.5L65%2040l-4.5%202.5L58%2047l-2.5-4.5L51%2040l4.5-2.5zM130%207l1.6%203.2%203.4%201.6-3.4%201.6-1.6%203.2-1.6-3.2L125%2012l3.4-1.8z%22%20fill%3D%22%23a493d3%22%20fill-opacity%3D%22.25%22%2F%3E%3Ccircle%20cx%3D%2238%22%20cy%3D%2252%22%20r%3D%222%22%20fill%3D%22%23b4abd6%22%20fill-opacity%3D%22.4%22%2F%3E%3Ccircle%20cx%3D%2287%22%20cy%3D%2214%22%20r%3D%222%22%20fill%3D%22%23d6b469%22%20fill-opacity%3D%22.4%22%2F%3E%3Ccircle%20cx%3D%228%22%20cy%3D%2240%22%20r%3D%221.6%22%20fill%3D%22%237ea6cf%22%20fill-opacity%3D%22.34%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+ background:var(--td-banner-art) repeat,var(--td-banner-base) !important;background-size:136px 60px,100% 100%!important;
+ color:var(--td-banner-ink)!important;border-bottom:1px solid #b4c8e0;box-shadow:inset 0 1px 0 #fff,0 .16em .3em #5877a02c;
+}
+html[data-theme=night] #kidView .mm.mm-ex>.mm-banner{--td-banner-ink:#f0f5ff;--td-banner-base:linear-gradient(112deg,#28365a,#38334d 60%,#3b3e51);border-color:#526182;box-shadow:inset 0 1px 0 #ffffff24,0 .16em .3em #0005}
+#kidView .mm.mm-ex>.mm-banner :is(.mm-hello,.mm-date,.mm-back){color:var(--td-banner-ink)!important;text-shadow:none}
+#kidView .mm.mm-ex>.mm-banner .td-school-clock{background:#ffffffd9;color:#223a58;border-color:#afc1db}
+#kidView .mm.mm-ex>.mm-banner .mm-back:focus-visible{outline:2px solid var(--td-banner-ink);outline-offset:2px}
 #kidView .mm-ex .ex-tl{box-shadow:inset 0 .2em .6em #090f26aa,0 .17em 0 #ffffffa1}
 #kidView .mm-ex .ex-dlist li{box-shadow:0 .13em 0 #448d7344,inset 0 .06em 0 #fff}
 #mmView .mm-ex .td-ac-launch{box-shadow:0 .13em 0 #694eb094}
