@@ -1692,6 +1692,7 @@ function tdPetStageTools(){
     if(panel){
       for(const el of panel.querySelectorAll(':scope > .td-stage-controls, :scope > .td-pet-stage'))el.remove();
       const oldList=panel.querySelector('.ex-dlist');if(oldList)oldList.hidden=false;
+      panel.removeAttribute('data-td-all-choices');
     }
     panel=next;stage=null;cards=[];options=[];
     if(!next)return;
@@ -1721,6 +1722,9 @@ function tdPetStageTools(){
     function view(){
       toggle.setAttribute('aria-expanded',String(all));toggle.textContent=all?'Back to stage':'All choices';
       controls.querySelector('.td-stage-count').hidden=all;stage.hidden=all;list.hidden=!all;list.classList.toggle('td-stage-list-open',all);
+      panel.toggleAttribute('data-td-all-choices',all);
+      if(all){list.tabIndex=0;list.setAttribute('aria-label','All early-finisher choices');list.scrollTop=0;}
+      else list.removeAttribute('tabindex');
       if(all){stop();release();}else show(index,true);
     }
     toggle.addEventListener('click',()=>{all=!all;view();});
@@ -1738,6 +1742,23 @@ function tdPetStageCss(){
   return `
 .hp-pet.td-on-pet-stage,#husky.td-on-pet-stage{visibility:hidden!important}
 #kidView .mm-ex .ex-done [hidden]{display:none!important}
+#kidView .mm-ex .ex-done[data-td-all-choices]{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#kidView .mm-ex .ex-done[data-td-all-choices]>:is(h2,.td-stage-controls){flex:0 0 auto}
+#kidView .mm-ex .ex-done .ex-dlist.td-stage-list-open{
+  display:flex!important;flex-direction:column;align-items:stretch;justify-content:flex-start;flex:1 1 0;
+  box-sizing:border-box;min-height:0!important;height:auto!important;max-height:none!important;gap:.39em;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  margin:0;padding:.1em .23em .37em .06em;list-style:none;text-align:left;
+}
+#kidView .mm-ex .ex-done .ex-dlist.td-stage-list-open>li{
+  flex:0 0 auto!important;display:grid!important;grid-template-columns:1.25em minmax(0,1fr);
+  align-items:start;height:auto!important;min-height:max-content!important;max-height:none!important;overflow:visible!important;
+  box-sizing:border-box;gap:.44em;padding:.42em .48em!important;line-height:1.18;
+}
+#kidView .mm-ex .ex-done .td-stage-list-open>li>.ex-ico{align-self:start;line-height:1.1;margin-top:.06em}
+#kidView .mm-ex .ex-done .td-stage-list-open>li>div{display:grid;align-content:start;min-width:0;gap:.11em;max-height:none!important;overflow:visible!important}
+#kidView .mm-ex .ex-done .td-stage-list-open :is(b,small,.td-stage-why){display:block;position:static;white-space:normal;line-height:1.18;max-height:none;overflow:visible;overflow-wrap:break-word;text-overflow:clip;-webkit-line-clamp:unset;visibility:visible}
+#kidView .mm-ex .ex-done .td-stage-list-open .td-stage-why{margin:0;color:#4e5770;font-size:.77em}
 #kidView .td-stage-controls{display:flex;justify-content:space-between;gap:.3em;align-items:center;color:#344e65;font:700 .75em/1.12 system-ui}
 #kidView .td-stage-controls button{font:inherit;color:#264d5f;background:transparent;border:0;padding:.15em .28em;text-decoration:underline;cursor:pointer}
 #kidView .td-stage-controls button:focus-visible{outline:2px solid #527f97}
