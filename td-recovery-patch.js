@@ -473,7 +473,7 @@ function tdExitPosterTools(){
     const finish=()=>{
       if(state.get(details)!==current)return;
       details.open=target;paper.style.removeProperty('overflow');
-      if(typeof exFit==='function')try{exFit();}catch(_){}
+      if(!details.closest('.td-ex-compact')&&typeof exFit==='function')try{exFit();}catch(_){}
     };
     if(window.matchMedia('(prefers-reduced-motion: reduce)').matches||typeof paper.animate!=='function'){finish();return;}
     details.open=true;
@@ -488,7 +488,7 @@ function tdExitPosterTools(){
   function sync(subs,t,want){
     const reading=[...subs.children].find(s=>s.querySelector('[data-mm-go="reading"]'));
     const box=reading?.querySelector('.ex-tkt');if(!box)return;
-    let d=box.querySelector(':scope > .td-ex-poster');
+    let d=reading.querySelector('.td-ex-poster');
     const scheduled=typeof CAL==='undefined'?null:CAL[t.k];
     const guideDay=t.k==='2027-01-05'&&(!scheduled||scheduled.kind!=='closed');
     if(!guideDay){if(d)d.remove();return;}
@@ -631,12 +631,12 @@ function tdClassroomTools(){
       const bench=(k==='reading'||k==='writing')&&story?story.words:[], names=new Set(bench.map(x=>x[1].toLowerCase()));
       const units=(vocabCache[k]||[]).filter(x=>!names.has(x[0].toLowerCase())).map(([word,def])=>({word,def,kind:'unit'}));
       const words=units.concat(bench.map(([title,word,def])=>({word,def,kind:'bench',title})));
-      let panel=host.querySelector(':scope > .td-ex-vocab');
+      let panel=card.querySelector('.td-ex-vocab');
       if(!panel){
         panel=el('details',null,'td-ex-vocab');panel.dataset.subject=k;
         const summary=el('summary','Vocabulary','td-ex-vocab-toggle');summary.append(el('small',null,'td-ex-vocab-count'));
         const area=el('div',null,'kv-vocab td-ex-vocab-words');panel.append(summary,area);host.append(panel);
-        panel.addEventListener('toggle',()=>{if(typeof exFit==='function')try{exFit();}catch(_){}});
+        panel.addEventListener('toggle',()=>{if(!panel.closest('.td-ex-compact')&&typeof exFit==='function')try{exFit();}catch(_){}});
         area.addEventListener('click',ev=>{
           const row=ev.target.closest?.('[data-vocab-pos]');
           if(!row||!area.contains(row))return;
@@ -756,6 +756,35 @@ function tdClassroomTools(){
     if(cap.textContent!==text)cap.textContent=text;
     control.dataset.preview=String(selected!==null);
   }
+  const compactResources=new WeakMap();
+  function syncCompactResources(subs,want){
+    for(const card of subs.querySelectorAll(':scope > .ex-subj')){
+      const key=card.querySelector('[data-mm-go]')?.dataset.mmGo;
+      if(!key)continue;
+      const compact=!want||key!==want;
+      let pack=compactResources.get(card);
+      card.classList.toggle('td-ex-compact',compact);
+      if(!compact){
+        if(pack){
+          for(const [node,slot] of pack.moved){if(node.isConnected&&slot.isConnected)slot.replaceWith(node);else slot.remove();}
+          pack.wrap.remove();compactResources.delete(card);
+        }
+        continue;
+      }
+      if(!pack){
+        const wrap=document.createElement('details');wrap.className='td-ex-more';
+        const label=document.createElement('summary');label.textContent='More for this subject';
+        const body=document.createElement('div');body.className='td-ex-more-content';
+        wrap.append(label,body);card.append(wrap);pack={wrap,body,moved:new Map()};
+        compactResources.set(card,pack);
+      }
+      const nodes=card.querySelectorAll(':scope > .ex-tkt > .td-ex-poster, :scope > .ex-tkt > .td-ex-vocab, :scope > .ex-turn, :scope > .ex-ixlrow, :scope > .kv-timer, :scope > .ex-charts');
+      for(const node of nodes){
+        if(pack.moved.has(node))continue;
+        const slot=document.createComment('subject resource');node.before(slot);pack.body.append(node);pack.moved.set(node,slot);
+      }
+    }
+  }
   function tick(){
     const root=document.querySelector('#kidView:not([hidden])');
     if(document.hidden){signalStart=null;jarMotion.sync(null);return;}
@@ -791,6 +820,7 @@ function tdClassroomTools(){
       exitVocabulary(root,subs,want,t);
       exitTimeControl(subs,t);
       syncWatermarks(subs);
+      syncCompactResources(subs,want);
       if(subs.dataset.tdFocus!==want){
         subs.dataset.tdFocus=want;subs.classList.toggle('td-focus',!!want);
         for(const sec of subs.children){
@@ -1002,6 +1032,14 @@ html.tab-hidden #kidView .ex-tl .ex-lamp.ex-arrow,html.tab-hidden #kidView .ex-t
 #kidView .ex-subs.td-focus>.td-focus-big>*{font-size:1.3em}
 #kidView .ex-subs.td-focus>:not(.td-focus-big){grid-column:2;overflow:hidden}
 #kidView .ex-subs.td-focus>:not(.td-focus-big)>*{font-size:.8em}
+#kidView .ex-subs>.ex-subj.td-ex-compact{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;overflow-anchor:none}
+#kidView .ex-subj.td-ex-compact>:is(.mm-th,.ex-lt,.ex-tkt,.td-ex-more){flex:0 0 auto;min-width:0}
+#kidView .td-ex-more>summary{cursor:pointer;box-sizing:border-box;display:list-item;padding:.28em .52em;background:#e9eefb;border:1px solid #b7c5e3;color:#293c69;border-radius:.44em;font-weight:800}
+#kidView .td-ex-more[open]>summary{background:#eee9fb;border-color:#aa9bd1}
+#kidView .td-ex-more>summary:focus-visible{outline:2px solid #634f99;outline-offset:2px}
+#kidView .td-ex-more:not([open])>.td-ex-more-content{display:none}
+#kidView .td-ex-more-content{display:grid;gap:.23em;padding:.24em .1em 0;min-width:0}
+#kidView .td-ex-more-content>.td-ex-vocab{font-size:inherit;margin:0}
 #kidView .ex-subs.td-focus>.td-focus-big .mm-th>b::after{content:'NOW';display:inline-block;margin-inline-start:.5em;padding:.1em .5em;border-radius:99px;background:#e11d48;color:#fff;font-size:.62em;letter-spacing:.06em;vertical-align:middle}
 @media (max-width:700px) and (orientation:portrait){#kidView .ex-subs.td-focus>.ex-subj>*{font-size:1em}}
 `;
