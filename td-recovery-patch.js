@@ -1989,7 +1989,7 @@ function tdTeacherManualCss(){return `
 .tm-box .td-manual-nav select{width:100%;min-width:0;max-width:100%;height:2rem;color:inherit;background:var(--card,#fff);padding-inline:.32rem;font-size:.88rem;box-sizing:border-box;border-radius:.38rem;text-overflow:ellipsis}
 .tm-box .td-manual-learning{height:4.4rem;min-height:4.4rem;max-height:4.4rem;overflow:auto;overscroll-behavior:contain;min-width:0;scrollbar-gutter:stable}
 .res-grid [data-td-resource-unit][hidden]{display:none!important}
-#td-enhancement-guides .td-guide-list{height:7.4rem;overflow:auto;min-width:0;scrollbar-gutter:stable;overscroll-behavior:contain}
+#td-enhancement-guides .td-guide-list{height:auto;overflow:visible;min-width:0}
 @media(max-width:360px){.tm-box .td-manual-head .td-manual-nav{grid-template-columns:1.8rem minmax(0,1fr) 1.8rem max-content;gap:.2rem}.tm-box .td-manual-nav button{min-width:1.8rem}.tm-box .td-manual-nav [data-td-manual-current]{font-size:.72rem;padding-inline:.2rem}}
 
 /* Keep the panels inside their column even when the browser only has half the board. */
@@ -2391,7 +2391,7 @@ function tdResourceBook(){
 .td-resource-book .td-book-tab:nth-child(2){background:#e4d8f7}.td-resource-book .td-book-tab:nth-child(3){background:#e4e9bf}.td-resource-book .td-book-tab:nth-child(4){background:#f2d4da}.td-resource-book .td-book-tab:nth-child(5){background:#d4e7ef}.td-resource-book .td-book-tab:nth-child(6){background:#f5e3ba}
 .td-resource-book .td-book-tab[aria-selected=true]{background:#fff1d7;color:#321f23;border-color:#8e5b46;box-shadow:inset 0 2px #fff8e9;transform:translateY(1px)}
 .td-resource-book .td-book-tab:focus-visible{outline:2px solid #5c37a6;outline-offset:1px}
-.td-resource-book .td-book-panel{order:2;display:block!important;margin:0 0 .5rem!important;padding:.68rem .8rem .84rem!important;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;height:clamp(15rem,43vh,30rem);border:1px solid #986044;border-radius:.38rem 1rem .62rem .62rem;background:#fff1d7;color:#332333;box-shadow:inset 0 -4px #ead1ae,inset 0 -7px #fff1d7,0 3px #895745,0 5px #67423d}
+.td-resource-book .td-book-panel{order:2;display:block!important;margin:0 0 .5rem!important;padding:.68rem .8rem .84rem!important;overflow:visible;min-height:clamp(15rem,43vh,30rem);height:auto;border:1px solid #986044;border-radius:.38rem 1rem .62rem .62rem;background:#fff1d7;color:#332333;box-shadow:inset 0 -4px #ead1ae,inset 0 -7px #fff1d7,0 3px #895745,0 5px #67423d}
 .td-resource-book .td-book-panel[hidden]{display:none!important}
 .td-resource-book .td-book-panel.td-book-pair{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:.85rem;background:linear-gradient(90deg,#fff4dd 0%,#fcebd2 48.8%,#d6ad89 49.8%,#e3bd94 50.2%,#fff1d7 51.25%,#fff5de 100%)}
 .td-resource-book .td-book-panel.td-book-pair[hidden]{display:none!important}
@@ -2411,6 +2411,47 @@ function tdResourceBook(){
   });
   mo.observe(document.body,{childList:true,subtree:true});
   mount();
+}
+
+// Local PowerPoint fallback for decks that do not ship an embedded cover image.
+// The bundled renderer runs in a short-lived worker with network disabled.
+function tdFirstSlidePreview(){
+  let source;
+  async function workerUrl(){
+    if(!source){
+      source=(async()=>{
+        if(!globalThis.DecompressionStream||!globalThis.Worker)throw Error('First-slide renderer unavailable in this browser');
+        const r=await fetch(new URL('first-slide-worker.js.gz?v=1',location.href));
+        if(!r.ok)throw Error('First-slide renderer failed to load');
+        const b=await r.arrayBuffer(), bytes=new Uint8Array(b);
+        const code=bytes[0]===31&&bytes[1]===139?
+          await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).blob():new Blob([b]);
+        return URL.createObjectURL(code.slice(0,code.size,'application/javascript'));
+      })().catch(e=>{source=null;throw e;});
+    }
+    return source;
+  }
+  async function render(file){
+    if(!file||file.size>60*1024*1024)return null;
+    const url=await workerUrl(), bytes=await file.arrayBuffer();
+    const svg=await new Promise((ok,no)=>{
+      const w=new Worker(url);
+      const timer=setTimeout(()=>finish(no,Error('First-slide rendering timed out')),12000);
+      function finish(fn,value){clearTimeout(timer);w.terminate();fn(value);}
+      w.onmessage=e=>e.data?.svg?finish(ok,e.data.svg):finish(no,Error(e.data?.error||'First-slide preview failed'));
+      w.onerror=()=>finish(no,Error('First-slide worker failed'));
+      w.postMessage(bytes,[bytes]);
+    });
+    const svgUrl=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+    try{
+      const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=svgUrl;});
+      const cv=document.createElement('canvas'), ratio=Math.min(1,680/Math.max(img.naturalWidth,img.naturalHeight));
+      cv.width=Math.max(1,Math.round(img.naturalWidth*ratio));cv.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+      const ctx=cv.getContext('2d',{alpha:false});ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);ctx.drawImage(img,0,0,cv.width,cv.height);
+      return await new Promise(ok=>cv.toBlob(ok,'image/png'));
+    }finally{URL.revokeObjectURL(svgUrl);}
+  }
+  return {render};
 }
 
 function patchPage(html){
@@ -2462,6 +2503,16 @@ function patchPage(html){
   // Each resource form inherits the single browser-only unit picker in its Teacher Manual.
   for(const name of ['anchors.js','unitvideos.js','supmats.js','slides.js','vocab.js'])optional(name,s=>
     s.replaceAll('<div class="ac-unit"><b>${esc(acUnitName(subj, u))}</b>','<div class="ac-unit" data-td-resource-unit="${esc(u)}"><b>${esc(acUnitName(subj, u))}</b>').replaceAll('Pick the unit, then','Use the Teacher Manual unit picker, then'));
+  optional('previews.js',s=>{
+    s=s.replace("    const ico = (btn.textContent.trim().match(/^\\S+/) || ['📄'])[0];","    const ico = it.pre==='ss-' ? 'Open slideshow' : (btn.textContent.trim().match(/^\\S+/) || ['📄'])[0];");
+    s=s.replace("    const k = chip.dataset.pvKey;\n    if (pvUrls", "    if(chip.closest('[hidden]'))return;\n    const k = chip.dataset.pvKey;\n    if (pvUrls");
+    s=s.replace('const chip = pvQ.shift(); if (!chip.isConnected) continue;', "const chip = pvQ.shift(); if (!chip.isConnected||chip.closest('[hidden]')) continue;");
+    s=s.replace("const kept = await inboxGet('pv-' + k)", "const kept = await inboxGet('pv-' + k)");
+    s=s.replace("  const pic = isImg ? await pvShrink", "  let pic = isImg ? await pvShrink");
+    s=s.replace("await pvZipPic(f) :", "await pvZipPic(f).catch(()=>null) :");
+    s=s.replace("  if (!pic) return null;\n  await inboxPut('pv-' + k, pic)", "  if (!pic && pre==='ss-' && /\\.(pptx|ppsx|potx)$/i.test(n) && typeof tdFirstSlide!=='undefined' && !tdLiteBoard) pic=await tdFirstSlide.render(f).catch(()=>null);\n  if (!pic) return null;\n  await inboxPut('pv-' + k, pic)");
+    return s;
+  });
   if(lite){
     for(const script of ['husky.js','roampets.js','buddy.js'])optional(script,()=>';');
     optional('ambience.js',s=>s
@@ -2659,6 +2710,7 @@ document.addEventListener('keydown',e=>{
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdInstallEnhancementGuides.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>tdManualNav.install();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdResourceBook.toString()+')();</'+'script></body>');
+  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>const tdFirstSlide=('+tdFirstSlidePreview.toString()+')();(()=>{if(typeof pvDecorate!=="function")return;let pending;const queue=()=>{if(!pending)pending=setTimeout(()=>{pending=null;pvDecorate();},60);}; if(typeof pvNone!=="undefined"){for(const k of pvNone)if(k.startsWith("ss-"))pvNone.delete(k);}document.addEventListener("td:manual-unit",queue);document.addEventListener("click",e=>{if(e.target.closest?.("[data-td-book-tab],#readingCard,#mathCard,#vaCard"))queue();});queue();})();</'+'script></body>');
   return html;
 }
 // Runs only inside the unlocked Teacher Desk view. Does not send or publish drafts.
