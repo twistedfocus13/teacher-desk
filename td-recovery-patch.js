@@ -5239,7 +5239,7 @@ function tdVocabularyVisualReview(){
   async function slideUrl(entry){
     if(slideUrls.has(entry[0]))return slideUrls.get(entry[0]);
     const m=entry[4];if(!safeSlide(m)||typeof tdMediaFiles==='undefined')return '';
-    const visible=['reading','writing','math'].flatMap(tdMediaFiles.batchSources).find(x=>x.id===m.id);
+    const visible=['reading','writing','math','va'].flatMap(tdMediaFiles.batchSources).find(x=>x.id===m.id);
     if(!visible||String(visible.key||'').slice(0,250)!==m.version)return '';
     const z=await vocabSlideZip(m.id), raw=z&&await z.read(m.media,9500000);if(!raw)return '';
     const ext=m.media.split('.').pop().toLowerCase(),type='/'+(ext==='jpg'?'jpeg':ext);
