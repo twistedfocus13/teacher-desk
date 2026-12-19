@@ -1540,6 +1540,11 @@ function tdUnitVideoTools() {
     return {files,read};
   }
   const pause=()=>new Promise(ok=>setTimeout(ok,0));
+  function timed(work,ms,cancel){
+    let timer;
+    const alarm=new Promise((_,fail)=>{timer=setTimeout(()=>{fail(Error('Scan timed out'));cancel?.();},ms);});
+    return Promise.race([work,alarm]).finally(()=>clearTimeout(timer));
+  }
   function xml(t){return new DOMParser().parseFromString(t,'application/xml');}
   async function office(file) {
     const z=await zip(file), out=[], found=new Set();
@@ -1575,9 +1580,10 @@ function tdUnitVideoTools() {
     return out;
   }
   async function pdf(file,getPdf) {
-    const lib=await getPdf(), task=lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false});
+    const lib=await timed(getPdf(),6500), task=lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false});
     const out=[], seen=new Set();
     try{
+      await timed((async()=>{
       const d=await task.promise;
       for(let page=1;page<=Math.min(d.numPages,500);page++){
         const p=await d.getPage(page);
@@ -1594,7 +1600,8 @@ function tdUnitVideoTools() {
         p.cleanup();
         if(page%8===0)await pause();
       }
-    } finally {await task.destroy().catch(()=>{});}
+      })(),9000);
+    } finally {task.destroy().catch(()=>{});}
     return out;
   }
   const specs={reading:['reading'],writing:['writing'],math:['math'],va:['va']};
@@ -1627,10 +1634,10 @@ function tdUnitVideoTools() {
     return out;
   }
   async function blobFor(s) {
-    let b=await inboxGet(s.id).catch(()=>null);
+    let b=await timed(inboxGet(s.id),5000).catch(()=>null);
     if(!b&&window.cloudFile){
-      b=await window.cloudFile.get(s.id).catch(()=>null);
-      if(b)await inboxPut(s.id,b).catch(()=>{});
+      b=await timed(window.cloudFile.get(s.id),8500).catch(()=>null);
+      if(b)await timed(inboxPut(s.id,b),3500).catch(()=>{});
     }
     return b;
   }
@@ -1642,7 +1649,7 @@ function tdUnitVideoTools() {
     if(!/^(pptx|ppsx|potx|docx|pdf|txt)$/.test(s.ext||''))return {videos:[],unsupported:true};
     const storeId='td-video-index-v1:'+s.id;
     try{
-      const old=await inboxGet(storeId);
+      const old=await timed(inboxGet(storeId),3000);
       if(old){const j=JSON.parse(await old.text());if(j.key===s.key&&Array.isArray(j.videos))return {videos:j.videos};}
     }catch(_){}
     const b=await blobFor(s);
@@ -1655,7 +1662,7 @@ function tdUnitVideoTools() {
       if(b.size>2e6)return {videos,unsupported:true};
       videos=fromText(await b.text()).map(x=>videoLink(x)).filter(Boolean);
     } else videos=await office(b);
-    await inboxPut(storeId,new Blob([JSON.stringify({key:s.key,videos})],{type:'application/json'})).catch(()=>{});
+    await timed(inboxPut(storeId,new Blob([JSON.stringify({key:s.key,videos})],{type:'application/json'})),2500).catch(()=>{});
     return {videos};
   }
   function el(tag,text,cls){
@@ -1692,7 +1699,9 @@ function tdUnitVideoTools() {
     };
     return a;
   }
-  function draw(sec,subj,sources,checking) {
+  function draw(sec,subj,sources) {
+    const remaining=sources.filter(s=>!cache.has(s.key)).length;
+    const checking=remaining>0;
     const kept=new Map(), wanted=new Map();
     for(const x of data.unitVideos||[]){
       if(x.subj!==subj||!x.url)continue;
@@ -1706,7 +1715,7 @@ function tdUnitVideoTools() {
     for(const v of noteRows(subj))add(v,{title:v.title});
     const not= sources.some(s=>cache.get(s.key)?.unsupported);
     const fail=sources.some(s=>cache.get(s.key)?.failed);
-    const sig=JSON.stringify([[...wanted].map(([key,[v,s]])=>[key,v.url,v.page,s.title]),checking,not,fail]);
+    const sig=JSON.stringify([[...wanted].map(([key,[v,s]])=>[key,v.url,v.page,s.title]),remaining,not,fail]);
     const manualCount=sec.querySelectorAll('[data-uv-play]').length;
     const counter=sec.querySelector('summary .muted');
     if(counter&&counter.textContent!=='('+(manualCount+wanted.size)+')')counter.textContent='('+(manualCount+wanted.size)+')';
@@ -1715,7 +1724,7 @@ function tdUnitVideoTools() {
     if(!host){host=el('section',null,'td-unit-video-auto');sec.append(host);}
     sessions.set(host,sig);
     const h=el('p',wanted.size?'From slideshows & unit plans ('+wanted.size+')':'From slideshows & unit plans','td-unit-video-head');
-    const status=el('p',checking?'Checking the unit resources…': wanted.size?'Updates when you add or remove a source.':'No additional videos found in the sources I could read.','muted');
+    const status=el('p',checking?'Checking unit resources ('+(sources.length-remaining)+' of '+sources.length+')…': wanted.size?'Updates when you add or remove a source.':'No additional videos found in the sources I could read.','muted');
     status.setAttribute('role','status');host.replaceChildren(h,status);
     const units=new Map();
     for(const [v,s] of wanted.values()){
@@ -1750,12 +1759,12 @@ function tdUnitVideoTools() {
         const sources=sourceList(subj);
         const cur=sec.querySelector('select[name=unit]')?.value;
         sources.sort((a,b)=>Number(b.unit===cur)-Number(a.unit===cur));
-        draw(sec,subj,sources,sources.some(s=>!cache.has(s.key)));
+        draw(sec,subj,sources);
         for(const s of sources){
           if(!sec.isConnected||!sec.open||!sec.getClientRects().length||document.hidden)break;
           if(!cache.has(s.key)){
             try{cache.set(s.key,await scan(s));}catch(_){cache.set(s.key,{videos:[],failed:true});}
-            if(sec.isConnected)draw(sec,subj,sources,sources.some(q=>!cache.has(q.key)));
+            if(sec.isConnected)draw(sec,subj,sources);
           }
         }
       }
