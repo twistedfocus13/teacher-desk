@@ -291,6 +291,7 @@
   .pld { border:1px solid var(--line); border-radius:12px; padding:8px 12px; } .pld.today { border:2px solid #f59e0b; background:#fffbeb; }
   .pld h3 { margin:0 0 6px; font-size:1rem; display:flex; gap:8px; align-items:baseline; } .pld h3 small { color:var(--mut); font-weight:500; margin-left:auto; }
   .pld .tag { background:#f59e0b; color:#fff; border-radius:999px; padding:0 8px; font-size:.75rem; }
+  .pl-print-group { margin:.75rem 0 .3rem; font-size:.85rem; color:var(--ink); }
   .pll { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
   .pbtn.tqbtn { background:#e11d48; white-space:nowrap; }
   .pbtn.tqmake { background:#fff; color:#be123c; border:2px dashed #e11d48; white-space:nowrap; text-decoration:none; display:inline-block; }
@@ -505,7 +506,12 @@ function seenMark(list) {
 // changes NEW + highlighted on every visit until the end of `until`, even after they were seen.
 const chgHot = c => !!(typeof D !== 'undefined' && D && D.hot || []).length && D.hot.some(h => ymd(new Date()) <= h.until && String(c.what).includes(h.t));
 const chgNew = c => seenNow.has(chgId(c)) || chgHot(c);
-const chgText = c => chgNew(c) ? c.what : c.what.replace(/\bNew:\s*/, '');
+const chgText = c => {
+  if (c.day === '2027-01-05' && /no related arts|no specials/i.test(c.what || '') &&
+      D.days?.[c.day]?.rows?.some(r => r.name === 'Town Hall Assembly'))
+    return '📣 1:05–1:50 p.m. · Town Hall Assembly for students replaces regular Related Arts. Saunders: Math Planning.';
+  return chgNew(c) ? c.what : c.what.replace(/\bNew:\s*/, '');
+};
 function changesHTML() {
   // 12-09 her ask "if the day has passed then move onto the next day": only today's and later lesson days show
   const today0 = ymd(new Date());
@@ -853,13 +859,16 @@ function requiredPrintRows(d, date) {
   }
   return orderedTeamPrintRows(rows);
 }
-const orderedTeamPrintRows = rows => rows.filter(x => x.kind === 'activity').concat(rows.filter(x => x.kind === 'ticket'));
+const teamPrintBucket = x => x.kind === 'ticket' ? 'ticket' :
+  /\b(?:small[- ]group plans?|teacher (?:prep|plans?|guides?|manual|copies)|lesson plans?|answer keys?|gallery walk pictures)\b/i.test(x.title || '') ? 'prep' : 'activity';
+const teamPrintGroups = [['activity','Student copies'],['ticket','Student copies · Exit tickets'],['prep','Teacher prep']];
+const orderedTeamPrintRows = rows => teamPrintGroups.flatMap(([kind]) => rows.filter(x => teamPrintBucket(x) === kind));
 function requiredPrintHTML(k) {
   requiredFiles = [];
   const d = D.days[k], today = k === ymd(new Date());
   const rows = requiredPrintRows(d, k);
-  const groups = [['activity','Student activities'],['ticket','Exit tickets']].map(([kind, name]) => {
-    const list = rows.filter(x => x.kind === kind);
+  const groups = teamPrintGroups.map(([kind, name]) => {
+    const list = rows.filter(x => teamPrintBucket(x) === kind);
     if (!list.length) return '';
     return '<div class="mp-group"><h3>' + name + '</h3><ul class="mp-list">' + list.map(x => {
       const f = x.file, ready = f && (f.url || f.ready);
@@ -873,8 +882,8 @@ function requiredPrintHTML(k) {
   }).join('');
   return '<section class="card must-print noprint" aria-labelledby="must-print-title"><h2 id="must-print-title">🖨️ ' + (today ? 'Print today' : 'Print for this day') +
     ' · ' + esc(nice(k, {weekday:'short', month:'short', day:'numeric'})) + '</h2>' +
-    (groups ? '<p class="muted small mp-intro">Student copies only. Open a file, then use its Print button to choose pages and number of copies.</p>' + groups :
-      '<p class="muted small mp-intro">' + (!d ? 'No plan shared for this date.' : d.closed ? 'No school: ' + esc(d.closed) : 'No required student printouts are marked in the shared plan.') + '</p>') +
+    (groups ? '<p class="muted small mp-intro">Open a file, then choose its pages and number of copies in Print. Teacher prep is separate from student handouts.</p>' + groups :
+      '<p class="muted small mp-intro">' + (!d ? 'No plan shared for this date.' : d.closed ? 'No school: ' + esc(d.closed) : 'No print items are marked in the shared plan.') + '</p>') +
     '<p role="status" class="mp-pending small" hidden></p></section>';
 }
 
@@ -895,19 +904,23 @@ function plistHTML() {
     const tag = k === today ? ' <span class="tag">Today</span>' : '';
     if (!d) return `<div class="pld"><h3>${lbl}${tag}<small>not shared</small></h3></div>`;
     if (d.closed) return `<div class="pld"><h3>${lbl}${tag}<small>🚫 ${esc(d.closed)}</small></h3></div>`;
-    const items = rows.map(x => {
+    const renderRow = x => {
       const f = x.file, ready = f && (f.url || f.ready), id = plId(k, x), ok = !!done[id];
       if (!ok) left++;
       const i = ready ? plFiles.push(f) - 1 : -1, sc = (Object.values(SUBJ).find(t => t.name === x.subject) || {}).c || 'var(--acc)';
-      const note = [x.kind === 'ticket' ? 'Exit ticket' : 'Student copy', x.pages ? 'print page ' + x.pages + ' only' : f?.page ? 'page ' + f.page + ' only' : ''].filter(Boolean).join(' · ');
+      const note = [x.kind === 'ticket' ? 'Exit ticket' : teamPrintBucket(x) === 'prep' ? 'Teacher prep' : 'Student copy', x.pages ? 'print page ' + x.pages + ' only' : f?.page ? 'page ' + f.page + ' only' : ''].filter(Boolean).join(' · ');
       return `<li class="${ok ? 'done' : ''}" style="--sc:${sc}"><input type="checkbox" data-pl-done="${esc(id)}" title="Printed"${ok ? ' checked' : ''}>
         <span><b>${esc(x.ico)} ${esc(x.title)}</b><small>${esc(x.subject)} · ${esc(note)}</small></span>
-        ${ready ? `<button type="button" class="pbtn" data-pl-open="${i}">Open to print</button>` : `<span class="np">${f ? 'File not ready yet' : 'No file linked'}</span>`}${tqBtn(x.title, x.file)}</li>`; }).join('');
-    return `<div class="pld${k === today ? ' today' : ''}"><h3>${lbl}${tag}<small>${rows.length ? rows.length + ' to print' : 'nothing to print'}</small></h3>${items ? `<ul class="pll">${items}</ul>` : ''}</div>`;
+        ${ready ? `<button type="button" class="pbtn" data-pl-open="${i}">Open to print</button>` : `<span class="np">${f ? 'File not ready yet' : 'No file linked'}</span>`}${tqBtn(x.title, x.file)}</li>`; };
+    const items = teamPrintGroups.map(([kind, name]) => {
+      const list = rows.filter(x => teamPrintBucket(x) === kind);
+      return list.length ? `<h4 class="pl-print-group">${name}</h4><ul class="pll">${list.map(renderRow).join('')}</ul>` : '';
+    }).join('');
+    return `<div class="pld${k === today ? ' today' : ''}"><h3>${lbl}${tag}<small>${rows.length ? rows.length + ' to print' : 'nothing to print'}</small></h3>${items}</div>`;
   }).join('');
   const f = k => nice(k, { month: 'short', day: 'numeric' });
   return `<div class="plw" role="dialog" aria-modal="true" aria-label="Print List"><div class="plh"><h2>🖨️ Print List</h2><button type="button" class="x" data-pl-x title="Close">✕</button></div>
-    <div class="plbody"><p class="muted small" style="margin:0">Student copies for each day, from the shared lesson plans. Tick ☐ when it's printed (this device remembers).</p>
+    <div class="plbody"><p class="muted small" style="margin:0">Student copies and teacher prep are separated by day. Tick an item after printing; this device remembers.</p>
     <div class="plnav"><button type="button" data-pl-wk="-1" title="Week before">◀</button><b>${plWeek === 0 ? 'This week' : plWeek === 1 ? 'Next week' : 'Week of'} · ${esc(f(days[0]))}–${esc(f(fri))}</b><button type="button" data-pl-wk="1" title="Week after">▶</button>
       <button type="button" data-pl-print title="Print this list">🖨 Print this list</button>
       <span class="sum">${left ? `<b>${left}</b> still to print` : '✅ nothing left to print'}</span></div>
