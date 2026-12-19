@@ -2456,6 +2456,121 @@ function tdAllSubjectMedia(video,chart){
 }
 
 // A book view over the original resource panels: no duplicate forms and no changes to Class View.
+function tdDashboardSubjectLayout(){
+  const subjects=[
+    {id:'readingCard',name:'Reading & Writing',icon:'📖',tone:'#38bdf8'},
+    {id:'mathCard',name:'Math',icon:'🧮',tone:'#fb923c'},
+    {id:'vaCard',name:'VA Studies',icon:'🏛️',tone:'#a78bfa'}
+  ];
+  const ids=subjects.map(x=>x.id);
+  const button=(label,cl)=>{
+    const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cl;
+    return b;
+  };
+  let active=ids[0], observer;
+  const card=id=>document.getElementById(id);
+  const original=id=>document.querySelector('#tiles [data-tile="'+id+'"]');
+  const opened=()=>ids.find(id=>card(id)?.classList.contains('topen'));
+  function update(){
+    const current=opened();if(current)active=current;
+    const launcher=document.getElementById('td-subject-launch');
+    if(!launcher)return;
+    launcher.setAttribute('aria-expanded',String(Boolean(current)));
+    launcher.setAttribute('aria-controls',current||active);
+  }
+  function show(id){
+    if(!ids.includes(id)||opened()===id)return;
+    original(id)?.click();
+    active=id;update();requestAnimationFrame(update);
+  }
+
+  function weekly(){
+    const w=card('weekCard'), tile=card('tileCard'), content=card('tWeek');
+    const heading=w?.querySelector(':scope > h2');
+    if(!heading||!tile||!content||w.parentElement!==tile.parentElement)return;
+    if(w.nextElementSibling!==tile)tile.before(w);
+    if(w.querySelector('#td-week-toggle'))return;
+    const title=heading.textContent.trim().replace(/[▾▸▼▶]+$/,'').trim();
+    const toggle=button(title||'🗓️ Weekly Schedule','td-week-toggle');
+    toggle.id='td-week-toggle';toggle.setAttribute('aria-controls','tWeek');
+    const caret=document.createElement('span');caret.setAttribute('aria-hidden','true');caret.textContent='▸';toggle.append(caret);
+    const set=open=>{
+      toggle.setAttribute('aria-expanded',String(open));content.hidden=!open;
+      caret.textContent=open?'▾':'▸';
+    };
+    // Use a real disclosure button; the desktop/mobile fold handlers still serve other cards.
+    w.classList.remove('m-fold','folded','m-collapsed');
+    heading.replaceChildren(toggle);set(false);
+    toggle.addEventListener('click',e=>{e.stopPropagation();set(content.hidden);});
+  }
+
+  function mount(){
+    weekly();
+    const natives=ids.map(original);
+    if(!natives.every(Boolean))return;
+    const group=natives[0].parentElement;
+    if(!group||!natives.every(b=>b.parentElement===group))return;
+    if(!document.getElementById('td-subject-launch')){
+      const launcher=button('','tile td-subject-launch');launcher.id='td-subject-launch';
+      launcher.style.setProperty('--tc','#38bdf8');
+      const icon=document.createElement('span');icon.className='ti';icon.textContent='📚';icon.setAttribute('aria-hidden','true');
+      launcher.append(icon,document.createTextNode('Subject Plans'));
+      natives[0].before(launcher);
+      launcher.addEventListener('click',()=>{const current=opened();if(current)original(current)?.click();else show(active);requestAnimationFrame(update);});
+    }
+    for(const n of natives)n.classList.add('td-native-subject-tile');
+    for(const subject of subjects){
+      const pane=card(subject.id);if(!pane||pane.querySelector(':scope > .td-subject-switch'))continue;
+      const nav=document.createElement('div');nav.className='td-subject-switch';nav.setAttribute('role','group');nav.setAttribute('aria-label','Switch subject');
+      for(const target of subjects){
+        const tab=button(target.icon+' '+target.name,'td-subject-choice');tab.dataset.subject=target.id;
+        tab.style.setProperty('--subject-tone',target.tone);
+        tab.setAttribute('aria-controls',target.id);tab.setAttribute('aria-pressed',String(subject.id===target.id));
+        tab.addEventListener('click',e=>{
+          show(target.id);
+          if(!e.detail)requestAnimationFrame(()=>card(target.id)?.querySelector('.td-subject-choice[aria-pressed=true]')?.focus({preventScroll:true}));
+        });
+        nav.append(tab);
+      }
+      const top=pane.querySelector(':scope > .rw-top');if(top)top.before(nav);else pane.prepend(nav);
+    }
+    if(!observer){
+      observer=new MutationObserver(update);
+      for(const id of ids){const pane=card(id);if(pane)observer.observe(pane,{attributes:true,attributeFilter:['class']});}
+    }
+    update();
+  }
+  const style=document.createElement('style');
+  style.textContent=`
+#tiles .td-native-subject-tile{display:none!important}
+#td-subject-launch[aria-expanded=true]{outline:2px solid color-mix(in srgb,#38bdf8 70%,var(--ink));outline-offset:-2px}
+.td-subject-switch{display:flex;flex-wrap:wrap;gap:.4rem;margin:.08rem 2.7rem .8rem 0;align-items:center}
+.td-subject-choice{border:1px solid color-mix(in srgb,var(--subject-tone) 45%,var(--line));border-radius:.65rem;color:var(--ink);background:color-mix(in srgb,var(--subject-tone) 10%,var(--card));font:inherit;font-size:.89rem;font-weight:750;padding:.52rem .75rem;min-height:2.3rem;cursor:pointer}
+.td-subject-choice[aria-pressed=true]{border-color:color-mix(in srgb,var(--subject-tone) 81%,var(--ink));background:color-mix(in srgb,var(--subject-tone) 27%,var(--card));box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--subject-tone) 78%,var(--ink))}
+.td-subject-choice:focus-visible,#td-week-toggle:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#weekCard h2:has(> #td-week-toggle){margin:0;padding:0}
+#td-week-toggle{display:flex;align-items:center;justify-content:space-between;gap:.65rem;width:100%;text-align:left;background:transparent;border:0;color:var(--ink);font:inherit;font-weight:750;padding:0;cursor:pointer;min-height:1.85rem}
+#td-week-toggle[aria-expanded=true]{margin-bottom:.55rem}
+#td-week-toggle span{color:inherit;font-size:1.1em}
+#weekCard #tWeek[hidden]{display:none!important}
+@media screen{
+ html:not(.calm) body > main > #weekCard{grid-area:3 / 1 / auto / -1!important;order:0!important}
+ html:not(.calm) body > main > #tileCard{grid-area:4 / 1 / auto / -1!important;order:0!important}
+}
+@media screen and (min-width:1051px){
+ html:not(.calm) body:not(.dplanning) > main > #schedCard{grid-area:2 / 1 / auto / 3}
+ html:not(.calm) body.dplanning > main > #todoCard{grid-area:2 / 1 / auto / -1}
+}
+@media print{.td-subject-switch{display:none!important}}
+`;
+  document.head.append(style);
+  mount();
+  if(!document.getElementById('td-subject-launch')){
+    const ready=new MutationObserver(()=>{mount();if(document.getElementById('td-subject-launch'))ready.disconnect();});
+    ready.observe(document.body,{childList:true,subtree:true});
+  }
+}
+
 function tdResourceBook(){
   const selectors={charts:'.ac-wrap',videos:'.uv-box',materials:'.sm-box',slides:'.ss-box',words:'.vb-box',guides:'.td-enhancement-box'};
   const tabs={charts:'Anchor Charts',videos:'Videos',materials:'Materials',slides:'Slides',words:'Vocabulary',guides:'Guides'};
@@ -2962,7 +3077,7 @@ document.addEventListener('keydown',e=>{
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>const tdMediaFiles=('+tdUnitVideoTools.toString()+')();tdMediaFiles.install();const tdChartFinder=('+tdSlideshowCharts.toString()+')(tdMediaFiles);tdChartFinder.install();('+tdAllSubjectMedia.toString()+')(tdMediaFiles,tdChartFinder);</'+'script></body>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdInstallEnhancementGuides.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>tdManualNav.install();</'+'script></body>');
-  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdResourceBook.toString()+')();</'+'script></body>');
+  if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdResourceBook.toString()+')();('+tdDashboardSubjectLayout.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>const tdFirstSlide=('+tdFirstSlidePreview.toString()+')();'+tdCoverPdf.toString()+';('+tdStartCoverQueue.toString()+')();</'+'script></body>');
   return html;
 }
