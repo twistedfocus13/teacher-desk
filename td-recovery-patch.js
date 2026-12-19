@@ -2547,10 +2547,13 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     if(!grid||grid===document.body||!Array.from(grid.querySelectorAll(sel)).some(e=>label(e,'About')))return;
     const tile=document.createElement('button');
     tile.type='button';tile.id='td-newsletter-tile';tile.className=inbox.className;
-    tile.style.cssText='min-height:86px; min-width:0; color:#2f2442; background:#eee5fa; border:1px solid #d9c8ec; border-radius:14px; padding:12px; font:inherit; font-weight:750;';
-    const icon=document.createElement('span');icon.textContent='📰';icon.style.cssText='display:block;font-size:29px;margin-bottom:5px';
+    tile.style.setProperty('--tc','#a78bfa');
+    const icon=document.createElement('span');icon.className='ti';icon.textContent='📰';icon.setAttribute('aria-hidden','true');
     tile.append(icon,document.createTextNode('Class Newsletter'));tile.addEventListener('click',open);
-    grid.append(tile);
+    // Place the newsletter before its Classroom peers in both visual and keyboard order.
+    let first=inbox;
+    while(first.parentElement!==grid)first=first.parentElement;
+    grid.insertBefore(tile,first);
   }
   const starLines=v=>String(v||'').split(/\r?\n/).map(clean).filter(Boolean);
   const starKey=t=>clean(t).replace(/^[•*\-]\s*/u,'').replace(/[.!]+$/u,'').toLowerCase();
