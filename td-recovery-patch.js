@@ -598,33 +598,76 @@ function tdClassroomTools(){
       if(k&&word&&def&&!vocabCache[k].some(x=>x[0].toLowerCase()===word.toLowerCase()))vocabCache[k].push([word,def]);
     }
   }
-  function exitVocabulary(kid,subs,want){
+  function exitVocabulary(kid,subs,want,t){
     wordsFromTicker(kid);
+    const story=typeof window.tdExitBenchmarkWords==='function'?window.tdExitBenchmarkWords(t.k):null;
     function el(tag,txt,cl){const n=document.createElement(tag);if(txt)n.textContent=txt;if(cl)n.className=cl;return n;}
+    const now=Date.now();
     for(const card of subs.children){
       const k=card.querySelector('[data-mm-go]')?.getAttribute('data-mm-go');
       if(!vocabSource[k])continue;
-      const host=card.querySelector('.ex-tkt')||card;
+      const host=card.querySelector('.ex-tkt')||card, on=want===k;
+      const bench=(k==='reading'||k==='writing')&&story?story.words:[], names=new Set(bench.map(x=>x[1].toLowerCase()));
+      const units=(vocabCache[k]||[]).filter(x=>!names.has(x[0].toLowerCase())).map(([word,def])=>({word,def,kind:'unit'}));
+      const words=units.concat(bench.map(([title,word,def])=>({word,def,kind:'bench',title})));
       let panel=host.querySelector(':scope > .td-ex-vocab');
       if(!panel){
-        panel=el('details',null,'td-ex-vocab');const summary=el('summary','Vocabulary','td-ex-vocab-toggle');
-        summary.append(el('small',null,'td-ex-vocab-count'));
-        const area=el('div',null,'kv-vocab td-ex-vocab-words');
-        panel.append(summary,area);host.append(panel);
+        panel=el('details',null,'td-ex-vocab');panel.dataset.subject=k;
+        const summary=el('summary','Vocabulary','td-ex-vocab-toggle');summary.append(el('small',null,'td-ex-vocab-count'));
+        const area=el('div',null,'kv-vocab td-ex-vocab-words');panel.append(summary,area);host.append(panel);
         panel.addEventListener('toggle',()=>{if(typeof exFit==='function')try{exFit();}catch(_){}});
+        area.addEventListener('click',ev=>{
+          const row=ev.target.closest?.('[data-vocab-pos]');
+          if(!row||!area.contains(row))return;
+          const st=panel._tdWords,next=Number(row.dataset.vocabPos);
+          if(st&&Number.isInteger(next)&&st.words[next]){
+            st.pick=next;st.nextAt=Date.now()+10500;paint(panel,st);
+          }
+        });
       }
-      const rows=vocabCache[k]||[];
-      if(panel.dataset.vocabID!==String(vocabID)){
-        panel.dataset.vocabID=String(vocabID);
-        const area=panel.querySelector('.td-ex-vocab-words'), list=el('ul',null,'kv-vlist');
-        for(const [word,def] of rows){
-          const li=el('li');li.append(el('b',word),el('span',def));list.append(li);
-        }
-        area.replaceChildren(rows.length?list:el('p','No vocabulary is listed for this subject on the board yet.'));
-        panel.querySelector('.td-ex-vocab-count').textContent=rows.length?String(rows.length)+' words':'';
+      const version=[k,t.k,vocabID,story?.week||0,words.length].join('|');
+      let st=panel._tdWords;
+      if(!st||st.version!==version){
+        st={version,words,pick:0,nextAt:now+7200,last:-1};
+        panel._tdWords=st;
+        const area=panel.querySelector('.td-ex-vocab-words');
+        area.replaceChildren();
+        if(words.length){
+          const hero=el('ul',null,'kv-vlist td-ex-vocab-hero');area.append(hero);
+          for(const [kind,title] of [['unit','Unit Words'],['bench','Benchmark Story Words']]){
+            const list=el('ul',null,'kv-vlist td-ex-vocab-index');
+            list.dataset.kind=kind;
+            words.forEach((w,i)=>{
+              if(w.kind!==kind)return;
+              const row=el('li');row.dataset.vocabPos=String(i);row.dataset.wordKind=w.kind;
+              const bold=el('b'),pick=el('button',w.word,'td-ex-vocab-pick');pick.type='button';
+              bold.append(pick);row.append(bold);list.append(row);
+            });
+            if(list.children.length){area.append(el('h4',title,'td-ex-vocab-section-label'),list);}
+          }
+          paint(panel,st);
+        }else area.append(el('p','No vocabulary is listed for this subject on the board yet.'));
+        panel.querySelector('.td-ex-vocab-count').textContent=words.length?words.length+' words':'';
       }
-      const on=want===k;
-      if(panel.dataset.tdScheduled!==String(on)){panel.dataset.tdScheduled=String(on);panel.open=on;}
+      if(panel.dataset.tdScheduled!==String(on)){
+        panel.dataset.tdScheduled=String(on);panel.open=on;
+        if(on){st.pick=0;st.nextAt=now+7200;paint(panel,st);}
+      }
+      if(on&&panel.open&&st.words.length>1&&now>=st.nextAt){
+        if(panel.matches(':hover')||panel.contains(document.activeElement)||panel.querySelector('.td-vv-pinned'))st.nextAt=now+900;
+        else{st.pick=(st.pick+1)%st.words.length;st.nextAt=now+7200;paint(panel,st);}
+      }
+    }
+    function paint(panel,st){
+      if(st.last===st.pick)return;
+      const w=st.words[st.pick],hero=panel.querySelector('.td-ex-vocab-hero');if(!w||!hero)return;
+      st.last=st.pick;
+      const li=el('li',null,'td-ex-vocab-feature'),b=el('b'),button=el('button',w.word,'td-ex-vocab-pick');
+      button.type='button';b.append(button);
+      const tag=el('small',w.kind==='bench'?'Benchmark Story Word'+(w.title?' · '+w.title:''):'Word spotlight','td-ex-vocab-kicker');
+      li.dataset.vocabPos=String(st.pick);li.dataset.wordKind=w.kind;
+      li.append(b,tag,el('span',w.def,'td-ex-vocab-definition'));hero.replaceChildren(li);
+      for(const x of panel.querySelectorAll('.td-ex-vocab-index > li'))x.toggleAttribute('data-current',Number(x.dataset.vocabPos)===st.pick);
     }
   }
   function timeText(min){
@@ -692,7 +735,7 @@ function tdClassroomTools(){
     if(subs){
       const want=focusSubj(t);
       lessonPoster.sync(subs,t,want);
-      exitVocabulary(root,subs,want);
+      exitVocabulary(root,subs,want,t);
       exitTimeControl(subs,t);
       syncWatermarks(subs);
       if(subs.dataset.tdFocus!==want){
@@ -834,6 +877,29 @@ html.tab-hidden #kidView .ex-tl .ex-lamp.ex-arrow,html.tab-hidden #kidView .ex-t
 #kidView .td-ex-vocab-words .kv-vlist{grid-template-columns:repeat(auto-fit,minmax(min(100%,7.1em),1fr));gap:.3em}
 #kidView .td-ex-vocab-words .kv-vlist>li{padding:.27em .36em}
 #kidView .td-ex-vocab-words p{margin:.35em .15em}
+
+#kidView .td-ex-vocab[data-subject=reading]{--td-word-accent:#3c79bc;--td-word-bg:#edf5ff}
+#kidView .td-ex-vocab[data-subject=writing]{--td-word-accent:#ad5f8d;--td-word-bg:#fbeaf5}
+#kidView .td-ex-vocab[data-subject=va]{--td-word-accent:#ad7343;--td-word-bg:#fff2e2}
+#kidView .td-ex-vocab[data-subject=math]{--td-word-accent:#388568;--td-word-bg:#ebf8ef}
+#kidView .td-ex-vocab-words{max-height:none;overflow:visible;padding:.3em .08em .12em}
+#kidView .td-ex-vocab .kv-vlist{margin:0;padding:0;list-style:none}
+#kidView .td-ex-vocab .td-ex-vocab-hero{display:block}
+#kidView .td-ex-vocab .td-ex-vocab-feature{display:flex;flex-direction:column;justify-content:center;min-height:4.8em;padding:.35em .6em;border:1px solid #aac3e0;border-left:.29em solid var(--td-word-accent);background:var(--td-word-bg);border-radius:.58em;color:#223754;font-size:clamp(.85rem,1.45vw,1.26rem)}
+#kidView .td-ex-vocab-feature[data-word-kind=bench]{--td-word-accent:#8e63b7;--td-word-bg:#f4e8fb;border-color:#c7aada;border-left-color:#8e63b7}
+#kidView .td-ex-vocab-feature>b{order:0;margin:0;line-height:1.05}
+#kidView .td-ex-vocab-kicker{order:-1;margin:0 0 .08em;color:#514b77;font-size:.71em;font-weight:790}
+#kidView .td-ex-vocab-definition{line-height:1.16;margin-top:.1em}
+#kidView .td-ex-vocab .td-ex-vocab-index{display:flex;flex-wrap:wrap;gap:.2em}
+#kidView .td-ex-vocab .td-ex-vocab-index>li{padding:.12em .32em;min-height:0;border:1px solid #bfd0e2;border-left:.19em solid var(--td-word-accent);background:#fbfdff;border-radius:.35em;font-size:clamp(.69rem,1.05vw,.92rem);line-height:1.15;cursor:pointer}
+#kidView .td-ex-vocab .td-ex-vocab-index>li[data-word-kind=bench]{border-color:#d5bde8;border-left-color:#9261b5;background:#f7effc;color:#4c306b}
+#kidView .td-ex-vocab .td-ex-vocab-index>li[data-current]{outline:1px solid var(--td-word-accent);outline-offset:-1px;background:var(--td-word-bg)}
+#kidView .td-ex-vocab .td-ex-vocab-index>li[data-current][data-word-kind=bench]{outline-color:#9261b5;background:#f1e3fa}
+#kidView .td-ex-vocab-index>li>b{margin:0;line-height:1.13;font-size:inherit}
+#kidView .td-ex-vocab-section-label{margin:.36em 0 .15em;font-size:.72em;line-height:1.04;color:#475877}
+#kidView .td-ex-vocab-pick{display:inline-block;min-height:1.25em;color:inherit;font:inherit;text-align:left;background:none;border:0;padding:.1em 0;cursor:pointer}
+#kidView .td-ex-vocab-pick:focus-visible{outline:2px solid #604391;outline-offset:1px}
+@media(max-height:620px){#kidView .td-ex-vocab .td-ex-vocab-feature{min-height:3.7em;padding:.22em .46em}#kidView .td-ex-vocab .td-ex-vocab-index>li{padding:.07em .25em}}
 #kidView .td-ex-time-control{position:relative;flex:0 0 auto;z-index:25;color:#263650}
 #kidView .td-ex-time-button{display:block;list-style:none;cursor:pointer;background:#f0f5ff;border:1px solid #bdc9e0;border-radius:.43em;padding:.26em .46em;white-space:nowrap;font-weight:800;font-size:.78em}
 #kidView .td-ex-time-control[data-preview="true"] .td-ex-time-button{background:#ffe7aa;border-color:#d0a84d;color:#402e04}
@@ -4572,6 +4638,15 @@ function tdVocabularyVisualReview(){
     '4.1':[['Here, Boy','concerned','Worried about someone or something.'],['Here, Boy','skidded','Slid or slipped.'],['Something Uneasy in the Air','contraption','An unusual machine or tool.'],['Something Uneasy in the Air','involuntarily','Without doing it on purpose.']],
     '4.2':[['Ready to Race','dangled','Hung loosely.'],['Ready to Race','dank','Wet and often cold.'],['Ready to Race','rein','A strap or rope used to control an animal.'],['Ready to Race','taken down a peg','Made to feel less important.']],
     '4.3':[['Training','accustomed','Used to something.'],['Training','breaking in','Training to get used to a new job or activity.'],['Training','weariness','A feeling of being very tired.'],['Training','coaxing','Gently trying to persuade someone.']]
+  };
+  window.tdExitBenchmarkWords=(day)=>{
+    const entry=typeof CAL==='object'?CAL[day]:null;
+    const raw=entry?.unit||(typeof acUnitNow==='function'?acUnitNow('reading',day):'');
+    let u=String(raw||'').match(/\d+/)?.[0],w=Number(entry?.week)||0;
+    if(!w&&day>='2027-01-05'&&day<='2027-01-12'){u='4';w=1;}
+    if(!w&&day>='2027-01-13'&&day<='2027-01-21'){u='4';w=2;}
+    const rows=nextWords[u+'.'+w];
+    return Array.isArray(rows)?{week:w,words:rows}:null;
   };
   const defs=e=>e?.nodeType===1?e.textContent.trim():'';
   const norm=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ');
