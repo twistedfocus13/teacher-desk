@@ -1480,6 +1480,396 @@ function tdLunchMenus(){
   }).catch(()=>{});
   return {ready,get:k=>menus[k]||[]};
 }
+// Derive teacher-only video shortcuts from existing unit resources, without rewriting the uploads.
+function tdUnitVideoTools() {
+  const videoExt=/\.(mp4|m4v|webm|mov|ogv)(?:[?#]|$)/i;
+  const linkRx=/https?:\/\/[^\s<>"']+/gi;
+  function videoLink(value,known=false) {
+    let u;try{u=new URL(String(value||'').replace(/[),.;\]}]+$/,''));}catch(_){return null;}
+    if(!/^https?:$/.test(u.protocol)||u.username||u.password)return null;
+    const h=u.hostname.toLowerCase(), p=u.pathname, parts=p.split('/').filter(Boolean);
+    const yt=/^(?:www\.|m\.)?youtube\.com$|^(?:www\.)?youtube-nocookie\.com$/.test(h)
+      ? (p==='/watch'?u.searchParams.get('v'):/^(embed|shorts|live)$/.test(parts[0])?parts[1]:null)
+      : h==='youtu.be'?parts[0]:null;
+    if(yt&&/^[\w-]{11}$/.test(yt))return {key:'yt:'+yt,url:'https://www.youtube.com/watch?v='+yt+(u.searchParams.has('t')?'&t='+encodeURIComponent(u.searchParams.get('t')):''),label:'YouTube video'};
+    const vm=/^(?:www\.|player\.)?vimeo\.com$/.test(h)&&parts.find(a=>/^\d+$/.test(a));
+    if(vm)return {key:'vimeo:'+vm,url:u.href,label:'Vimeo video'};
+    const dr=h==='drive.google.com'&&(p.match(/^\/file\/d\/([\w-]+)(?:\/|$)/)?.[1]||u.searchParams.get('id'));
+    if(dr&&known)return {key:'drive:'+dr,url:u.href,label:'Drive video'};
+    if(/^(?:www\.)?loom\.com$/.test(h)&&/^\/(share|embed)\/[a-f0-9]+/i.test(p))return {key:'loom:'+parts[1],url:u.href,label:'Loom video'};
+    if(known||videoExt.test(p))return {key:u.href,url:u.href,label:'Video'};
+    return null;
+  }
+  const fromText=t=>String(t||'').match(linkRx)||[];
+  const vars=(f,o,n)=>f.slice(o,o+n).arrayBuffer();
+  async function zip(file) {
+    const tail=Math.min(file.size,65557), b=new DataView(await vars(file,file.size-tail,tail));
+    let e=tail-22;
+    while(e>=0&&(b.getUint32(e,true)!==0x06054b50||e+22+b.getUint16(e+20,true)!==tail))e--;
+    if(e<0)throw Error('Invalid Office file');
+    const size=b.getUint32(e+12,true), off=b.getUint32(e+16,true), entries=b.getUint16(e+10,true);
+    if(size>8e6||off+size>file.size||entries>12000)throw Error('Office file exceeds scan limits');
+    const c=new DataView(await vars(file,off,size)), dec=new TextDecoder(), files=new Map();
+    for(let i=0,j=0;j<entries;j++){
+      if(i+46>size||c.getUint32(i,true)!==0x02014b50)throw Error('Invalid Office file directory');
+      const n=c.getUint16(i+28,true), x=c.getUint16(i+30,true), m=c.getUint16(i+32,true);
+      if(i+46+n+x+m>size)throw Error('Invalid Office file directory');
+      const name=dec.decode(new Uint8Array(c.buffer,i+46,n));
+      files.set(name,{method:c.getUint16(i+10,true),length:c.getUint32(i+24,true),compressed:c.getUint32(i+20,true),pos:c.getUint32(i+42,true)});
+      i+=46+n+x+m;
+    }
+    async function read(name,max=1e6) {
+      const x=files.get(name);
+      if(!x||x.length>max||x.pos+30>file.size)return null;
+      const h=new DataView(await vars(file,x.pos,30));
+      if(h.getUint32(0,true)!==0x04034b50)throw Error('Invalid Office file member');
+      const a=x.pos+30+h.getUint16(26,true)+h.getUint16(28,true);
+      if(a+x.compressed>file.size)throw Error('Truncated Office file');
+      const blob=file.slice(a,a+x.compressed);
+      if(x.method===0){if(blob.size>max)throw Error('Office file member too large');return blob;}
+      if(x.method!==8||typeof DecompressionStream!=='function')throw Error('Office compression unavailable in this browser');
+      const reader=blob.stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), chunks=[];
+      let total=0;
+      for(;;){
+        const r=await reader.read();if(r.done)break;
+        total+=r.value.length;if(total>max){await reader.cancel();throw Error('Office file member too large');}
+        chunks.push(r.value);
+      }
+      return new Blob(chunks);
+    }
+    return {files,read};
+  }
+  const pause=()=>new Promise(ok=>setTimeout(ok,0));
+  function xml(t){return new DOMParser().parseFromString(t,'application/xml');}
+  async function office(file) {
+    const z=await zip(file), out=[], found=new Set();
+    const rels=[...z.files.keys()].filter(n=>/^ppt\/(slides|notesSlides)\/_rels\/(slide|notesSlide)\d+\.xml\.rels$|^word\/_rels\/document\.xml\.rels$/i.test(n));
+    function add(v){if(v&&!found.has(v.key)){found.add(v.key);out.push(v);}}
+    for(const name of rels.slice(0,600)){
+      const f=await z.read(name);if(!f)continue;
+      const doc=xml(await f.text()), isPpt=name.startsWith('ppt/');
+      const slide=Number(name.match(/(\d+)\.xml\.rels$/)?.[1])||null;
+      for(const r of doc.getElementsByTagNameNS('*','Relationship')){
+        const target=r.getAttribute('Target')||'', kind=r.getAttribute('Type')||'';
+        const known=/\/(video|media)$/i.test(kind);
+        if(r.getAttribute('TargetMode')==='External'||/^https?:\/\//i.test(target)){
+          const v=videoLink(target,known);if(v)add({...v,page:slide});
+        } else if(known&&isPpt&&/^\.\.\/media\/[\w. -]+$/.test(target)&&videoExt.test(target)){
+          const path='ppt/'+target.slice(3);
+          if(z.files.has(path))add({key:'media:'+path,media:path,label:'Embedded video',page:slide});
+        }
+      }
+    }
+    // Also recognize a URL typed as text rather than inserted as a hyperlink.
+    const pages=[...z.files.keys()].filter(n=>/^ppt\/(slides\/slide|notesSlides\/notesSlide)\d+\.xml$|^word\/document\.xml$/i.test(n)).slice(0,600);
+    for(let i=0;i<pages.length;i++){
+      const n=pages[i], f=await z.read(n);if(!f)continue;
+      const doc=xml(await f.text()), page=Number(n.match(/(\d+)\.xml$/)?.[1])||null;
+      const paras=doc.getElementsByTagNameNS('*','p');
+      for(const p of paras){
+        const runs=[...p.getElementsByTagNameNS('*','t')].map(t=>t.textContent);
+        for(const raw of fromText(runs.join(''))) {const v=videoLink(raw);if(v)add({...v,page});}
+      }
+      if(i%12===0)await pause();
+    }
+    return out;
+  }
+  async function pdf(file,getPdf) {
+    const lib=await getPdf(), task=lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false});
+    const out=[], seen=new Set();
+    try{
+      const d=await task.promise;
+      for(let page=1;page<=Math.min(d.numPages,500);page++){
+        const p=await d.getPage(page);
+        const ann=await p.getAnnotations();
+        const txt=await p.getTextContent();
+        // Join runs within a line so PDFs that split a URL into several pieces still work.
+        const lines=[];let line='';
+        for(const it of txt.items){line+=it.str||'';if(it.hasEOL){lines.push(line);line='';}}
+        if(line)lines.push(line);
+        const links=[...ann.map(a=>a.url).filter(Boolean),...lines.flatMap(fromText)];
+        for(const raw of links){
+          const v=videoLink(raw);if(v&&!seen.has(v.key)){seen.add(v.key);out.push({...v,page});}
+        }
+        p.cleanup();
+        if(page%8===0)await pause();
+      }
+    } finally {await task.destroy().catch(()=>{});}
+    return out;
+  }
+  const specs={reading:['reading'],writing:['writing'],math:['math'],va:['va']};
+  const cache=new Map(), sessions=new WeakMap();
+  let working=false, again=false, timer;
+  function sourceList(subj) {
+    if(!specs[subj]||typeof data==='undefined')return [];
+    const sources=[];
+    const add=(x,pre)=>{
+      if(!x?.id||!/^U\d+$/.test(x.unit||''))return;
+      const id=pre+x.id, name=String(x.name||x.title||'').slice(0,220);
+      const ext=(name.match(/\.(pptx|ppsx|potx|docx|pdf|txt)(?:$|[?#])/i)||[])[1]?.toLowerCase()
+        || (/pdf/i.test(x.type||'')?'pdf':'');
+      const upload=!!x.file;
+      const key=JSON.stringify([id,x.unit,name,x.at||0,x.up||0,x.url||'']);
+      if(upload||x.url)sources.push({id,unit:x.unit,name,title:x.title||name.replace(/\.[^.]+$/,'')||'Unit resource',ext,upload,url:x.url||'',key});
+    };
+    (data.slideshows||[]).filter(x=>x.subj===subj).forEach(x=>add(x,'ss-'));
+    ((data.manuals||{})[subj]||[]).forEach(x=>add(x,'tm-'));
+    return sources;
+  }
+  function noteRows(subj) {
+    const out=[];
+    if(typeof acUnitNow!=='function')return out;
+    for(const [day,note] of Object.entries(data[subj]||{})){
+      if(typeof note!=='string'||!/^\d{4}-\d\d-\d\d$/.test(day))continue;
+      const unit=acUnitNow(subj,day);if(!unit)continue;
+      for(const raw of fromText(note)){const v=videoLink(raw);if(v)out.push({...v,unit,title:'Lesson notes · '+day});}
+    }
+    return out;
+  }
+  async function blobFor(s) {
+    let b=await inboxGet(s.id).catch(()=>null);
+    if(!b&&window.cloudFile){
+      b=await window.cloudFile.get(s.id).catch(()=>null);
+      if(b)await inboxPut(s.id,b).catch(()=>{});
+    }
+    return b;
+  }
+  async function scan(s) {
+    if(!s.upload){
+      const direct=videoLink(s.url);
+      return {videos:direct?[direct]:[],unsupported:!direct};
+    }
+    if(!/^(pptx|ppsx|potx|docx|pdf|txt)$/.test(s.ext||''))return {videos:[],unsupported:true};
+    const storeId='td-video-index-v1:'+s.id;
+    try{
+      const old=await inboxGet(storeId);
+      if(old){const j=JSON.parse(await old.text());if(j.key===s.key&&Array.isArray(j.videos))return {videos:j.videos};}
+    }catch(_){}
+    const b=await blobFor(s);
+    if(!b)return {videos:[],failed:true};
+    let videos=[];
+    if(s.ext==='pdf'){
+      if(typeof pvPdfjs!=='function'||b.size>45e6)return {videos,unsupported:true};
+      videos=await pdf(b,pvPdfjs);
+    } else if(s.ext==='txt'){
+      if(b.size>2e6)return {videos,unsupported:true};
+      videos=fromText(await b.text()).map(x=>videoLink(x)).filter(Boolean);
+    } else videos=await office(b);
+    await inboxPut(storeId,new Blob([JSON.stringify({key:s.key,videos})],{type:'application/json'})).catch(()=>{});
+    return {videos};
+  }
+  function el(tag,text,cls){
+    const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;
+  }
+  function playable(v,s) {
+    const text='🎬 '+v.label;
+    if(v.url){
+      const a=el('a',text,'ac-chip linkish');
+      a.href=v.url;a.target='_blank';a.rel='noopener noreferrer';
+      return a;
+    }
+    const a=el('button',text,'ac-chip linkish');
+    a.type='button';
+    a.onclick=async()=>{
+      a.disabled=true;
+      let objectUrl, dialog;
+      try {
+        const b=await blobFor(s);if(!b)throw Error('missing file');
+        const f=await (await zip(b)).read(v.media,100e6);if(!f)throw Error('unsupported file');
+        const e=v.media.split('.').pop().toLowerCase();
+        const type={mp4:'video/mp4',m4v:'video/mp4',mov:'video/quicktime',webm:'video/webm',ogv:'video/ogg'}[e];
+        if(!type)throw Error('unsupported file');
+        objectUrl=URL.createObjectURL(f.slice(0,f.size,type));
+        dialog=el('dialog',null,'td-unit-video-player');
+        const close=el('button','Close');close.type='button';close.onclick=()=>dialog.close();
+        const video=el('video');video.controls=true;video.playsInline=true;video.preload='metadata';video.src=objectUrl;
+        video.addEventListener('error',()=>{if(dialog.open&&!dialog.querySelector('[role=status]')){const err=el('p','This browser can’t play that video format. Open the original slideshow to play it.');err.setAttribute('role','status');dialog.append(err);}});
+        dialog.append(close,el('h3',s.title),video);
+        dialog.addEventListener('close',()=>{video.pause();video.removeAttribute('src');video.load();dialog.remove();URL.revokeObjectURL(objectUrl);},{once:true});
+        document.body.append(dialog);dialog.showModal();
+      }catch(_){dialog?.remove();if(objectUrl)URL.revokeObjectURL(objectUrl);alert('Could not load this embedded video. Open the original slideshow to play it.');}
+      finally{a.disabled=false;}
+    };
+    return a;
+  }
+  function draw(sec,subj,sources,checking) {
+    const kept=new Map(), wanted=new Map();
+    for(const x of data.unitVideos||[]){
+      if(x.subj!==subj||!x.url)continue;
+      const v=videoLink(x.url,true);if(v)kept.set(x.unit+'|'+v.key,true);
+    }
+    function add(v,s){
+      const key=v.unit+'|'+(v.media?s.id+':':'')+v.key;
+      if(!kept.has(key)&&!wanted.has(key)&&(!v.url||videoLink(v.url,true)))wanted.set(key,[v,s]);
+    }
+    for(const s of sources)for(const v of cache.get(s.key)?.videos||[])add({...v,unit:s.unit},s);
+    for(const v of noteRows(subj))add(v,{title:v.title});
+    const not= sources.some(s=>cache.get(s.key)?.unsupported);
+    const fail=sources.some(s=>cache.get(s.key)?.failed);
+    const sig=JSON.stringify([[...wanted].map(([key,[v,s]])=>[key,v.url,v.page,s.title]),checking,not,fail]);
+    const manualCount=sec.querySelectorAll('[data-uv-play]').length;
+    const counter=sec.querySelector('summary .muted');
+    if(counter&&counter.textContent!=='('+(manualCount+wanted.size)+')')counter.textContent='('+(manualCount+wanted.size)+')';
+    let host=sec.querySelector('.td-unit-video-auto');
+    if(host&&sessions.get(host)===sig)return;
+    if(!host){host=el('section',null,'td-unit-video-auto');sec.append(host);}
+    sessions.set(host,sig);
+    const h=el('p',wanted.size?'From slideshows & unit plans ('+wanted.size+')':'From slideshows & unit plans','td-unit-video-head');
+    const status=el('p',checking?'Checking the unit resources…': wanted.size?'Updates when you add or remove a source.':'No additional videos found in the sources I could read.','muted');
+    status.setAttribute('role','status');host.replaceChildren(h,status);
+    const units=new Map();
+    for(const [v,s] of wanted.values()){
+      let list=units.get(v.unit);
+      if(!list){
+        const group=el('div',null,'ac-unit');
+        group.append(el('b',typeof acUnitName==='function'?acUnitName(subj,v.unit):v.unit));
+        list=el('ul');group.append(list);host.append(group);units.set(v.unit,list);
+      }
+      const li=el('li');li.append(playable(v,s),el('small',s.title+(v.page?' · '+(s.ext==='pdf'?'page ':'slide ')+v.page:''),'muted'));
+      list.append(li);
+    }
+    if(not)host.append(el('p','Some linked or older files can’t be scanned here. Upload a PowerPoint or PDF copy, or add its video link above.','muted'));
+    if(fail){
+      const p=el('p','Some files couldn’t be read on this device. ','muted'), b=el('button','Check again','linkish');
+      b.type='button';b.onclick=()=>{for(const s of sources)if(cache.get(s.key)?.failed)cache.delete(s.key);queue();};
+      p.append(b);host.append(p);
+    }
+  }
+  function visible(){
+    if(document.hidden)return [];
+    return [...document.querySelectorAll('details.uv-sec[open]')].filter(d=>d.getClientRects().length&&!d.closest('#kidView'));
+  }
+  async function run() {
+    clearTimeout(timer);timer=null;
+    if(working){again=true;return;}
+    if(typeof data==='undefined'||typeof inboxGet!=='function')return;
+    working=true;
+    try{
+      const views=visible().map(sec=>({sec,subj:sec.querySelector('[data-uv-subj]')?.dataset.uvSubj})).filter(x=>specs[x.subj]);
+      for(const {sec,subj} of views){
+        const sources=sourceList(subj);
+        const cur=sec.querySelector('select[name=unit]')?.value;
+        sources.sort((a,b)=>Number(b.unit===cur)-Number(a.unit===cur));
+        draw(sec,subj,sources,sources.some(s=>!cache.has(s.key)));
+        for(const s of sources){
+          if(!sec.isConnected||!sec.open||!sec.getClientRects().length||document.hidden)break;
+          if(!cache.has(s.key)){
+            try{cache.set(s.key,await scan(s));}catch(_){cache.set(s.key,{videos:[],failed:true});}
+            if(sec.isConnected)draw(sec,subj,sources,sources.some(q=>!cache.has(q.key)));
+          }
+        }
+      }
+    } finally {working=false;if(again){again=false;queue();}}
+  }
+  function queue(){if(!timer)timer=setTimeout(()=>run().catch(()=>{}),220);}
+  function install(){
+    const style=el('style');
+    style.textContent='.td-unit-video-auto{margin:.75rem 0 .2rem;padding:.65rem .85rem;border:1px solid currentColor;border-radius:.65rem}.td-unit-video-auto p{margin:.3rem 0;font-size:.85rem}.td-unit-video-head{font-weight:750}.td-unit-video-auto ul{margin:.35rem 0 .6rem;padding-left:1.15rem}.td-unit-video-auto li{margin:.3rem 0}.td-unit-video-auto li small{margin-inline-start:.45rem}.td-unit-video-player{max-width:min(90vw,1000px)}.td-unit-video-player video{display:block;width:min(82vw,900px);max-height:70vh}';
+    document.head.append(style);
+    document.addEventListener('toggle',e=>{if(e.target.matches?.('details')&&e.target.open&&visible().length)queue();},true);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue();});
+    for(const type of ['change','submit'])document.addEventListener(type,e=>{
+      if(e.target.closest?.('.ss-form,.tm-form,[data-rday],[data-mday],[data-vday]')&&visible().length)queue();
+    });
+    const observer=new MutationObserver(records=>{
+      if(records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.('.uv-sec,.ss-sec,.tm-more')||n.querySelector?.('.uv-sec,.ss-sec,.tm-more')))))queue();
+    });
+    observer.observe(document.body,{childList:true,subtree:true});
+    queue();
+  }
+  return {install,videoLink,zip,office,pdf};
+}
+
+function tdInstallEnhancementGuides() {
+  const isGuide=x=>!!x?.tdEnhancementGuide||/enhancement[\s_-]+guide|\bCEG\b/i.test((x?.title||'')+' '+(x?.name||''));
+  function weekOf(x){
+    return Number(((x.title||'')+' '+(x.name||'')).match(/\b(?:week|w)[\s_.-]*([1-9])\b/i)?.[1])||0;
+  }
+  function e(t,text,cls){
+    const n=document.createElement(t);if(text)n.textContent=text;if(cls)n.className=cls;return n;
+  }
+  function mount(){
+    const grid=document.querySelector('#readingCard .res-grid');
+    if(!grid||typeof tmList!=='function'||typeof ANCHOR_SUBJ==='undefined')return;
+    const k=ymd(new Date()), unit=acUnitNow('reading',k), today=typeof CAL==='undefined'?null:CAL[k];
+    const nowWeek=today?.unit===unit?Number(today.week)||0:0;
+    let section=grid.querySelector('#td-enhancement-guides');
+    if(!section){
+      const wrap=e('div',null,'td-enhancement-box');
+      section=e('details',null,'ac-sec');section.id='td-enhancement-guides';
+      section.append(e('summary','📗 Reading & Writing Enhancement Guides'),e('div',null,'td-guide-body'));
+      wrap.append(section);grid.append(wrap);
+    }
+    // This older desk callout only knew about the bundled PDFs and falsely reported missing guides.
+    const old=grid.querySelector('.tm-ceg');if(old)old.hidden=true;
+    const records=new Map();
+    for(const x of tmList('reading').filter(isGuide)){
+      if(!/^U\d+$/.test(x.unit||'')||!x.id)continue;
+      const w=weekOf(x), group=x.unit+'|'+w, id=x.unit+'|'+x.id;
+      records.set(id,{...x,w,group,label:tmName(x)});
+    }
+    const uploadedWeeks=new Set([...records.values()].filter(x=>x.w).map(x=>x.group));
+    for(const f of typeof CEG_FILES==='undefined'?[]:CEG_FILES){
+      const m=/^ceg-(U\d+)-W(\d+)\.pdf$/.exec(f);if(!m)continue;
+      const [,u,w]=m;
+      if(!uploadedWeeks.has(u+'|'+w))records.set(f,{unit:u,w:Number(w),builtIn:f,label:'Week '+w+' Enhancement Guide'});
+    }
+    const rows=[...records.values()].sort((a,b)=>Number(b.unit===unit)-Number(a.unit===unit)||Number(a.unit.slice(1))-Number(b.unit.slice(1))||a.w-b.w);
+    const sig=JSON.stringify([unit,nowWeek,rows.map(x=>[x.id,x.builtIn,x.unit,x.label])]);
+    const summary=section.querySelector('summary');
+    if(section.dataset.tdGuideSignature===sig)return;
+    section.dataset.tdGuideSignature=sig;
+    summary.replaceChildren(document.createTextNode('📗 Reading & Writing Enhancement Guides '),e('span','('+rows.length+')','muted'));
+    const b=section.querySelector('.td-guide-body');
+    let main=b.querySelector('.td-guide-list');
+    if(!main){main=e('div',null,'td-guide-list');b.append(main);}
+    main.replaceChildren();
+    const now=rows.filter(x=>x.unit===unit);
+    function list(out,rs){
+      let prev='';
+      for(const x of rs){
+        if(x.unit!==prev){out.append(e('p',acUnitName('reading',x.unit),'td-guide-unit'));prev=x.unit;}
+        const row=e('div',null,'td-guide-row');
+        const btn=e('button',x.label,'linkish ac-chip');btn.type='button';
+        if(x.builtIn)btn.dataset.pdf=x.builtIn;else btn.dataset.tmOpen='reading:'+x.id;
+        if(x.unit===unit&&nowWeek&&x.w===nowWeek)row.append(e('small','This week','td-guide-current'));
+        row.append(btn);out.append(row);
+      }
+    }
+    if(now.length)list(main,now);
+    else main.append(e('p','No guides saved for '+(unit?acUnitName('reading',unit):'the current unit')+'.','muted'));
+    const oldRows=rows.filter(x=>x.unit!==unit);
+    if(oldRows.length){
+      const history=e('details',null,'td-guide-other');history.append(e('summary','Other units'));
+      list(history,oldRows);main.append(history);
+    }
+    let form=b.querySelector('form');
+    if(!form){
+      form=e('form',null,'tm-form td-guide-form');form.dataset.tmSubj='reading';form.dataset.tdGuide='';
+      const sel=e('select');sel.name='unit';sel.setAttribute('aria-label','Guide unit');
+      for(const u of Object.keys(ANCHOR_SUBJ.reading.units())){
+        const option=e('option',acUnitName('reading',u));option.value=u;option.selected=u===unit;sel.append(option);
+      }
+      const title=e('input');title.name='title';title.placeholder='Week and title (optional)';title.setAttribute('aria-label','Guide title');
+      const url=e('input');url.name='url';url.type='url';url.placeholder='Or paste a guide link';url.setAttribute('aria-label','Guide link');
+      const submit=e('button','➕ Add guide link');submit.type='submit';
+      const upload=e('label','⬆️ Upload guides','ac-file'), file=e('input');file.type='file';file.name='file';file.hidden=true;file.multiple=true;file.accept='.pdf,.doc,.docx,.ppt,.pptx';upload.append(file);
+      form.append(sel,title,url,submit,upload);b.prepend(form);
+    }
+  }
+  let pending;
+  function schedule(){if(!pending)pending=setTimeout(()=>{pending=null;mount();},60);}
+  const style=e('style');
+  style.textContent='#readingCard .tm-ceg[hidden]{display:none!important}#td-enhancement-guides .td-guide-body{padding:.2em 0 .5em}#td-enhancement-guides .td-guide-form{display:flex;flex-wrap:wrap;gap:.4em;margin:.45em 0 .85em}#td-enhancement-guides .td-guide-form input:not([hidden]),#td-enhancement-guides .td-guide-form select{max-width:100%;min-width:0}#td-enhancement-guides .td-guide-unit{font-weight:750;margin:.65em 0 .25em}#td-enhancement-guides .td-guide-row{display:flex;align-items:center;gap:.4em;margin:.28em 0;flex-wrap:wrap}#td-enhancement-guides .td-guide-current{padding:.12em .43em;border-radius:.5em;background:#d8f0de;color:#17442c;font-weight:750}#td-enhancement-guides .td-guide-other{margin-top:.7em}#td-enhancement-guides .td-guide-other>summary{font-size:.86em}';
+  document.head.append(style);
+  const watch=new MutationObserver(rs=>{
+    if(rs.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.('.tm-body,.tm-box,#readingCard,.res-grid')||n.querySelector?.('.tm-body,.tm-box,#readingCard,.res-grid')))))schedule();
+  });
+  watch.observe(document.body,{childList:true,subtree:true});
+  document.addEventListener('change',a=>{if(a.target.matches?.('input[type=date]'))schedule();});
+  mount();
+}
+
 function patchPage(html){
   const lite=typeof location!=='undefined'&&new URLSearchParams(location.search).get('board')==='lite';
   const replace=(s,a,b)=>{if(!s.includes(a))throw new Error('Teacher Desk recovery source mismatch: '+a.slice(0,70));return s.replace(a,b);};
@@ -1506,6 +1896,9 @@ function patchPage(html){
     s='const tdManualRecovery = ('+pageHelper.toString()+')();\n'+installManualLedger.toString()+'\n'+s;
     s=replace(s,"if (!x || !confirm('Remove this Teacher Manual?')) return;", "if (!x || !confirm('Archive this plan? You can restore it from Unit Plans → Version recovery.')) return;");
     s=replace(s,"data.manuals[subj] = tmList(subj).filter(m => m.id !== id);\n    if (x.file) { inboxDel('tm-' + id); if (window.cloudFile) window.cloudFile.del('tm-' + id).catch(() => {}); }", "tdManualRecovery.change(data, subj + ':' + id, true); // Retain the local and encrypted cloud file for recovery.");
+    s=s.replace("title: f.title.value.trim(), url, at: Date.now()", "title: f.title.value.trim(), url, at: Date.now(), ...(f.hasAttribute('data-td-guide') ? {tdEnhancementGuide:true} : {})");
+    s=s.replace("file: 1, at: Date.now() };", "file: 1, at: Date.now(), ...(f.hasAttribute('data-td-guide') ? {tdEnhancementGuide:true} : {}) };");
+    s=s.replace("x.unit === unit && !TM_NOT_PLAN.test", "x.unit === unit && !x.tdEnhancementGuide && !TM_NOT_PLAN.test");
     return s;
   });
   html=patchScript(html,'unitplans.js',s=>{
@@ -1712,6 +2105,8 @@ document.addEventListener('keydown',e=>{
     '<details id="td-readaloud-bookshelf" class="plan" style="margin:.65rem 0"><summary><strong>📚 Bookshelf</strong></summary>'+
     '<p><cite>Fenway and Hattie</cite> by Victoria J. Coe · Finished · One City Reads</p></details>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+installClassNewsletter.toString()+')(() => typeof data === "undefined" ? null : data);</'+'script></body>');
+  if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdUnitVideoTools.toString()+')().install();</'+'script></body>');
+  if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdInstallEnhancementGuides.toString()+')();</'+'script></body>');
   return html;
 }
 // Runs only inside the unlocked Teacher Desk view. Does not send or publish drafts.
