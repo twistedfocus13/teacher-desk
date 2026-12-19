@@ -2584,6 +2584,11 @@ function tdResourceBook(){
     if(rs.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches?.(lookup)||n.querySelector?.(lookup)))))schedule();
   });
   mo.observe(document.body,{childList:true,subtree:true});
+  // Reopening a subject toggles its class without reopening the selected details pane.
+  const subjectVisibility=new MutationObserver(rs=>{
+    if(rs.some(r=>ids.includes(r.target.id)))schedule();
+  });
+  subjectVisibility.observe(document.body,{attributes:true,attributeFilter:['class','hidden'],subtree:true});
   mount();
 }
 
