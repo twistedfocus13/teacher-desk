@@ -654,7 +654,8 @@ function tdClassroomTools(){
         const area=panel.querySelector('.td-ex-vocab-words');
         area.replaceChildren();
         if(words.length){
-          const hero=el('ul',null,'kv-vlist td-ex-vocab-hero');area.append(hero);
+          const hero=el('ul',null,'kv-vlist td-ex-vocab-hero'),rail=el('div',null,'td-ex-vocab-rail');
+          rail.setAttribute('role','group');rail.setAttribute('aria-label','Choose a vocabulary word');area.append(hero,rail);
           for(const [kind,title] of [['unit','Unit Words'],['bench','Benchmark Story Words']]){
             const list=el('ul',null,'kv-vlist td-ex-vocab-index');
             list.dataset.kind=kind;
@@ -664,7 +665,7 @@ function tdClassroomTools(){
               const bold=el('b'),pick=el('button',w.word,'td-ex-vocab-pick');pick.type='button';
               bold.append(pick);row.append(bold);list.append(row);
             });
-            if(list.children.length){area.append(el('h4',title,'td-ex-vocab-section-label'),list);}
+            if(list.children.length){rail.append(el('h4',title,'td-ex-vocab-section-label'),list);}
           }
           paint(panel,st);
         }else area.append(el('p','No vocabulary is listed for this subject on the board yet.'));
@@ -673,6 +674,9 @@ function tdClassroomTools(){
       if(panel.dataset.tdScheduled!==String(on)){
         panel.dataset.tdScheduled=String(on);panel.open=on;
         if(on){st.pick=0;st.nextAt=now+7200;paint(panel,st);}
+      }
+      if(panel.open&&typeof window.tdExitSpotlightImage==='function'){
+        const picture=panel.querySelector('.td-ex-vocab-picture');if(picture)window.tdExitSpotlightImage(st.words[st.pick]?.word,picture);
       }
       if(on&&panel.open&&st.words.length>1&&now>=st.nextAt){
         if(panel.matches(':hover')||panel.contains(document.activeElement)||panel.querySelector('.td-vv-pinned'))st.nextAt=now+900;
@@ -683,12 +687,16 @@ function tdClassroomTools(){
       if(st.last===st.pick)return;
       const w=st.words[st.pick],hero=panel.querySelector('.td-ex-vocab-hero');if(!w||!hero)return;
       st.last=st.pick;
-      const li=el('li',null,'td-ex-vocab-feature'),b=el('b'),button=el('button',w.word,'td-ex-vocab-pick');
-      button.type='button';b.append(button);
+      const li=el('li',null,'td-ex-vocab-feature'),b=el('b',w.word);
       const tag=el('small',w.kind==='bench'?'Benchmark Story Word'+(w.title?' · '+w.title:''):'Word spotlight','td-ex-vocab-kicker');
-      li.dataset.vocabPos=String(st.pick);li.dataset.wordKind=w.kind;
-      li.append(b,tag,el('span',w.def,'td-ex-vocab-definition'));hero.replaceChildren(li);
-      for(const x of panel.querySelectorAll('.td-ex-vocab-index > li'))x.toggleAttribute('data-current',Number(x.dataset.vocabPos)===st.pick);
+      const pic=el('div',null,'td-ex-vocab-picture');
+      pic.append(el('span','No approved picture yet','td-ex-vocab-no-picture'));
+      li.dataset.wordKind=w.kind;
+      li.append(tag,pic,b,el('span',w.def,'td-ex-vocab-definition'));hero.replaceChildren(li);
+      if(typeof window.tdExitSpotlightImage==='function')window.tdExitSpotlightImage(w.word,pic);
+      for(const x of panel.querySelectorAll('.td-ex-vocab-index > li')){
+        const on=Number(x.dataset.vocabPos)===st.pick;x.toggleAttribute('data-current',on);x.querySelector('button')?.setAttribute('aria-pressed',String(on));
+      }
     }
   }
   function timeText(min){
@@ -920,6 +928,24 @@ html.tab-hidden #kidView .ex-tl .ex-lamp.ex-arrow,html.tab-hidden #kidView .ex-t
 #kidView .td-ex-vocab-section-label{margin:.36em 0 .15em;font-size:.72em;line-height:1.04;color:#475877}
 #kidView .td-ex-vocab-pick{display:inline-block;min-height:1.25em;color:inherit;font:inherit;text-align:left;background:none;border:0;padding:.1em 0;cursor:pointer}
 #kidView .td-ex-vocab-pick:focus-visible{outline:2px solid #604391;outline-offset:1px}
+#kidView .td-ex-vocab-words:has(>.td-ex-vocab-rail){display:grid;grid-template-columns:minmax(0,1.52fr) minmax(0,1fr);align-items:start;gap:.46em}
+#kidView .td-ex-vocab .td-ex-vocab-feature{display:grid;grid-template-rows:auto auto auto 1fr;justify-content:stretch;align-items:start;gap:.21em;padding:.4em .46em}
+#kidView .td-ex-vocab-feature>b{font-size:clamp(.86rem,1.5em,1.65rem);overflow-wrap:anywhere}
+#kidView .td-ex-vocab-kicker{order:0}
+#kidView .td-ex-vocab-definition{font-size:.9em;min-height:2.3em;overflow-wrap:anywhere}
+#kidView .td-ex-vocab-picture{overflow:hidden;position:relative;display:grid;place-items:end center;aspect-ratio:16/8;min-height:2.75em;border-radius:.36em;border:1px solid #a5b7d0;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20112%2078%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M55%2062C43%2052%2028%2050%2015%2053V24C29%2022%2044%2023%2055%2032c12-9%2025-10%2042-8v29c-15-3-29-1-42%209Z%22%20fill%3D%22%23fff%22%20stroke%3D%22%235f7797%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M55%2032v29M24%2034c7%200%2014%201%2022%205m-22%204c7%200%2014%201%2022%205m19-9c8-4%2015-5%2023-5m-23%2014c8-4%2015-5%2023-5%22%20stroke%3D%22%239daece%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M27%209v8m-4-4h8m50-4v9m-4.5-4.5h9%22%20stroke%3D%22%23ac86c6%22%20stroke-width%3D%222.5%22%2F%3E%3Cpath%20d%3D%22m56%209%202%205%205%202-5%202-2%205-2-5-5-2%205-2Z%22%20fill%3D%22%23e9bb66%22%20stroke%3D%22%23b28b53%22%2F%3E%3C%2Fsvg%3E") center 39%/auto 76% no-repeat,linear-gradient(140deg,#fafcff,#e7eefb);color:#4b5270}
+#kidView .td-ex-vocab-feature[data-word-kind=bench] .td-ex-vocab-picture{border-color:#c6a2dc;background-color:#efe1f9}
+#kidView .td-ex-vocab-picture .td-ex-vocab-inline-photo{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;visibility:hidden;background:#f7f4ff}
+#kidView .td-ex-vocab-picture[data-picture-ready] .td-ex-vocab-inline-photo{visibility:visible}
+#kidView .td-ex-vocab-picture[data-picture-ready] .td-ex-vocab-no-picture{display:none}
+#kidView .td-ex-vocab-no-picture{margin:.16em .12em;font-size:.62em;text-align:center}
+#kidView .td-ex-vocab .td-ex-vocab-rail{min-width:0}
+#kidView .td-ex-vocab .td-ex-vocab-rail .td-ex-vocab-index{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,6.4em),1fr));gap:.21em}
+#kidView .td-ex-vocab .td-ex-vocab-rail .td-ex-vocab-index>li{min-width:0;padding:0}
+#kidView .td-ex-vocab .td-ex-vocab-rail .td-ex-vocab-pick{display:block;width:100%;box-sizing:border-box;min-height:1.85em;padding:.24em .34em;overflow-wrap:anywhere}
+#kidView .td-ex-vocab .td-ex-vocab-rail .td-ex-vocab-index>li:hover{outline:1px solid var(--td-word-accent);outline-offset:-1px;background:var(--td-word-bg)}
+#kidView .td-ex-vocab .td-ex-vocab-rail .td-ex-vocab-section-label:first-child{margin-top:.05em}
+@media(max-width:400px){#kidView .td-ex-vocab-words:has(>.td-ex-vocab-rail){grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}}
 @media(max-height:620px){#kidView .td-ex-vocab .td-ex-vocab-feature{min-height:3.7em;padding:.22em .46em}#kidView .td-ex-vocab .td-ex-vocab-index>li{padding:.07em .25em}}
 #kidView .td-ex-time-control{position:relative;flex:0 0 auto;z-index:25;color:#263650}
 #kidView .td-ex-time-button{display:block;list-style:none;cursor:pointer;background:#f0f5ff;border:1px solid #bdc9e0;border-radius:.43em;padding:.26em .46em;white-space:nowrap;font-weight:800;font-size:.78em}
@@ -4775,6 +4801,15 @@ function tdVocabularyVisualReview(){
     else i.src=entry[0];
     return i;
   }
+  window.tdExitSpotlightImage=function(word,host){
+    const entry=approved(norm(word||''));
+    const key=entry?.[0]||'none';if(host.dataset.pictureKey===key)return;
+    host.dataset.pictureKey=key;host.removeAttribute('data-picture-ready');
+    host.querySelector('img')?.remove();if(!entry)return;
+    const img=image(entry,'td-ex-vocab-inline-photo');img.loading='eager';
+    const show=()=>{if(host.dataset.pictureKey===key&&img.parentElement===host&&img.naturalWidth>0)host.setAttribute('data-picture-ready','');};
+    img.addEventListener('load',show);host.prepend(img);if(img.complete)show();
+  };
   function button(text,cl){const n=el('button',text,cl);n.type='button';return n;}
   function openReview(){
     if(document.querySelector('#kidView:not([hidden])'))return;
@@ -4947,7 +4982,7 @@ function tdVocabularyVisualReview(){
     const root=document.querySelector('#kidView:not([hidden])');
     if(!root){if(active)closeTip();clearPin();return;}
     const tab=typeof kvTab==='string'?kvTab:root.querySelector('.kv-nav button.on[data-kv-tab],.kv-nav button.active[data-kv-tab]')?.dataset.kvTab;
-    for(const box of root.querySelectorAll('.kv-vocab')){
+    for(const box of root.querySelectorAll('.kv-vocab:not(.td-ex-vocab-words)')){
       const commit=currentStory(box,tab), was=box.querySelector('.td-bench-class-group');
       const signature=commit?commit.unit+'.'+commit.week:'';
       box.classList.add('td-vv-compact');box.classList.toggle('td-vv-with-stories',!!commit);
@@ -4984,7 +5019,7 @@ function tdVocabularyVisualReview(){
   document.addEventListener('focusin',e=>{const b=e.target.closest?.('[data-td-vv-word]');if(b&&!pinnedCard)openTip(b);});
   document.addEventListener('focusout',e=>{if(e.target.closest?.('[data-td-vv-word],#td-vv-tooltip'))scheduleClose();});
   document.addEventListener('click',e=>{
-    const card=e.target.closest?.('#kidView .kv-vocab .kv-vlist li');
+    const card=e.target.closest?.('#kidView .kv-vocab:not(.td-ex-vocab-words) .kv-vlist li');
     if(card){
       if(pinnedCard!==card){clearPin();pinnedCard=card;card.classList.add('td-vv-pinned');}
       const b=card.querySelector('[data-td-vv-word]');if(b)openTip(b);else closeTip();return;
