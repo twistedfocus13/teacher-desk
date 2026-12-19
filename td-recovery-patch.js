@@ -196,38 +196,20 @@ function tdDisplayTools(){
     if(tdLiteBoard)return;
     const kid=document.querySelector('#kidView:not([hidden])');
     if(!kid)return;
-    const local=kid.querySelector('#mmView:not([hidden]) > .mm');
     const enabled=root.dataset.fxoff!=='1';
-    const board=local||kid;
-    kid.classList.toggle('td-sky-global-active',!local&&enabled);
-    if(local)for(const stale of kid.querySelectorAll(':scope > .td-global-sky'))if(!stale.hidden)stale.hidden=true;
-    function plane(front){
-      const selector=front?'.td-board-sky-front':'.td-board-sky-back';
-      let sky=board.querySelector(':scope > '+selector);
-      if(!sky){
-        sky=document.createElement('div');sky.className='td-board-sky '+selector.slice(1)+(local?'':' td-global-sky');
-        const cloud=(name)=>'<svg class="td-cloud-shape td-cloud-'+name+'" viewBox="0 0 244 119" focusable="false"><path d="M40 108C18 108 9 95 11 79c1-14 13-25 30-25 5-21 24-36 46-34 9 0 19 4 26 10 10-15 28-24 46-21 20 3 35 17 39 34 17-2 33 8 36 25 5 23-10 40-33 40Z"/><path d="M33 76c4-9 12-13 23-12 4-16 16-26 32-26m40 0c7-11 18-16 28-14"/></svg>';
-        sky.innerHTML=cloud('one')+(local?cloud('two'):'')+'<div class="td-sky-particles"></div>';
-        sky.setAttribute('aria-hidden','true');if(front)board.append(sky);else board.prepend(sky);
+    kid.classList.toggle('td-sky-global-active',enabled);
+    // Use one persistent pair, not a new animated sky for every subject view.
+    const art='<svg class="td-cloud-shape" viewBox="0 0 244 119" focusable="false"><path d="M40 108C18 108 9 95 11 79c1-14 13-25 30-25 5-21 24-36 46-34 9 0 19 4 26 10 10-15 28-24 46-21 20 3 35 17 39 34 17-2 33 8 36 25 5 23-10 40-33 40Z"/><path d="M33 76c4-9 12-13 23-12 4-16 16-26 32-26m40 0c7-11 18-16 28-14"/></svg>';
+    for(const [side,period] of [['back',26500],['front',31900]]){
+      let layer=kid.querySelector(':scope > .td-global-sky-'+side);
+      if(!layer){
+        layer=document.createElement('div');layer.className='td-global-sky td-global-sky-'+side;
+        layer.setAttribute('aria-hidden','true');layer.innerHTML=art;
+        layer.style.setProperty('--td-cloud-period',period+'ms');
+        layer.style.setProperty('--td-cloud-phase',-(Date.now()%(period*2))+'ms');
+        if(side==='back')kid.prepend(layer);else kid.append(layer);
       }
-      return sky;
-    }
-    const back=plane(false), front=plane(true);
-    const live=document.getElementById('wxFx'),kind=live?.dataset.wx||root.dataset.wx||'';
-    for(const [i,sky] of [back,front].entries()){
-      if(sky.hidden===enabled)sky.hidden=!enabled;
-      if(!enabled||(sky.dataset.wx===kind&&sky._source===live))continue;
-      sky.dataset.wx=kind;sky._source=live;
-      const particles=live&&local?[...live.querySelectorAll('i')]:[];
-      const stride=Math.max(1,Math.ceil(particles.length/(i?5:14)));
-      const sample=particles.filter((_,j)=>j%stride===(i&&stride>1?1:0));
-      // The front plane uses a different phase to avoid painting the same cloud twice.
-      sky.querySelector('.td-sky-particles').replaceChildren(...sample.map((el,j)=>{
-        const node=el.cloneNode(false);
-        if(i&&node.classList.contains('wx-cloud'))node.style.setProperty('--d',String(-31-j*23)+'s');
-        if(node.classList.contains('wx-cloud')||node.classList.contains('wx-gust'))node.textContent=el.textContent;
-        return node;
-      }));
+      if(layer.hidden===enabled)layer.hidden=!enabled;
     }
   }
   let drillBar=null;
@@ -1174,19 +1156,24 @@ html[data-theme=night] #kidView #mmView .td-cloud-shape path:first-child{fill:#a
 html[data-theme=night] #kidView #mmView .td-board-sky-front .td-cloud-shape{opacity:.5}
 @keyframes tdCloudBank{from{transform:translateX(-8%) translateY(1%)}to{transform:translateX(32%) translateY(-5%)}}
 @keyframes tdCloudQuiet{from{transform:translateX(-4%)}to{transform:translateX(8%)}}
+
 #kidView > .td-global-sky{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 #kidView > .td-global-sky[hidden],html[data-fxoff="1"] #kidView > .td-global-sky{display:none!important}
 #kidView.td-sky-global-active{isolation:isolate}
-#kidView > .td-global-sky.td-board-sky-back{z-index:0}
-#kidView > .td-global-sky.td-board-sky-front{z-index:16}
-#kidView > .td-global-sky .td-cloud-shape{position:absolute;pointer-events:none;width:clamp(118px,17vw,233px);height:auto;filter:none;animation:tdCloudBank 23s ease-in-out infinite alternate}
-#kidView > .td-global-sky .td-cloud-shape path:first-child{fill:#e8f5ff;stroke:#6f88b5;stroke-width:4;stroke-linejoin:round}
+#kidView > .td-global-sky-back{z-index:0}
+#kidView > .td-global-sky-front{z-index:18}
+#kidView > .td-global-sky .td-cloud-shape{position:absolute;display:block;pointer-events:none;width:clamp(118px,17vw,233px);height:auto;animation:tdCloudGlide var(--td-cloud-period) ease-in-out var(--td-cloud-phase) infinite alternate}
+#kidView > .td-global-sky .td-cloud-shape path:first-child{fill:#e8f5ff;stroke:#748eb8;stroke-width:3.5;stroke-linejoin:round}
 #kidView > .td-global-sky .td-cloud-shape path+path{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round}
-#kidView > .td-global-sky.td-board-sky-back .td-cloud-shape{top:20%;left:-3%;opacity:.77}
-#kidView > .td-global-sky.td-board-sky-front .td-cloud-shape{right:-6%;bottom:6%;width:clamp(110px,15vw,195px);opacity:.46;animation-direction:alternate-reverse}
+#kidView > .td-global-sky-back .td-cloud-shape{top:14%;left:-2%;opacity:.68}
+#kidView > .td-global-sky-front .td-cloud-shape{right:-3.5%;bottom:4%;width:clamp(105px,13vw,190px);opacity:.32;animation-direction:alternate-reverse}
 #kidView.td-sky-global-active .kv-card{position:relative;z-index:1}
+#kidView.td-sky-global-active #mmView{background-color:transparent}
+#kidView.td-sky-global-active #mmView>.mm{background:linear-gradient(151deg,#dfedffde,#eff6ffe0 62%,#fff9) }
+html[data-theme=night] #kidView.td-sky-global-active #mmView>.mm{background:linear-gradient(151deg,#26334be6,#222d43eb)}
 html.tab-hidden #kidView .td-global-sky .td-cloud-shape{animation-play-state:paused!important}
-@media(prefers-reduced-motion:reduce){#kidView > .td-global-sky .td-cloud-shape{animation-name:tdCloudQuiet;animation-duration:28s}}
+@keyframes tdCloudGlide{from{transform:translateX(-10%)}to{transform:translateX(19%)}}
+@media(prefers-reduced-motion:reduce){#kidView > .td-global-sky .td-cloud-shape{animation-name:tdCloudQuiet}}
 html.tab-hidden #kidView #mmView :is(.td-cloud-shape,.td-sky-particles i){animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){#kidView #mmView .td-cloud-shape{animation-name:tdCloudQuiet!important;animation-duration:28s!important}#kidView #mmView .td-sky-particles i{display:none!important}}
 #kidView #mmView .mm:not(.mm-ex)>:is(.mm-trim,.mm-banner,.mm-grid,.td-mm-overnight-grid,.mm-free,.mm-ruler){position:relative;z-index:1}
@@ -1236,6 +1223,19 @@ html[data-theme] #kidView .mm-ex .ex-subj,html[data-theme] #kidView .mm-ex .ex-s
 #kidView .mm-ex .ex-tl .ex-words a{color:#c2dcff}
 #kidView .mm-ex .ex-tl .td-lamp-on .ex-words b{color:#fff9d4}
 @media(max-height:600px){#kidView .mm-ex .ex-tl{--td-signal-size:clamp(1.75em,5.4vh,2.7em);gap:.24em;padding:.45em .36em}#kidView .mm-ex .ex-tl > *{gap:.1em}}
+
+#kidView .mm-ex .ex-tl{border-color:#a4b5dc;background:radial-gradient(ellipse at 33% -8%,#6476a2,transparent 53%),linear-gradient(160deg,#293454,#141d37 90%);border-radius:1.35em}
+#kidView .mm-ex .ex-tl > *{position:relative;isolation:isolate}
+#kidView .mm-ex .ex-tl > *::before{content:"";position:absolute;left:50%;top:.18em;bottom:auto;right:auto;height:calc(var(--td-signal-size) * .63);width:calc(var(--td-signal-size) * 1.55);transform:translateX(-50%);background:linear-gradient(#7d90b4,#3f5074 52%,#293956);border:0;border-radius:.34em .34em .9em .9em;clip-path:polygon(0 0,100% 0,82% 100%,18% 100%);z-index:-1;box-shadow:none}
+#kidView .mm-ex .ex-tl > *::after{content:none}
+#kidView .mm-ex .ex-tl > :last-child::before{content:none}
+#kidView .mm-ex .ex-tl > * .ex-lamp{border:2px solid #b3bfdf;background-image:radial-gradient(circle at 31% 25%,#fff9 0 7%,transparent 10%),radial-gradient(circle at 41% 17%,#fff6 0 4%,transparent 7%),linear-gradient(147deg,#fff5,transparent 58%,#1b2443a0);background-blend-mode:screen,screen,normal}
+#kidView .mm-ex .ex-tl .td-lamp-on:nth-child(1) .ex-lamp{background-color:#ea5668}
+#kidView .mm-ex .ex-tl .td-lamp-on:nth-child(2) .ex-lamp{background-color:#ffdd7c}
+#kidView .mm-ex .ex-tl .td-lamp-on:nth-child(3) .ex-lamp{background-color:#69e0a4}
+#kidView .mm-ex .ex-tl .td-lamp-on:nth-child(2) .ex-lamp::after{content:"";position:absolute;inset:auto 13% 9%;height:34%;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2034%2016%22%3E%3Cellipse%20cx%3D%226%22%20cy%3D%2211%22%20rx%3D%223%22%20ry%3D%221.5%22%20fill%3D%22%23fb8a91%22%2F%3E%3Cellipse%20cx%3D%2228%22%20cy%3D%2211%22%20rx%3D%223%22%20ry%3D%221.5%22%20fill%3D%22%23fb8a91%22%2F%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%227%22%20rx%3D%222.6%22%20ry%3D%224.1%22%20fill%3D%22%23443153%22%2F%3E%3Cellipse%20cx%3D%2224%22%20cy%3D%227%22%20rx%3D%222.6%22%20ry%3D%224.1%22%20fill%3D%22%23443153%22%2F%3E%3Ccircle%20cx%3D%229%22%20cy%3D%225.7%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2223%22%20cy%3D%225.7%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M14%2011q3%204%206%200%22%20fill%3D%22none%22%20stroke%3D%22%23443153%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;pointer-events:none}
+#kidView .mm-ex .ex-tl .td-lamp-on:nth-child(2) .ex-lw{transform:translateY(-.24em)}
+#kidView .mm-ex .ex-tl > * .ex-words{padding-inline:.2em}
 #kidView .mm-ex .ex-tl{box-shadow:inset 0 .2em .6em #090f26aa,0 .17em 0 #ffffffa1}
 #kidView .mm-ex .ex-dlist li{box-shadow:0 .13em 0 #448d7344,inset 0 .06em 0 #fff}
 #mmView .mm-ex .td-ac-launch{box-shadow:0 .13em 0 #694eb094}
@@ -3999,28 +3999,6 @@ function tdHabitatGlass(){
     const exact=matches.filter(m=>m.exact);if(exact.length===1)return exact[0];
     return matches.length===1?matches[0]:null;
   }
-  if(new URLSearchParams(location.search).get('tdStarAudit')==='1'){
-    const show=()=>{
-      const describe=x=>x&&typeof x==='object'?Object.fromEntries(Object.keys(x).filter(k=>/date|time|hatch|born|created|at$|since|star|round|earned|log|history|award|id$/i.test(k)).map(k=>{
-        const v=x[k];return [k,v&&typeof v==='object'?{keys:Object.keys(v).slice(0,12),length:Array.isArray(v)?v.length:undefined}:typeof v==='number'||typeof v==='boolean'||typeof v==='string'&&/^[\w: .+\-TZ/]{1,45}$/.test(v)?v:typeof v];
-      })):{};
-      const rows=native()||[], current=typeof pet==='function'?pet():null;
-      const d=typeof data==='object'&&data?data:{};
-      const related={};
-      for(const k of Object.keys(d).filter(k=>/star|jar|pet|zoo|todo|task|award/i.test(k))){
-        const v=d[k];
-        if(Array.isArray(v)){
-          const found=v.filter(x=>/give the class dojo points\s*\(star|\bstar jar\b/i.test(String(x?.text??x?.title??x?.name??x?.label??'')));
-          related[k]={count:v.length,rowKeys:Object.keys(v.find(x=>x&&typeof x==='object')||{}),starEntries:found.slice(0,30).map(describe)};
-        }else if(v&&typeof v==='object')related[k]={keys:Object.keys(v).slice(0,35),record:describe(v)};
-      }
-      const panel=make('details',null,'td-star-audit');panel.open=true;
-      const summary=make('summary','Star and hatch record check'), pre=make('pre');
-      pre.textContent=JSON.stringify({pets:rows.slice(0,18).map(p=>({kind:p.kind,keys:Object.keys(p),times:describe(p)})),active:current?{fields:Object.keys(current),times:describe(current)}:null,related},null,2);
-      panel.append(summary,pre);document.body.append(panel);
-    };
-    setTimeout(show,700);
-  }
   const EMPTY='No habitat recorded';
   function rooms(hab){
     const out=new Map();
@@ -4060,61 +4038,18 @@ function tdHabitatGlass(){
     }
     return null;
   }
-  function recordHatches(o,list,stamp){
-    // Use the class jar's accumulated awards, not the number currently sitting in the jar.
-    // A measured lifetime requires a native hatch record or an egg-to-hatch transition we observed.
-    o.hatchClock=Array.isArray(o.hatchClock)?o.hatchClock:[];
-    o.petHatches=o.petHatches&&typeof o.petHatches==='object'?o.petHatches:{};
-    o.seenPets=o.seenPets&&typeof o.seenPets==='object'?o.seenPets:{};
-    if(!o.hatchClock.length||o.hatchClock[o.hatchClock.length-1][1]!==o.total){
-      o.hatchClock.push([stamp,o.total]);
-      if(o.hatchClock.length>1000)o.hatchClock.shift();
-    }
-    const date=x=>{
-      const t=typeof x==='number'?(x<1e11?x*1000:x):typeof x==='string'&&/^\d{4}-\d{2}-\d{2}T/.test(x)?Date.parse(x):NaN;
-      return Number.isFinite(t)&&t<=stamp&&t>=o.hatchClock[0][0]?t:null;
-    };
-    const zeroAt=x=>{
-      const t=date(x);if(t===null)return null;
-      let best=o.hatchClock[0][1];
-      for(const row of o.hatchClock){if(row[0]>t)break;best=row[1];}
-      return best;
-    };
-    const idKey=p=>p?.id!=null||p?.uid!=null?JSON.stringify(String(p.id??p.uid)):null;
-    const alias=p=>JSON.stringify([norm(p?.kind),norm(p?.name)]);
-    const explicit=p=>{
-      for(const key of ['starsGainedSinceHatch','starsWitnessedSinceHatch','starsSinceHatch']){
-        const n=p?.[key];if(Number.isInteger(n)&&n>=0)return n;
-      }
-      return null;
-    };
-    let active=null;
-    try{active=typeof pet==='function'?pet():null;}catch(_){}
-    if(active?.kind&&active?.name&&!isKoda(active)){
-      const key=idKey(active)||alias(active), t=date(active.hatchedAt??active.hatchedOn);
-      let hatched=active.hatched===true?true:active.hatched===false?false:null;
-      const stages=model(active)?.stages;
-      if(hatched===null&&typeof petSec==='function'&&typeof stages?.[0]==='string'&&/🥚|>\s*egg\s*</i.test(stages[0])){
-        const stage=Math.floor((petSec(active)/Math.max(1,(active.goal||60)*60))*4);
-        if(Number.isFinite(stage))hatched=stage>0;
-      }
-      if(t!==null||hatched===true&&o.eggIdentity===key){
-        const known=zeroAt(active.hatchedAt??active.hatchedOn);
-        const birth={zero:known??o.total,when:stamp,alias:alias(active),used:null};
-        if(!o.petHatches[key])o.petHatches[key]=birth;
-        if(o.eggIdentity===key)o.eggIdentity=null;
-      }else if(hatched===false&&o.eggIdentity!==key)o.eggIdentity=key;
-    }
+  function recordHatches(o,list){
+    const p=typeof pet==='function'?pet():null;
+    if(p&&typeof tdNativeStarArchive==='function'&&tdNativeStarArchive(p)&&typeof save==='function')save();
+    const archive=Array.isArray(p?.tdStarAwards)?p.tdStarAwards:[];
+    const cutoff=Number(p?.tdStarCoverageAt)||Infinity;
+    const countAfter=stamp=>archive.reduce((n,e)=>n+(e&&Number.isFinite(e.at)&&e.at>stamp&&!e.removed?1:0),0);
     for(const item of list){
-      const k=JSON.stringify(item.id), p=item.p, a=alias(p);
-      let first=o.seenPets[k];
-      if(!Number.isFinite(first)){first=stamp;o.seenPets[k]=stamp;}
-      const nativeZero=zeroAt(p.hatchedAt??p.hatchedOn);
-      const match=o.petHatches[k]||Object.values(o.petHatches).find(x=>x.used===k||(!x.used&&x.alias===a&&x.when<=first&&list.filter(o2=>alias(o2.p)===a).length===1));
-      if(match&&!match.used)match.used=k;
-      const tally=explicit(p);
-      const baseline=nativeZero??match?.zero??null;
-      item.stars=tally??(Number.isFinite(baseline)?Math.max(0,o.total-baseline):null);
+      const h=Number(item.p?.hatchedAt), moved=Number(item.p?.at);
+      if(h>=cutoff&&Number.isFinite(h)){item.stars=countAfter(h);item.starBasis='hatch';}
+      else if(Number.isFinite(h)&&h>0){item.stars=countAfter(h);item.starBasis='since-hatch-lower';}
+      else if(Number.isFinite(moved)&&moved>0){item.stars=countAfter(moved);item.starBasis='move-in';}
+      else{item.stars=null;item.starBasis='missing';}
     }
   }
   function track(hab,finishing=false,write=true){
@@ -4126,12 +4061,12 @@ function tdHabitatGlass(){
       else if(n===0&&o.high>=cap)o.high=0;
       else if(n>o.high){o.total+=n-o.high;o.high=n;}
     }
-    recordHatches(o,list,Date.now());
+    recordHatches(o,list);
     for(const item of list){
       const stars=item.stars, existing=o.entries.find(e=>e.id===item.id&&e.habitat===item.habitat);
       if(existing){if(existing.name!==item.name)existing.name=item.name;if(finishing)existing.departed=now;}
       else if(item.habitat!==EMPTY||finishing)o.entries.push({id:item.id,name:item.name,habitat:item.habitat,signed:now,...(finishing?{departed:now}:{})});
-      if(finishing)for(const e of o.entries){if(e.id===item.id){e.departed=now;e.stars=stars;}}
+      if(finishing)for(const e of o.entries){if(e.id===item.id){e.departed=now;e.stars=stars;e.starBasis=item.starBasis;}}
     }
     const saved=!write||JSON.stringify(o)===previous||storeBook(o);
     return {o,list,saved};
@@ -4155,7 +4090,7 @@ function tdHabitatGlass(){
     const tabs=make('div',null,'td-book-pages');
     for(const [name,entries] of groups){
       const d=make('details'),line=make('summary',name+' · '+entries.length),list=make('ul');
-      for(const e of entries)list.append(make('li',e.name+(e.departed?' · departed':'')+(Number.isFinite(e.stars)?' · '+e.stars+' tracked stars':'')));
+      for(const e of entries)list.append(make('li',e.name+(e.departed?' · departed':'')+(Number.isFinite(e.stars)?' · '+(e.starBasis==='hatch'?'':'at least ')+e.stars+' stars':'')));
       d.append(line,entries.length?list:make('p','No signatures yet.'));tabs.append(d);
       if(entries.length&&!tabs.querySelector('details[open]'))d.open=true;
     }
@@ -4196,7 +4131,7 @@ function tdHabitatGlass(){
     const list=(raw.length?raw:preview?[{id:'demo-1',name:'Captain Wiggles',p:{},stars:null},{id:'demo-2',name:'Cloud Puff',p:{},stars:null}]:[]);
     if(!list.length)return;
     const snapshot=track(hab,false,false);
-    for(const item of list)item.stars=snapshot.list.find(p=>p.id===item.id)?.stars??null;
+    for(const item of list){const trace=snapshot.list.find(p=>p.id===item.id);item.stars=trace?.stars??null;item.starBasis=trace?.starBasis||'missing';}
     const sequence=dlg||openDialog(preview?'Farewell preview':'Pet farewells');if(!sequence)return;
     const {panel,title}=sequence;
     panel.classList.add('td-farewell-full');
@@ -4269,10 +4204,12 @@ function tdHabitatGlass(){
       pos.textContent='Goodbye '+(i+1)+' of '+list.length;
       panel.dataset.starTier=n>=10?'grand':n>=6?'bright':n>=3?'sparkly':n>0?'first':'welcome';
       tier.textContent=n>=10?'Star Jar Superstar!':n>=6?'Give a big star cheer!':n>=3?'A sparkling send-off!':n>0?'A little star cheer!':'A big goodbye, friend!';
-      if(n===null)stars.textContent='No hatch-day star record for '+pet.name+' yet.';
+      if(n===null)stars.textContent='No dated pet record is available.';
+      else if(n===0&&pet.starBasis!=='hatch')stars.textContent='No dated star awards could be verified for this pet.';
       else{
-        const num=make('b',String(n),'td-goodbye-number');
-        const words=n===1?' star gained since hatching':' stars gained since hatching';
+        const exact=pet.starBasis==='hatch',num=make('b',(exact?'':'At least ')+String(n),'td-goodbye-number');
+        const period=pet.starBasis==='move-in'?' since moving into the habitat':' since hatching';
+        const words=(n===1?' star gained':' stars gained')+period+(exact?'':' · dated records only');
         stars.replaceChildren(num,document.createTextNode(words));
       }
       quote.textContent=last?'One last hug for Koda!':say[i%say.length];
@@ -5152,6 +5089,55 @@ function patchPage(html){
     s=s.replace("  if (!pic) return null;\n  await inboxPut('pv-' + k, pic)", "  if (!pic && pre==='ss-' && /\\.(pptx|ppsx|potx)$/i.test(n) && typeof tdFirstSlide!=='undefined' && !tdLiteBoard) pic=await tdFirstSlide.render(f).catch(()=>null);\n  if (!pic) return null;\n  await inboxPut('pv-' + k, pic)");
     return s;
   });
+  optional('kidview.js',s=>{
+    const start="function petNewEgg(p) {";
+    const stage="  let sec = petSec(p);\n  if (sec >= goal && !p.grown)";
+    const oldStop="function petStop(p) { p.sec = petSec(p); p.runFrom = 0; }";
+    const award="function starWhySet(p, i, r) { p.why = p.why || []; p.why[i] = { r, at: Date.now() }; }";
+    const fit="function starWhyFit(p) { p.why = (p.why || []).slice(0, p.stars); }";
+    if(![start,stage,oldStop,award,fit].every(x=>s.includes(x)))return s;
+    function tdNativeHatchTime(p,goal){
+      const at=Number(p.runFrom),previous=Number(p.sec)||0,hatchAtSec=goal/4;
+      if(p.tdHatchedAt||!Number.isFinite(at)||at<=0||hatchAtSec<=0||previous>=hatchAtSec||petSec(p)<hatchAtSec)return false;
+      const crossed=at+Math.round((hatchAtSec-previous)*1000);
+      if(crossed>Date.now()||crossed<at)return false;
+      p.tdHatchedAt=crossed;return true;
+    }
+    function tdNativeStarArchive(p){
+      if(!p)return false;
+      let changed=false;
+      if(!Array.isArray(p.tdStarAwards)){p.tdStarAwards=[];changed=true;}
+      if(!Number.isFinite(p.tdStarCoverageAt)){p.tdStarCoverageAt=Date.now();changed=true;}
+      const know=new Set(p.tdStarAwards.filter(e=>e&&Number.isFinite(e.at)).map(e=>e.at));
+      const add=(at,i)=>{
+        if(!Number.isFinite(at)||at<=0||at>Date.now()+1000||!Number.isInteger(i)||i<0||i>9||know.has(at))return;
+        know.add(at);p.tdStarAwards.push({at,slot:i});changed=true;
+      };
+      if(Array.isArray(p.why))p.why.slice(0,Number(p.stars)||0).forEach((x,i)=>add(x?.at,i));
+      if(typeof data==='object'&&Array.isArray(data.todo))for(const x of data.todo)add(x?.starAt,x?.star);
+      return changed;
+    }
+    function tdNativeStarEarn(p,slot,at){
+      if(!Array.isArray(p.tdStarAwards))p.tdStarAwards=[];
+      if(!Number.isFinite(p.tdStarCoverageAt))p.tdStarCoverageAt=at;
+      if(!p.tdStarAwards.some(e=>e.at===at&&e.slot===slot))p.tdStarAwards.push({at,slot});
+    }
+    function tdNativeStarUndo(p,entry,slot){
+      if(!Number.isFinite(entry?.at))return;
+      if(!Array.isArray(p.tdStarAwards))p.tdStarAwards=[];
+      const rows=p.tdStarAwards.filter(e=>e.at===entry.at);
+      const event=rows.find(e=>e.slot===slot)||rows[0];
+      if(event)event.removed=true;else p.tdStarAwards.push({at:entry.at,slot,removed:true});
+    }
+    const functions=[tdNativeHatchTime,tdNativeStarArchive,tdNativeStarEarn,tdNativeStarUndo].map(x=>x.toString()).join('\n');
+    return functions+'\n'+s.replace(start,start+'\n  delete p.tdHatchedAt;')
+      .replace(stage,"  let sec = petSec(p);\n  if (tdNativeHatchTime(p,goal)) save();\n  if (sec >= goal && !p.grown)")
+      .replace(oldStop,"function petStop(p) { tdNativeHatchTime(p,p.goal*60); p.sec = petSec(p); p.runFrom = 0; }")
+      .replace(award,"function starWhySet(p, i, r) { p.why = p.why || []; const at=Date.now(); p.why[i] = { r, at }; tdNativeStarEarn(p,i,at); }")
+      .replace(fit,"function starWhyFit(p) { const why=p.why||[];for(let i=p.stars;i<why.length;i++)tdNativeStarUndo(p,why[i],i);p.why=why.slice(0,p.stars); }")
+      .replace("p.why.splice(i, 1); starTodoDrop(i);","tdNativeStarUndo(p,p.why[i],i); p.why.splice(i, 1); starTodoDrop(i);");
+  });
+  optional('habitats.js',s=>s.replace("name: p.name || '', at: Date.now() });","name: p.name || '', at: Date.now(), ...(Number.isFinite(p.tdHatchedAt) ? {hatchedAt:p.tdHatchedAt} : {}) });"));
   if(lite){
     for(const script of ['husky.js','roampets.js','buddy.js'])optional(script,()=>';');
     optional('ambience.js',s=>s
