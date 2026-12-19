@@ -3565,7 +3565,7 @@ function tdLinkIxlSkills(){
   const codePattern=/\b(?:AML|LRA|XZT|EQR|LYJ|NUW|GQX|AGU|DES|Y8B|G7Z|S2W|YNP)\b/;
   const badges='span,b,strong,code,small';
   const style=document.createElement('style');
-  style.textContent='.td-ixl-skill{cursor:pointer;text-decoration:underline;text-underline-offset:.12em}.td-ixl-skill:focus-visible{outline:2px solid #14532d;outline-offset:3px}.td-ixl-skill:hover{filter:brightness(.88)}';
+  style.textContent='a.td-ixl-skill,a.td-ixl-skill:visited{display:inline-block;vertical-align:baseline;cursor:pointer;border-radius:999px;background:#15803d!important;color:#fff!important;padding:.015rem .26rem;font:750 .70rem/1.17 system-ui,sans-serif;letter-spacing:.025em;text-decoration:none!important;white-space:nowrap}a.td-ixl-skill:focus-visible{outline:2px solid #14532d;outline-offset:2px}a.td-ixl-skill:hover{background:#166534!important}';
   document.head.append(style);
   function link(badge){
     if(!badge.isConnected||badge.closest('a,button,[contenteditable=true]')||badge.querySelector(badges))return;
