@@ -1786,7 +1786,7 @@ function tdUnitVideoTools() {
     observer.observe(document.body,{childList:true,subtree:true});
     queue();
   }
-  return {install,videoLink,zip,office,pdf};
+  return {install,videoLink,zip,office,pdf,timed,blobFor};
 }
 
 function tdInstallEnhancementGuides() {
@@ -1959,6 +1959,282 @@ function tdTeacherManualCss(){return `
   .tm-box .tm-more .ac-unit {white-space:normal;overflow-wrap:anywhere}
 }
 `;}
+
+// Use the existing private file store. Nothing is sent to another viewer or published to Class View automatically.
+function tdSlideshowCharts(files) {
+  const map=new Map(), loaded=new Map(), timeout=files.timed;
+  let pending,running=false,again=false,preview;
+  const groups=['reading','writing','math','va'];
+  const labelRx=/\banchor[\s_-]*chart(?:s)?\b/i;
+  const writingRx=/\b(writing|writer.s|paragraph|essay|thesis|opinion writing|peer edit|conventions|revision)\b/i;
+  const imageType={'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','gif':'image/gif','webp':'image/webp'};
+  const normalize=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const plain=s=>String(s||'').replace(/\s+/g,' ').trim();
+  const pause=()=>new Promise(ok=>setTimeout(ok,0));
+  function heading(lines){
+    const arr=lines.map(plain).filter(Boolean);
+    const i=arr.slice(0,6).findIndex(s=>s.length<=145&&labelRx.test(s)&&
+      !/\b(use|refer to|review|show|see|read|introduce|revisit|display|explain|discuss|check|model with|create|complete|make|add to)\s+(?:our |the |this |your |an? )?anchor[\s_-]*charts?\b/i.test(s)&&
+      !/^(?:mini[- ]?lesson|materials|directions|teacher notes)\b/i.test(s));
+    if(i<0)return '';
+    if(/^(?:reading |writing )?anchor[\s_-]*charts?\s*[:–-]?$/i.test(arr[i])){
+      const next=arr[i+1];
+      return next&&next.length<=85?arr[i]+': '+next:arr[i];
+    }
+    return arr[i];
+  }
+  function sub(source,title){
+    return source==='reading'&&writingRx.test(title)?'writing':source;
+  }
+  function xm(t){return new DOMParser().parseFromString(t,'application/xml');}
+  function tags(node,name){return [...node.getElementsByTagNameNS('*',name)];}
+  async function readXml(z,path){const f=await z.read(path,1800000);return f?xm(await f.text()):null;}
+  const rid=n=>[...n.attributes].find(a=>a.localName==='id'&&a.prefix)?.value;
+  function wordLines(n){
+    return tags(n,'p').map(p=>tags(p,'t').map(t=>t.textContent).join('')).map(plain).filter(Boolean);
+  }
+  function chartPictures(doc){
+    return tags(doc,'pic').map(p=>{
+      const info=tags(p,'cNvPr')[0], blip=tags(p,'blip')[0];
+      const alt=plain([info?.getAttribute('title'),info?.getAttribute('descr'),info?.getAttribute('name')].filter(Boolean).join(' '));
+      const e=tags(p,'ext').find(n=>n.hasAttribute('cx')&&n.hasAttribute('cy'));
+      const area=e?Number(e.getAttribute('cx'))*Number(e.getAttribute('cy')):0;
+      const embed=blip?[...blip.attributes].find(a=>a.localName==='embed')?.value:'';
+      return {alt,area,embed};
+    }).filter(x=>x.embed);
+  }
+  async function ppt(file,source){
+    const z=await files.zip(file), pres=await readXml(z,'ppt/presentation.xml'), rel=await readXml(z,'ppt/_rels/presentation.xml.rels');
+    const map=new Map(rel?tags(rel,'Relationship').map(r=>[r.getAttribute('Id'),r.getAttribute('Target')]):[]);
+    const ordered=pres?tags(pres,'sldId').map(r=>map.get(rid(r))).filter(t=>/^(?:\/?ppt\/)?slides\/slide\d+\.xml$/.test(t||'')).map(t=>t.startsWith('/')?t.slice(1):t.startsWith('ppt/')?t:'ppt/'+t):[];
+    if(!ordered.length)ordered.push(...[...z.files.keys()].filter(t=>/^ppt\/slides\/slide\d+\.xml$/.test(t)).sort((a,b)=>Number(a.match(/(\d+)\.xml/)[1])-Number(b.match(/(\d+)\.xml/)[1])));
+    const slideSize=pres&&tags(pres,'sldSz')[0];
+    const area=slideSize?Number(slideSize.getAttribute('cx'))*Number(slideSize.getAttribute('cy')):0;
+    const rows=[];
+    for(let index=0;index<Math.min(ordered.length,500);index++){
+      const path=ordered[index], doc=await readXml(z,path);if(!doc)continue;
+      if(doc.documentElement?.getAttribute('show')==='0')continue;
+      const text=wordLines(doc), pictures=chartPictures(doc);
+      const named=pictures.find(x=>labelRx.test(x.alt));
+      const title=heading(text)||((named&&named.alt)||'');
+      if(title){
+        let media='';
+        // Use the original chart graphic only when it is labeled as such, or overwhelmingly fills a labeled slide.
+        const big=[...pictures].sort((a,b)=>b.area-a.area)[0];
+        const chosen=named||(area&&big?.area/area>=.52&&pictures.filter(p=>p.area/area>=.12).length===1?big:null);
+        if(chosen){
+          const sh=path.split('/').pop();
+          const rels=await readXml(z,'ppt/slides/_rels/'+sh+'.rels');
+          const found=rels&&tags(rels,'Relationship').find(r=>r.getAttribute('Id')===chosen.embed&&r.getAttribute('TargetMode')!=='External');
+          const t=found?.getAttribute('Target')||'';
+          if(/^\.\.\/media\/[\w .-]+\.(?:png|jpe?g|gif|webp)$/i.test(t)&&z.files.has('ppt/'+t.slice(3)))media='ppt/'+t.slice(3);
+        }
+        rows.push({title:title.slice(0,150),page:index+1,kind:media?'image':'slide',media,subj:sub(source,title)});
+      }
+      if(index%12===0)await pause();
+    }
+    return {rows,partial:ordered.length>500};
+  }
+  async function withPdf(file,fn,ms=12000,getPdf=pvPdfjs) {
+    const lib=await timeout(getPdf(),6500);
+    const task=lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false});
+    try{return await timeout(task.promise.then(fn),ms);}
+    finally{task.destroy().catch(()=>{});}
+  }
+  function pageLines(text){
+    const out=[];let line='';
+    for(const t of text.items){
+      line+=(t.str||'');
+      if(t.hasEOL){out.push(plain(line));line='';}
+    }
+    if(line)out.push(plain(line));
+    return out;
+  }
+  async function pdf(file,source,getPdf=pvPdfjs) {
+    const rows=[];let limit=false;
+    return withPdf(file,async doc=>{
+      limit=doc.numPages>350;
+      for(let i=1;i<=Math.min(350,doc.numPages);i++){
+        const p=await doc.getPage(i);
+        const title=heading(pageLines(await p.getTextContent()));
+        if(title)rows.push({title,page:i,kind:'pdf',subj:sub(source,title)});
+        p.cleanup();if(i%8===0)await pause();
+      }
+      return {rows,partial:limit};
+    },15000,getPdf).catch(e=>{if(rows.length)return {rows,partial:true};throw e;});
+  }
+  function list(subj){
+    const pick=x=>subj==='reading'||subj==='writing'?['reading','writing'].includes(x.subj):x.subj===subj;
+    return (data.slideshows||[]).filter(x=>x.id&&x.unit&&pick(x)).map(x=>{
+      const n=x.name||x.title||'Slideshow', ext=String(n).split('.').pop().toLowerCase();
+      return {id:'ss-'+x.id,rawId:x.id,title:x.title||String(n).replace(/\.[^.]+$/,''),ext:x.file&&(/pdf/i.test(x.type||'')||ext==='pdf')?'pdf':ext,unit:x.unit,subj:x.subj,linked:!x.file,key:JSON.stringify([x.id,x.unit,x.subj,x.name,x.at,x.up,x.url])};
+    });
+  }
+  async function getFile(s){
+    if(!loaded.has(s.key)){
+      // Reuse only one file at a time; large uploaded decks need not remain in memory.
+      loaded.clear();
+      const p=files.blobFor(s);loaded.set(s.key,p);
+      p.then(b=>{if(!b)loaded.delete(s.key);},()=>loaded.delete(s.key));
+    }
+    return loaded.get(s.key);
+  }
+  async function scan(s) {
+    if(s.linked||!/^(pptx|ppsx|potx|pdf)$/.test(s.ext))return {rows:[],unsupported:true};
+    const id='td-slide-chart-index-v1:'+s.id;
+    try{
+      const b=await timeout(inboxGet(id),2800), j=b&&JSON.parse(await b.text());
+      if(j?.key===s.key&&Array.isArray(j.rows))return j;
+    }catch(_){}
+    const file=await getFile(s);if(!file)return {rows:[],failed:true};
+    if(s.ext==='pdf'&&file.size>38e6)return {rows:[],unsupported:true};
+    let result=s.ext==='pdf'?await pdf(file,s.subj):await ppt(file,s.subj);
+    if(!result.partial)await timeout(inboxPut(id,new Blob([JSON.stringify({...result,key:s.key})],{type:'application/json'})),2800).catch(()=>{});
+    return result;
+  }
+  function el(t,text,cl){
+    const e=document.createElement(t);if(text)e.textContent=text;if(cl)e.className=cl;return e;
+  }
+  function idFor(s,r){return s.id+'|'+r.page+'|'+r.subj;}
+  function already(s,r){
+    const n=normalize(r.title).replace(/anchorchart(s)?/g,'');
+    return acList().some(x=>x.subj===r.subj&&x.unit===s.unit&&
+      (x.tdSlideChart===idFor(s,r)||(n.length>=5&&normalize(x.title||String(x.name||'').replace(/\.[^.]+$/,'')).replace(/anchorchart(s)?/g,'')===n)));
+  }
+  async function picture(s,r) {
+    const b=await getFile(s);if(!b)throw Error('The slideshow file is not available on this device.');
+    if(r.kind==='image'){
+      const entry=await (await files.zip(b)).read(r.media,15000000);
+      const kind=imageType[r.media.split('.').pop().toLowerCase()];
+      if(!entry||!kind)throw Error('The slideshow picture could not be loaded.');
+      return entry.slice(0,entry.size,kind);
+    }
+    if(r.kind!=='pdf')throw Error('Export the PowerPoint as a PDF to preview the original chart slide.');
+    return withPdf(b,async doc=>{
+      const page=await doc.getPage(r.page), natural=page.getViewport({scale:1});
+      const vp=page.getViewport({scale:Math.min(2.2,1750/Math.max(natural.height,natural.width))});
+      const cv=el('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);
+      await page.render({canvasContext:cv.getContext('2d',{alpha:false}),viewport:vp}).promise;
+      return await new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(Error('Could not render the slide')),'image/png'));
+    });
+  }
+  function openSource(s){
+    const btn=[...document.querySelectorAll('[data-ss-open]')].find(b=>b.dataset.ssOpen===s.rawId);
+    if(btn)btn.click();
+    else if(typeof ssFileUrl==='function')ssFileUrl(s.rawId).then(url=>{if(url)window.open(url,'_blank','noopener');});
+  }
+  async function show(s,r) {
+    preview?.close();
+    const d=el('dialog',null,'td-slide-chart-dialog');preview=d;
+    const close=el('button','Close');close.type='button';close.onclick=()=>d.close();
+    const title=el('h3',r.title), label=el('p',s.title+' · Slide '+r.page);
+    const status=el('p',r.kind==='slide'?'This chart is built from PowerPoint text and shapes. Open the original deck at the slide shown above. A PDF copy lets Teacher Desk preview the whole slide.':'Loading the original chart…');
+    status.setAttribute('role','status');
+    const open=el('button','Open slideshow');open.type='button';open.onclick=()=>openSource(s);
+    d.append(close,title,label,status,open);document.body.append(d);d.showModal();
+    let url='';
+    d.addEventListener('close',()=>{if(url)URL.revokeObjectURL(url);d.remove();},{once:true});
+    if(r.kind==='slide')return;
+    try{
+      const b=await picture(s,r);if(!d.open)return;
+      url=URL.createObjectURL(b);
+      const img=el('img');img.alt=r.title;img.src=url;d.insertBefore(img,status);
+      status.textContent=r.kind==='pdf'?'Original slide':'Original chart image from the slide';
+      const button=el('button',already(s,r)?'Already saved':'Add to Class View');button.type='button';button.disabled=already(s,r);
+      button.onclick=async()=>{
+        if(already(s,r))return;
+        button.disabled=true;
+        try{
+          const ext=b.type==='image/jpeg'?'jpg':b.type.split('/')[1]||'png';
+          const f=new File([b],r.title.replace(/[^\p{L}\p{N} ._-]/gu,'').slice(0,86)+'.'+ext,{type:b.type});
+          // Use the same upload store and sync flow as a chart the teacher attached by hand.
+          const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+          await inboxPut('ac-'+id,f);
+          const item={id,subj:r.subj,unit:s.unit,title:r.title,name:f.name,type:f.type,at:Date.now(),tdSlideChart:idFor(s,r)};
+          acList().push(item);save();renderAnchorsTeacher();
+          status.textContent='Saved to Anchor Charts on this device. Syncing…';
+          const uploaded=await timeout(acCloudUp(item,f),10000).catch(()=>false);
+          if(uploaded){save();renderAnchorsTeacher();}
+          if(typeof kvUvRefresh==='function')kvUvRefresh();
+          button.textContent='Saved';
+          status.textContent=uploaded?'Saved. It’s ready for Class View on your other devices.':'Saved on this device. Use “not online yet” on the chart to retry sync.';
+        }catch(_){button.disabled=false;status.textContent='Could not save the chart. Please try again.';}
+      };
+      d.append(button);
+    }catch(e){if(d.open)status.textContent=e.message||'Could not load the chart.';}
+  }
+  function draw(sec,subj,sources){
+    const found=[];
+    const seen=new Set();
+    for(const s of sources)for(const r of map.get(s.key)?.rows||[]){
+      if(r.subj!==subj||already(s,r))continue;
+      const key=idFor(s,r);
+      if(seen.has(key))continue;seen.add(key);found.push([s,r]);
+    }
+    const scanned=sources.filter(s=>map.has(s.key)).length;
+    const partial=sources.some(s=>map.get(s.key)?.partial||map.get(s.key)?.failed);
+    const unavailable=sources.some(s=>map.get(s.key)?.unsupported);
+    const sig=JSON.stringify([scanned,sources.length,partial,unavailable,found.map(([s,r])=>[s.key,r.page,r.title])]);
+    let box=sec.querySelector('.td-slide-chart-auto');
+    if(box?.dataset.signature===sig)return;
+    if(!box){box=el('section',null,'td-slide-chart-auto');sec.append(box);}
+    box.dataset.signature=sig;
+    const h=el('strong',found.length?'From slideshows ('+found.length+')':'From slideshows');
+    const status=el('p',scanned<sources.length?'Checking slideshows ('+scanned+' of '+sources.length+')…':
+      !sources.length?'Upload a slideshow to look for anchor charts.':
+      found.length?'Open a chart to see the original, or add it to Class View.':'No additional labeled anchor charts found.','muted');
+    status.setAttribute('role','status');box.replaceChildren(h,status);
+    const units=new Map();
+    for(const [s,r] of found){
+      let rows=units.get(s.unit);
+      if(!rows){
+        const g=el('div',null,'ac-unit');g.append(el('b',acUnitName(subj,s.unit)));rows=el('ul');g.append(rows);box.append(g);units.set(s.unit,rows);
+      }
+      const row=el('li'), btn=el('button',r.title,'ac-chip linkish');btn.type='button';btn.onclick=()=>show(s,r);
+      row.append(btn,el('small',s.title+' · Slide '+r.page+(r.kind==='slide'?' · Opens in PowerPoint':''),'muted'));rows.append(row);
+    }
+    if(unavailable)box.append(el('p','Linked or older decks aren’t scanned here. Upload a PowerPoint or PDF copy.','muted'));
+    if(partial){
+      const p=el('p','Some slides couldn’t be checked. ','muted'), b=el('button','Check again','linkish');b.type='button';
+      b.onclick=()=>{for(const s of sources){const e=map.get(s.key);if(e?.failed||e?.partial)map.delete(s.key);}queue();};
+      p.append(b);box.append(p);
+    }
+  }
+  function views(){
+    if(document.hidden||document.querySelector('#kidView:not([hidden])')?.getClientRects().length)return [];
+    return [...document.querySelectorAll('.ac-wrap > details.ac-sec[open]')].filter(x=>x.getClientRects().length&&!x.closest('#kidView')).map(x=>({sec:x,subj:x.querySelector('[data-ac-subj]')?.dataset.acSubj})).filter(x=>groups.includes(x.subj));
+  }
+  async function run(){
+    pending=null;
+    if(running){again=true;return;}running=true;
+    try{
+      for(const {sec,subj} of views()){
+        const ss=list(subj), cur=sec.querySelector('select[name=unit]')?.value;
+        ss.sort((a,b)=>Number(b.unit===cur)-Number(a.unit===cur));
+        draw(sec,subj,ss);
+        for(const s of ss){
+          if(!sec.isConnected||!sec.open||!sec.getClientRects().length||document.hidden)break;
+          if(!map.has(s.key)){
+            try{map.set(s.key,await scan(s));}catch(_){map.set(s.key,{rows:[],failed:true});}
+            if(sec.isConnected)draw(sec,subj,ss);
+          }
+        }
+      }
+    }finally{running=false;if(again){again=false;queue();}}
+  }
+  function queue(){if(!pending)pending=setTimeout(()=>run().catch(()=>{}),240);}
+  function install(){
+    if(typeof acList!=='function'||typeof data==='undefined')return;
+    const style=el('style');style.textContent='.td-slide-chart-auto{margin:.7rem 0 .2rem;border:1px solid currentColor;border-radius:.6rem;padding:.55rem .7rem}.td-slide-chart-auto p,.td-slide-chart-auto small{margin:.25em .35em;font-size:.82em}.td-slide-chart-auto ul{margin:.3em 0;padding-inline-start:1em}.td-slide-chart-auto li{margin:.22em 0}.td-slide-chart-auto .ac-chip{white-space:normal;overflow-wrap:anywhere;text-align:left;max-width:100%}.td-slide-chart-dialog{max-width:min(94vw,1100px);max-height:90vh}.td-slide-chart-dialog img{display:block;max-width:100%;max-height:68vh;object-fit:contain;margin:.4rem auto}.td-slide-chart-dialog button{margin-inline-end:.5em}';document.head.append(style);
+    document.addEventListener('toggle',e=>{if(e.target.matches?.('details')&&e.target.open&&views().length)queue();},true);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue();});
+    const watch=new MutationObserver(records=>{
+      if(records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.('.ac-wrap,.ss-sec,.ac-sec:not(.uv-sec)')||n.querySelector?.('.ac-wrap,.ss-sec,.ac-sec:not(.uv-sec)')))))queue();
+    });
+    watch.observe(document.body,{childList:true,subtree:true});queue();
+  }
+  return {install,ppt,pdf,heading,sub};
+}
 
 function patchPage(html){
   const lite=typeof location!=='undefined'&&new URLSearchParams(location.search).get('board')==='lite';
@@ -2199,7 +2475,7 @@ document.addEventListener('keydown',e=>{
     '<details id="td-readaloud-bookshelf" class="plan" style="margin:.65rem 0"><summary><strong>📚 Bookshelf</strong></summary>'+
     '<p><cite>Fenway and Hattie</cite> by Victoria J. Coe · Finished · One City Reads</p></details>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+installClassNewsletter.toString()+')(() => typeof data === "undefined" ? null : data);</'+'script></body>');
-  if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdUnitVideoTools.toString()+')().install();</'+'script></body>');
+  if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>const tdMediaFiles=('+tdUnitVideoTools.toString()+')();tdMediaFiles.install();('+tdSlideshowCharts.toString()+')(tdMediaFiles).install();</'+'script></body>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdInstallEnhancementGuides.toString()+')();</'+'script></body>');
   return html;
 }
