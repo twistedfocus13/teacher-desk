@@ -3042,14 +3042,55 @@ function tdBenchmarkBook(){
     }
     box.append(make('p','Only confirmed lesson entries are listed here. Open the bank for the full list.'));
   }
+  const wordNotes={"concerned":["Worried about someone or something.","Teacher manual p. 136 · Week 1 slide 19"],"skidded":["Slid or slipped.","Teacher manual p. 136 · Week 1 slide 18"],"contraption":["An unusual machine or tool.","Teacher manual p. 152 · Week 1 slide 85"],"involuntarily":["Without doing it on purpose.","Teacher manual p. 152 · Week 1 slide 86 (word family: involuntary)"],"dangled":["Hung loosely.","Student text p. 12 · Week 2 slide 10"],"dank":["Wet and often cold.","Week 2 slide 7"],"rein":["A strap or rope used to control an animal.","Student text p. 12 · Week 2 slide 9"],"taken down a peg":["Made to feel less important.","Week 2 slide 8"]};
+  let noteSerial=0;
+  function vocabTerm(word){
+    const row=make('li',null,'td-bench-term');
+    const data=wordNotes[word];if(!data){row.textContent=word;return row;}
+    const button=make('button',word,'td-bench-definition-toggle');
+    button.type='button';
+    const note=make('span',null,'td-bench-postit');
+    note.id='td-bench-word-note-'+(++noteSerial);
+    note.setAttribute('role','tooltip');
+    const label=make('strong',word);
+    note.append(label,make('span',data[0]),make('small',data[1]));
+    button.setAttribute('aria-describedby',note.id);
+    button.setAttribute('aria-expanded','false');
+    button.setAttribute('aria-controls',note.id);
+    let shown=false;
+    const toggle=on=>{
+      shown=on;
+      if(on){
+        for(const other of document.querySelectorAll('.td-bench-note-open'))if(other!==row){other.classList.remove('td-bench-note-open');other.querySelector('button')?.setAttribute('aria-expanded','false');}
+        const r=button.getBoundingClientRect();
+        const viewport=document.documentElement.clientWidth;
+        const width=Math.min(244,viewport-24);
+        note.style.width=width+'px';
+        note.style.left=Math.max(12,Math.min(r.left,viewport-width-12))+'px';
+        const above=r.bottom+139>window.innerHeight&&r.top>147;
+        note.style.top=above?'auto':(r.bottom+4)+'px';
+        note.style.bottom=above?(innerHeight-r.top+4)+'px':'auto';
+      }
+      row.classList.toggle('td-bench-note-open',on);
+      button.setAttribute('aria-expanded',String(on));
+    };
+    row.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')toggle(true);});
+    row.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&document.activeElement!==button)toggle(false);});
+    button.addEventListener('focus',()=>toggle(true));
+    button.addEventListener('blur',()=>toggle(false));
+    button.addEventListener('click',()=>toggle(!shown||!matchMedia('(hover:hover)').matches));
+    button.addEventListener('keydown',e=>{if(e.key==='Escape'&&shown){e.stopPropagation();toggle(false);}});
+    row.append(button,note);
+    return row;
+  }
   function vocabularyBox(box,record,unit){
     box.append(make('h4','Benchmark Story Vocabulary · Unit '+unit.slice(1)),
-      make('p','Target words by story, kept separate from your editable vocabulary list.'));
+      make('p','Target words by story. Hover, focus, or tap a word for its note where the source is verified.'));
     for(const [week,title,words] of record.vocabulary){
       const card=make('div',null,'td-bench-story');
       card.append(make('strong','Week '+week+' · '+title));
       const group=make('ul',null,'td-bench-terms');
-      for(const word of words)group.append(make('li',word));
+      for(const word of words)group.append(vocabTerm(word));
       card.append(group);box.append(card);
     }
     box.append(link('Benchmark Grade 4 scope and sequence ↗',sources,'td-bench-source'));
@@ -3084,6 +3125,10 @@ function tdBenchmarkBook(){
     '.td-bench-story{background:#fff;border:1px solid #ccdaed;border-radius:.45rem;padding:.44rem .58rem;margin:.45rem 0;overflow-wrap:anywhere}'+
     '.td-bench-additional .td-bench-terms{display:flex;flex-wrap:wrap;gap:.3rem}'+
     '.td-bench-additional .td-bench-terms li{display:inline-block;background:#e8f1ff;padding:.17rem .46rem;font-size:.82rem}'+
+    '.td-bench-definition-toggle{border:0;padding:0;background:none;color:#203c67;font:inherit;font-weight:680;cursor:help;text-decoration:underline dotted;text-underline-offset:.16em}'+
+    '.td-bench-definition-toggle:focus-visible{outline:2px solid #3d60a4;outline-offset:2px;border-radius:2px}'+
+    '.td-bench-postit{display:none;position:fixed;z-index:2000;padding:.58rem .68rem;border:1px solid #d6ad4d;border-radius:.36rem .36rem .9rem .36rem;background:#fff1a8;color:#38291b;box-sizing:border-box;box-shadow:0 5px 12px #5f482a3d;font-size:.86rem;line-height:1.35;white-space:normal}'+
+    '.td-bench-note-open .td-bench-postit{display:grid;gap:.2rem}.td-bench-postit small{font-size:.73rem;color:#594828}'+
     '.td-bench-source{font-size:.77rem;color:#204f79}';
   document.head.append(css);
   let pending;
@@ -3312,8 +3357,8 @@ function tdDashboardSubjectLayout(){
 }
 
 function tdResourceBook(){
-  const selectors={charts:'.ac-wrap',videos:'.uv-box',materials:'.sm-box',slides:'.ss-box',words:'.vb-box',guides:'.td-enhancement-box'};
-  const tabs={charts:'Anchor Charts',videos:'Videos',materials:'Materials',slides:'Slides',words:'Vocabulary',guides:'Guides'};
+  const selectors={charts:'.ac-wrap',videos:'.uv-box',materials:'.sm-box',slides:'.ss-box',words:'.vb-box',guides:'.td-enhancement-box',stories:'#rwClub'};
+  const tabs={charts:'Anchor Charts',videos:'Videos',materials:'Materials',slides:'Slides',words:'Vocabulary',guides:'Guides',stories:'Story Club'};
   const ids=['readingCard','mathCard','vaCard'], picked=new Map();
   const scanState={busy:false,text:''};
   let timer;
@@ -3340,6 +3385,10 @@ function tdResourceBook(){
   function mount(){
     for(const id of ids){
       const grid=document.querySelector('#'+id+' .res-grid');if(!grid)continue;
+      if(id==='readingCard'){
+        const club=document.getElementById('rwClub');
+        if(club?.parentElement?.id===id)grid.append(club);
+      }
       const native=[...grid.children];
       const list=Object.entries(selectors).map(([k,q])=>[k,native.find(n=>n.matches(q))]).filter(x=>x[1]);
       if(!list.length)continue;
@@ -3417,7 +3466,7 @@ function tdResourceBook(){
 .td-resource-book .td-book-tabs,.td-resource-book .td-book-panel{grid-column:1/-1;min-width:0;max-width:100%;box-sizing:border-box}
 .td-resource-book .td-book-tabs{order:1;display:flex;flex-wrap:wrap;gap:.28rem;align-items:flex-end;margin:.4rem .32rem -.29rem;padding:0 .42rem;z-index:1;position:relative}
 .td-resource-book .td-book-tab{background:#edcead;color:#422c2b;border:1px solid #986044;border-bottom:0;border-radius:.52rem .52rem 0 0;box-shadow:inset 0 2px #fff1ce;min-height:2.05rem;padding:.32rem .62rem;font-size:.84rem;font-weight:790}
-.td-resource-book .td-book-tab:nth-child(2){background:#e4d8f7}.td-resource-book .td-book-tab:nth-child(3){background:#e4e9bf}.td-resource-book .td-book-tab:nth-child(4){background:#f2d4da}.td-resource-book .td-book-tab:nth-child(5){background:#d4e7ef}.td-resource-book .td-book-tab:nth-child(6){background:#f5e3ba}
+.td-resource-book .td-book-tab:nth-child(2){background:#e4d8f7}.td-resource-book .td-book-tab:nth-child(3){background:#e4e9bf}.td-resource-book .td-book-tab:nth-child(4){background:#f2d4da}.td-resource-book .td-book-tab:nth-child(5){background:#d4e7ef}.td-resource-book .td-book-tab:nth-child(6){background:#f5e3ba}.td-resource-book .td-book-tab:nth-child(7){background:#eadcf7}#rwClub.td-book-panel .sc-tile{margin:0;box-shadow:none}
 .td-resource-book .td-book-tab[aria-selected=true]{background:#fff1d7;color:#321f23;border-color:#8e5b46;box-shadow:inset 0 2px #fff8e9;transform:translateY(1px)}
 .td-resource-book .td-book-tab:focus-visible{outline:2px solid #5c37a6;outline-offset:1px}
 .td-resource-book .td-book-panel{order:2;display:block!important;margin:0 0 .5rem!important;padding:.68rem .8rem .84rem!important;overflow:visible;min-height:clamp(15rem,43vh,30rem);height:auto;border:1px solid #986044;border-radius:.38rem 1rem .62rem .62rem;background:#fff1d7;color:#332333;box-shadow:inset 0 -4px #ead1ae,inset 0 -7px #fff1d7,0 3px #895745,0 5px #67423d}
