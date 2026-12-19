@@ -4832,7 +4832,8 @@ function tdVocabularyVisualReview(){
     const toolbar=el('div',null,'td-vv-card-tools'), progress=el('p',null,'td-vv-progress');progress.setAttribute('aria-live','polite');
     const previous=button('← Previous','td-vv-neutral'),next=button('Next →','td-vv-neutral');
     previous.setAttribute('aria-label','Previous word');next.setAttribute('aria-label','Next word');
-    toolbar.append(choice,progress);
+    const reviewStatus=el('small',null,'td-vv-choice-saved');reviewStatus.setAttribute('role','status');
+    toolbar.append(choice,progress,reviewStatus);
     const footer=el('div',null,'td-vv-pager');
     footer.append(previous,el('small','Swipe or use the arrow keys','td-vv-swipe-hint'),next);
     const request=el('details',null,'td-vv-search-request');
@@ -4880,6 +4881,15 @@ function tdVocabularyVisualReview(){
       const target=Math.max(0,Math.min(list().length-1,cursor+n));if(target===cursor)return;
       direction=n>0?1:-1;cursor=target;alt=0;draw();
     }
+    function advanceReview(term,candidates,show,flag){
+      if(flag==='rejected'){
+        const queue=candidates.map((entry,i)=>i).filter(i=>i!==show&&status(term,candidates[i])==='pending');
+        const nextPicture=queue.find(i=>i>show)??queue[0];
+        if(Number.isInteger(nextPicture)){alt=nextPicture;direction=1;draw();deck.querySelector('h3')?.focus();return;}
+      }
+      if(cursor<list().length-1){move(1);deck.querySelector('h3')?.focus();}
+      else reviewStatus.textContent+=' End of this word list.';
+    }
     function draw(){
       const terms=list();const term=terms[cursor];if(!term)return;noteFor(term);
       const candidates=getOptions(term);
@@ -4896,7 +4906,7 @@ function tdVocabularyVisualReview(){
         chip.textContent=!flags.length?'No picture yet':review==='approved'?'Approved':review==='rejected'?'Not approved':'Ready to review';
         chip.dataset.status=review;
       }
-      heading.append(word,chip);row.append(heading);label();
+      word.tabIndex=-1;heading.append(word,chip);row.append(heading);label();
       if(!entry){
         row.append(el('p','There’s no verified picture for this word yet. Unapproved images won’t appear in Class View.'));
         deck.replaceChildren(row);return;
@@ -4924,6 +4934,10 @@ function tdVocabularyVisualReview(){
       function action(flag){
         if(!updateDecision(term,entry,flag)){result.textContent='Could not save the decision.';return;}
         label();update();
+        if(flag==='approved'||flag==='rejected'){
+          reviewStatus.textContent=(flag==='approved'?'Approved':'Disapproved')+' picture for '+term+'.';
+          advanceReview(term,candidates,show,flag);
+        }else reviewStatus.textContent='Approval removed for '+term+'.';
       }
       yes.onclick=()=>action('approved');no.onclick=()=>action('rejected');undo.onclick=()=>action('pending');
       controls.append(yes,no,undo);
