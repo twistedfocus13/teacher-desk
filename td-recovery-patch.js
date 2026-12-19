@@ -1509,6 +1509,23 @@ function tdSourceResourceCSS(){
 .td-book-panel .td-source-title{display:block;font-size:.88rem;font-weight:750;line-height:1.28;color:#3a2467}
 .td-book-panel .td-source-detail{display:block;font-size:.76rem;line-height:1.35;color:#534764;margin:.18rem 0 0;white-space:normal}
 .td-book-panel .td-chart-references>div{margin:.4rem 0}
+.td-anchor-idea{position:relative;isolation:isolate;min-width:0;overflow:hidden;margin:.6rem 0 .95rem;padding:.85rem .72rem 1rem;border:1px solid #ccbbe2;border-radius:1.18rem;background:linear-gradient(135deg,#f6ecff,#fff4e7 60%,#e5f8ef);color:#38244d}
+.td-idea-shapes{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.td-idea-shapes span{position:absolute;line-height:1;font-size:1.85rem;font-weight:800;color:#ae8bc9}
+.td-idea-shapes span:nth-child(1){right:.5rem;top:.3rem;color:#b387d3}.td-idea-shapes span:nth-child(2){right:3.1rem;top:.55rem;color:#cd8b77}.td-idea-shapes span:nth-child(3){left:.3rem;bottom:.35rem;color:#c98d9d}.td-idea-shapes span:nth-child(4){right:.52rem;bottom:.45rem;color:#77ae9c}
+.td-anchor-idea .td-idea-kicker{display:inline-block;margin-right:2.55rem;padding:.22rem .58rem;border-radius:999px;background:#e8d7fb;color:#48286b;font-size:.83rem;font-weight:800}
+.td-anchor-idea .td-idea-choice{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem;margin:.45rem 0;font-size:.77rem;font-weight:700;color:#442c58}
+.td-anchor-idea .td-idea-choice select{max-width:100%;min-width:0;flex:1 1 11rem;background:#fff8fe;color:#38244d;border:1px solid #b6a1c9;border-radius:.35rem;padding:.28rem}
+.td-anchor-idea .td-idea-code{color:#503565;font-weight:750}
+.td-anchor-idea h4{margin:.2rem 0 .62rem;font-size:1.06rem;line-height:1.2;color:#342044}
+.td-idea-bubbles{display:grid;gap:.85rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.8rem),1fr));padding:0 .2rem .35rem;align-items:start}
+.td-idea-bubble{position:relative;min-width:0;padding:.6rem .63rem;border:1px solid #c8b1e2;border-radius:1.2rem 1rem 1.22rem .85rem;background:#ecdefb;color:#3b2850;overflow-wrap:anywhere;line-height:1.33;font-size:.8rem}
+.td-idea-bubble:nth-child(2){background:#ffe3d6;border-color:#e5b09c;border-radius:.95rem 1.25rem .8rem 1.2rem}
+.td-idea-bubble:nth-child(3){background:#dff3e8;border-color:#a0cdb7;border-radius:1.25rem .9rem 1.2rem 1rem}
+.td-idea-bubble b,.td-idea-bubble span{display:block}
+.td-idea-bubble b{margin-bottom:.2rem;font-size:.85rem}
+.td-idea-bubble:after,.td-idea-bubble:before{content:"";position:absolute;width:.34rem;height:.34rem;border-radius:50%;left:1.05rem;bottom:-.4rem;background:inherit;border:inherit}
+.td-idea-bubble:before{width:.19rem;height:.19rem;left:.7rem;bottom:-.61rem}
 `;
   document.head.append(sheet);
 }
@@ -2115,9 +2132,96 @@ function tdTeacherManualCss(){return `
 }
 `;}
 
+function tdAnchorIdeas(){
+  const layouts=[
+    ['4.RL.2.D',/point of view|first.person|third.person/i,'Who is telling the story?',[['First person','A character tells the story: “I opened the door.”'],['Third person','A narrator tells about the characters: “Mia opened the door.”'],['Prove it','Find a clue in the narration, not just inside dialogue.']]],
+    ['4.RL.2.C',/narrator|speaker of a poem/i,'Narrator or speaker?',[['In a story','The narrator tells what happens.'],['In a poem','The speaker is the voice we hear. It isn’t always the poet.'],['Prove it','Who is speaking? Point to words that helped you decide.']]],
+    ['4.RL.2.B',/genre|fantasy|drama|poetry/i,'Spot the genre clues',[['Story','Look for a setting, characters, and events.'],['Drama or poem','A drama may use stage directions. A poem may use lines and stanzas.'],['Prove it','Name the genre and show two features from the text.']]],
+    ['4.W.1.B',/fictional scene|narrative|story ending/i,'Build a fictional scene',[['Start','Who is there, where are they, and what problem is unfolding?'],['Develop','Use action, dialogue, and details that fit the characters.'],['End','Give the scene an ending that follows from what happened.']]],
+    ['4.CE.2',/division|divide/i,'Divide: Share and check',[['Represent','84 ÷ 4 means 84 split into 4 equal groups.'],['Solve','Split 84 into 80 and 4. Each group gets 20 + 1 = 21.'],['Check','21 × 4 = 84. Explain a remainder when there is one.']]],
+    ['4.CE.2',/multiplication|multiply/i,'Multiply: Show your thinking',[['Represent','Split a factor into place-value parts. Sketch an area model.'],['Solve','23 × 4 = (20 × 4) + (3 × 4) = 80 + 12 = 92.'],['Check','Use an estimate or another strategy to check that 92 makes sense.']]],
+    ['VS.7c',/underground railroad|harriet tubman/i,'The Underground Railroad',[['What it was','A network that helped enslaved people escape. It was not a railroad.'],['Who helped','How did Harriet Tubman help freedom seekers?'],['Why it matters','Use a detail from the lesson to explain its significance.']]],
+    ['VS.7',/civil war/i,'The Civil War in Virginia',[['Organize','Make three headings: causes, events, and effects.'],['Connect','Use an arrow to explain how two events were connected.'],['Use evidence','Support one connection with a date, place, person, or detail from your notes.']]]
+  ];
+  const panels={reading:['rwDays','rwUnits'],writing:['rwDays','rwUnits'],math:['mwDays','mwUnits'],va:['vwDays','vwUnits']};
+  const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+  const up=s=>String(s||'').toUpperCase();
+  const unitOf=s=>norm(s).match(/\bUnit\s*(\d+|SOL)\b/i)?.[1]?.toUpperCase();
+  const rx=/^(?:4\.[A-Z]{1,5}(?:\.\d+)?(?:\.[A-Z])?|VS\.\d+[a-z]?)$/i;
+  function lessonFor(subj,unit){
+    const pair=panels[subj];if(!pair||!unit)return null;
+    const info=document.getElementById(pair[1])?.querySelector('.unit');
+    const day=document.getElementById(pair[0])?.querySelector('.day.today');
+    if(!info)return null;
+    const unitTitle=norm(info.firstElementChild?.textContent)||norm(info.textContent).slice(0,90);
+    const listed=unitOf(unitTitle);
+    if(listed&&(listed==='SOL'?unit!=='SOL'&&unit!=='USOL':unit!=='U'+listed))return null;
+    const dayLabel=norm(day?.querySelector('.what')?.textContent), dayUnit=unitOf(dayLabel);
+    const useDay=Boolean(dayLabel&&(!dayUnit||unit==='U'+dayUnit));
+    const skill=useDay?[...day.querySelectorAll('.what,.lessons,.ixl-day')].filter(e=>{
+      const t=e.textContent;return !/IXL\s*:/i.test(t)||new RegExp(subj+'\\s+IXL','i').test(t);
+    }).map(e=>norm(e.textContent)).join(' '):'';
+    const plan=useDay?(day.querySelector('textarea')?.value||'').slice(0,5000):'';
+    const options=new Map();
+    for(const chip of info.querySelectorAll('.std')){
+      const side=norm(chip.parentElement?.firstChild?.textContent);
+      if((subj==='reading'&&/^writing/i.test(side))||(subj==='writing'&&/^reading/i.test(side)))continue;
+      for(const b of chip.querySelectorAll('.pop b')){
+        const code=norm(b.textContent);
+        if(!rx.test(code))continue;
+        const desc=norm(b.parentElement.textContent).slice(code.length).trim().replace(/^[\s:–-]+/,'');
+        if(desc&&!options.has(up(code)))options.set(up(code),{code,desc:desc.slice(0,550)});
+      }
+    }
+    if(!options.size)return null;
+    const noteCodes=new Set((plan.match(/\b4\.[A-Z]{1,5}(?:\.\d+)?(?:\.[A-Z])?\b|\bVS\.\d+[a-z]?\b/gi)||[]).map(up));
+    const exact=[...options.values()].filter(o=>noteCodes.has(up(o.code)));
+    const eligible=c=>options.has(up(c))&&(!exact.length||noteCodes.has(up(c)));
+    const matched=layouts.find(([c,re])=>eligible(c)&&re.test(skill+' '+plan));
+    const broad=!matched&&!exact.length?layouts.find(([c,re])=>eligible(c)&&re.test(unitTitle)):null;
+    const rule=matched||broad;
+    const pick=(rule&&options.get(up(rule[0])))||exact[0]||(options.size===1?[...options.values()][0]:null);
+    return {options:[...options.values()],pick,matched:rule?.[2]||'',level:exact.length?'Listed in the lesson plan':matched?'Lesson skill matched to a listed unit standard':'Listed unit standard',day:useDay?dayLabel:''};
+  }
+  function show(host,idea){
+    if(!idea)return;
+    const e=(tag,text,cl)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cl)n.className=cl;return n;};
+    const panel=e('section',null,'td-anchor-idea');panel.setAttribute('aria-label','Suggested anchor chart');
+    const shapes=e('div',null,'td-idea-shapes');shapes.setAttribute('aria-hidden','true');
+    for(const x of ['✦','◇','✧','○'])shapes.append(e('span',x));
+    panel.append(shapes,e('strong','Suggested anchor chart','td-idea-kicker'));
+    if(idea.day)panel.append(e('p',idea.day,'td-idea-lesson'));
+    const pick=e('select');pick.setAttribute('aria-label','Choose a listed standard for the anchor chart');
+    const blank=e('option','Choose a listed standard…');blank.value='';pick.append(blank);
+    for(const o of idea.options){const opt=e('option',o.code+' · '+o.desc.slice(0,85));opt.value=o.code;pick.append(opt);}
+    pick.value=idea.pick?.code||'';
+    if(idea.options.length>1){const label=e('label','Base the idea on:','td-idea-choice');label.append(pick);panel.append(label);}
+    const target=e('div');panel.append(target);
+    function draw(){
+      const std=idea.options.find(o=>o.code===pick.value);
+      if(!std){target.replaceChildren(e('p','Choose a listed standard. The lesson does not identify one specific match.'));return;}
+      const current=std.code===idea.pick?.code;
+      const r=layouts.find(x=>up(x[0])===up(std.code)&&(!current||!idea.matched||x[2]===idea.matched));
+      const title=e('h4',r?r[2]:'Show the thinking: '+std.code);
+      const code=e('small',std.code+' · '+(current?idea.level:'Listed unit standard'),'td-idea-code');
+      const bubbles=e('div',null,'td-idea-bubbles');
+      const focus=std.desc.split(/[.!?](?:\s|$)/)[0];
+      const entries=r?r[3]:[
+        ['Our focus',focus.length>250?focus.slice(0,247).replace(/\s+\S*$/,'')+'…':focus],
+        ['Watch me',/compar|differen/i.test(focus)?'Make two columns and model a similarity or difference.':/sequenc|order|event/i.test(focus)?'Use arrows to connect two steps or events and explain the connection.':'Work through an example from the lesson and label the clues or steps.'],
+        ['Try it','Use a new example from the lesson. Explain your thinking with a detail or a model.']
+      ];
+      for(const [label,body] of entries){const b=e('div',null,'td-idea-bubble');b.append(e('b',label),e('span',body));bubbles.append(b);}
+      target.replaceChildren(code,title,bubbles);
+    }
+    pick.onchange=draw;draw();host.append(panel);
+  }
+  return {lessonFor,show};
+}
+
 // Use the existing private file store. Nothing is sent to another viewer or published to Class View automatically.
 function tdSlideshowCharts(files) {
-  const map=new Map(), loaded=new Map(), timeout=files.timed;
+  const map=new Map(), loaded=new Map(), timeout=files.timed, ideas=tdAnchorIdeas();
   let pending,running=false,again=false,preview;
   const groups=['reading','writing','math','va'];
   const labelRx=/\banchor[\s_-]*chart(?:s)?\b/i;
@@ -2408,7 +2512,10 @@ function tdSlideshowCharts(files) {
     const scanned=sources.filter(s=>map.has(s.key)).length;
     const partial=sources.some(s=>map.get(s.key)?.partial||map.get(s.key)?.failed);
     const unavailable=sources.some(s=>map.get(s.key)?.unsupported);
-    const sig=JSON.stringify([scanned,sources.length,partial,unavailable,found.map(([s,r])=>[s.key,r.page,r.title]),references.map(([s,r])=>[s.key,r.page,r.title])]);
+    const hasSaved=acList().some(x=>x.subj===subj&&x.unit===selectedUnit);
+    const checkedThisUnit=sources.filter(x=>x.unit===selectedUnit).every(x=>map.has(x.key));
+    const suggestion=!hasSaved&&!found.length&&checkedThisUnit?ideas.lessonFor(subj,selectedUnit):null;
+    const sig=JSON.stringify([scanned,sources.length,partial,unavailable,suggestion,hasSaved,found.map(([s,r])=>[s.key,r.page,r.title]),references.map(([s,r])=>[s.key,r.page,r.title])]);
     let box=sec.querySelector('.td-slide-chart-auto');
     if(box?.dataset.signature===sig)return;
     if(!box){box=el('section',null,'td-slide-chart-auto');sec.append(box);}
@@ -2421,6 +2528,7 @@ function tdSlideshowCharts(files) {
       !sources.length?'Upload a slideshow to look for anchor charts.':
       found.length?'Open a chart to see the original, or add it to Class View.':'No additional labeled anchor charts found.','muted');
     status.setAttribute('role','status');box.replaceChildren(h,status);
+    if(suggestion)ideas.show(box,suggestion);
     const units=new Map();
     for(const [s,r] of found){
       let rows=units.get(s.unit);
@@ -2480,7 +2588,12 @@ function tdSlideshowCharts(files) {
     const watch=new MutationObserver(records=>{
       if(records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.('.ac-wrap,.ss-sec,.ac-sec:not(.uv-sec)')||n.querySelector?.('.ac-wrap,.ss-sec,.ac-sec:not(.uv-sec)')))))queue();
     });
-    watch.observe(document.body,{childList:true,subtree:true});queue();
+    watch.observe(document.body,{childList:true,subtree:true});
+    const lessonPanel='#rwDays,#mwDays,#vwDays,#rwUnits,#mwUnits,#vwUnits';
+    const lessonWatch=new MutationObserver(records=>{if(records.some(r=>r.target.nodeType===1&&r.target.closest?.(lessonPanel)))queue();});
+    lessonWatch.observe(document.body,{childList:true,subtree:true});
+    document.addEventListener('change',e=>{if(e.target.matches?.('textarea[data-rday],textarea[data-mday],textarea[data-vday],input[type=date]'))queue();});
+    queue();
   }
   const inFlight=new Map();
   function scanOne(source){
@@ -3153,7 +3266,7 @@ document.addEventListener('keydown',e=>{
     '<details id="td-readaloud-bookshelf" class="plan" style="margin:.65rem 0"><summary><strong>📚 Bookshelf</strong></summary>'+
     '<p><cite>Fenway and Hattie</cite> by Victoria J. Coe · Finished · One City Reads</p></details>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+installClassNewsletter.toString()+')(() => typeof data === "undefined" ? null : data);</'+'script></body>');
-  if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>'+tdSourceResourceCard.toString()+'\n('+tdSourceResourceCSS.toString()+')();\nconst tdMediaFiles=('+tdUnitVideoTools.toString()+')();tdMediaFiles.install();const tdChartFinder=('+tdSlideshowCharts.toString()+')(tdMediaFiles);tdChartFinder.install();('+tdAllSubjectMedia.toString()+')(tdMediaFiles,tdChartFinder);</'+'script></body>');
+  if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>'+tdSourceResourceCard.toString()+'\n'+tdAnchorIdeas.toString()+'\n('+tdSourceResourceCSS.toString()+')();\nconst tdMediaFiles=('+tdUnitVideoTools.toString()+')();tdMediaFiles.install();const tdChartFinder=('+tdSlideshowCharts.toString()+')(tdMediaFiles);tdChartFinder.install();('+tdAllSubjectMedia.toString()+')(tdMediaFiles,tdChartFinder);</'+'script></body>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdInstallEnhancementGuides.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>tdManualNav.install();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdResourceBook.toString()+')();('+tdDashboardSubjectLayout.toString()+')();</'+'script></body>');
