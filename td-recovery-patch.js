@@ -3681,6 +3681,191 @@ function tdVAUnitSections(){
   queue();
 }
 
+function tdVocabularyVisualReview(){
+  const options={"factor":[["https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Three_by_Four.svg/330px-Three_by_Four.svg.png","https://commons.wikimedia.org/wiki/File:Three_by_Four.svg","Jim.belk · Public domain","An array with three rows of four, making twelve."]],"factor pair":[["https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Three_by_Four.svg/330px-Three_by_Four.svg.png","https://commons.wikimedia.org/wiki/File:Three_by_Four.svg","Jim.belk · Public domain","An array with three rows of four, making twelve."]],"common factor":[["https://openstax.org/apps/image-cdn/v1/f=webp/apps/archive/20260604.144757/resources/6755950838c4154b8c7fd62c89ae97316d498bf4","https://openstax.org/books/prealgebra-2e/pages/4-2-multiply-and-divide-fractions","OpenStax, Prealgebra 2e · CC BY-NC-SA 4.0","The number five is highlighted as a factor shared by ten and fifteen."]],"greatest common factor (gcf)":[["https://upload.wikimedia.org/wikipedia/commons/e/ef/Lcm.png","https://commons.wikimedia.org/wiki/File:Lcm.png","Michael Hardy · Public domain","Venn diagram showing the prime factors two numbers share."]],"simplest form":[["https://openstax.org/apps/image-cdn/v1/f=webp/apps/archive/20260604.144757/resources/bd1be1bba1a0eb8e90d51ddbabe46ddd6635fe69","https://openstax.org/books/prealgebra-2e/pages/4-1-visualize-fractions","OpenStax, Prealgebra 2e · CC BY-NC-SA 4.0","One pizza shows four eighths; the other shows the same amount as one half."]],"simplify":[["https://openstax.org/apps/image-cdn/v1/f=webp/apps/archive/20260604.144757/resources/bd1be1bba1a0eb8e90d51ddbabe46ddd6635fe69","https://openstax.org/books/prealgebra-2e/pages/4-1-visualize-fractions","OpenStax, Prealgebra 2e · CC BY-NC-SA 4.0","One pizza shows four eighths; the other shows the same amount as one half."]],"like denominators":[["https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/PieChartFractionComparisonFourthsLess.svg/960px-PieChartFractionComparisonFourthsLess.svg.png","https://commons.wikimedia.org/wiki/File:PieChartFractionComparisonFourthsLess.svg","Ezra M. Katz · CC BY-SA 3.0","Two circles divided into fourths compare two fourths and three fourths."]],"mixed number":[["https://openstax.org/apps/image-cdn/v1/f=webp/apps/archive/20260604.144757/resources/04e01ea1cf1b08504f65e04d0c59657bdda52ae9","https://openstax.org/books/prealgebra-2e/pages/4-1-visualize-fractions","OpenStax, Prealgebra 2e · CC BY-NC-SA 4.0","Five thirds fills one whole circle and two thirds of another."]],"improper fraction":[["https://openstax.org/apps/image-cdn/v1/f=webp/apps/archive/20260604.144757/resources/04e01ea1cf1b08504f65e04d0c59657bdda52ae9","https://openstax.org/books/prealgebra-2e/pages/4-1-visualize-fractions","OpenStax, Prealgebra 2e · CC BY-NC-SA 4.0","Five thirds fills one whole circle and two thirds of another."]],"unit fraction":[["https://openstax.org/apps/image-cdn/v1/f=webp/apps/archive/20260604.144757/resources/fdde475824beaf788355a012c967c3de072e8727","https://openstax.org/books/prealgebra-2e/pages/4-1-visualize-fractions","OpenStax, Prealgebra 2e · CC BY-NC-SA 4.0","A circle with three equal parts, each labeled one third."],["https://upload.wikimedia.org/wikipedia/commons/1/17/Unit_fraction_representation.png","https://commons.wikimedia.org/wiki/File:Unit_fraction_representation.png","BloomyFractal · CC BY-SA 4.0","Fraction models with one equal part indicated."]],"contraption":[["https://upload.wikimedia.org/wikipedia/commons/3/31/Rube_goldberg_machine.jpg","https://commons.wikimedia.org/wiki/File:Rube_goldberg_machine.jpg","jclarson · CC BY 2.0","A Rube Goldberg contraption made of many connected parts."]],"rein":[["https://upload.wikimedia.org/wikipedia/commons/2/2e/Double_rein_one_hand.jpg","https://commons.wikimedia.org/wiki/File:Double_rein_one_hand.jpg","Y.S. Groen, adapted by Montanabw · CC BY-SA 3.0","A rider holds the straps attached to a horse’s bridle."]],"dangled":[["https://upload.wikimedia.org/wikipedia/commons/8/89/An_Improvised_Swing_-_geograph.org.uk_-_214703.jpg","https://commons.wikimedia.org/wiki/File:An_Improvised_Swing_-_geograph.org.uk_-_214703.jpg","Tony Atkin · CC BY-SA 2.0","A little swing dangles from a rope over the water."]],"dank":[["https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/The_Cave_with_dripping_limestone.jpg/330px-The_Cave_with_dripping_limestone.jpg","https://commons.wikimedia.org/wiki/File:The_Cave_with_dripping_limestone.jpg","Aman Srivastava · CC BY-SA 4.0","A dark, damp cave with water dripping from the limestone."]],"skidded":[["https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Skidmarks.svg/500px-Skidmarks.svg.png","https://commons.wikimedia.org/wiki/File:Skidmarks.svg","Ekin · Public domain","Tire marks left behind when wheels slid instead of rolling."]],"anxious":[["https://upload.wikimedia.org/wikipedia/commons/5/5a/MOREmoji_nervous.svg","https://commons.wikimedia.org/wiki/File:MOREmoji_nervous.svg","alleZSoyez, based on Twemoji · CC BY 4.0","A worried face with a bead of sweat."]],"urgency":[["https://upload.wikimedia.org/wikipedia/commons/5/57/Emoji_u23f3.svg","https://commons.wikimedia.org/wiki/File:Emoji_u23f3.svg","Google Noto Emoji · Apache 2.0","Sand is running through an hourglass: there is only a little time left."]]};
+  const nextWords={
+    '3.1':[['','crisis','A serious situation that needs quick attention.'],['','adversity','Hardship or difficulty.'],['','relief funds','Money set aside to help people after a hardship.'],['','feeble','Weak or lacking strength.']],
+    '3.2':[['','delegated','Gave a task or responsibility to someone else.'],['','indispensable','So important it cannot be done without.'],['','liberties','Freedoms people have.'],['','infrastructure','Basic systems a community uses, such as roads and water pipes.']],
+    '3.3':[['','anxious','Worried or uneasy.'],['','comprehend','To understand.'],['','tyrannical','Ruling in a cruel, unjust way.'],['','urgency','A need for quick action.']],
+    '4.1':[['Here, Boy','concerned','Worried about someone or something.'],['Here, Boy','skidded','Slid or slipped.'],['Something Uneasy in the Air','contraption','An unusual machine or tool.'],['Something Uneasy in the Air','involuntarily','Without doing it on purpose.']],
+    '4.2':[['Ready to Race','dangled','Hung loosely.'],['Ready to Race','dank','Wet and often cold.'],['Ready to Race','rein','A strap or rope used to control an animal.'],['Ready to Race','taken down a peg','Made to feel less important.']],
+    '4.3':[['Training','accustomed','Used to something.'],['Training','breaking in','Training to get used to a new job or activity.'],['Training','weariness','A feeling of being very tired.'],['Training','coaxing','Gently trying to persuade someone.']]
+  };
+  const defs=e=>e?.nodeType===1?e.textContent.trim():'';
+  const norm=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ');
+  const decisionKey='tdVocabVisuals';
+  const el=(tag,txt,cl)=>{const n=document.createElement(tag);if(txt)n.textContent=txt;if(cl)n.className=cl;return n;};
+  const link=(txt,href)=>{const n=el('a',txt);n.href=href;n.target='_blank';n.rel='noopener noreferrer';return n;};
+  const has=(o,k)=>Object.prototype.hasOwnProperty.call(o||{},k);
+  const getOptions=k=>has(options,k)?options[k]:[];
+  const state=()=>typeof data!=='undefined'&&data?.[decisionKey]&&typeof data[decisionKey]==='object'?data[decisionKey]:{};
+  let previewId=0, dialog, active, closeTimer=0, refreshTimer=0, storySig='';
+  function updateDecision(word,idx,status){
+    const hasChoice=getOptions(word)[idx];
+    if(!hasChoice||!['approved','rejected','pending'].includes(status)||typeof data==='undefined'||typeof save!=='function')return false;
+    const url=hasChoice[0], prev=state()[word]||{}, next={...prev,[url]:status};
+    if(status==='approved')for(const n of Object.keys(next))if(n!==url&&next[n]==='approved')next[n]='pending';
+    data[decisionKey]={...state(),[word]:next};
+    save();queue();return true;
+  }
+  function status(word,idx){return state()[word]?.[getOptions(word)[idx]?.[0]]||'pending';}
+  function approved(word){
+    const choices=getOptions(word), i=choices.findIndex((_,j)=>status(word,j)==='approved');
+    return i>=0?choices[i]:null;
+  }
+  function image(entry,cls){const i=el('img',null,cls);i.alt=entry[3];i.loading='lazy';i.decoding='async';i.referrerPolicy='no-referrer';i.src=entry[0];return i;}
+  function button(text,cl){const n=el('button',text,cl);n.type='button';return n;}
+  function openReview(){
+    if(document.querySelector('#kidView:not([hidden])'))return;
+    if(!dialog){
+      dialog=el('dialog',null,'td-vv-review');document.body.append(dialog);
+      dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
+    }
+    const header=el('div',null,'td-vv-review-header');
+    const close=button('Close','td-vv-neutral');close.onclick=()=>dialog.close();
+    const title=el('h2','Vocabulary Pictures');title.id='td-vv-review-title';
+    dialog.setAttribute('aria-labelledby',title.id);header.append(title,close);
+    const main=el('div',null,'td-vv-review-body');
+    main.append(el('p','Review web-sourced examples before Class View can show them. Only the picture you approve for a word appears. Approval can be undone.'));
+    const choice=el('select');choice.setAttribute('aria-label','Vocabulary picture collection');
+    for(const [id,name] of [['math','Math · Fraction Action'],['story','Benchmark story words']]){
+      const option=el('option',name);option.value=id;choice.append(option);
+    }
+    const rows=el('div',null,'td-vv-review-rows');main.append(choice,rows);
+    function list(){
+      const keys=Object.keys(options), first=keys.indexOf('contraption');
+      const terms=choice.value==='math'?keys.slice(0,first):keys.slice(first);
+      rows.replaceChildren();
+      for(const term of terms){
+        const row=el('details',null,'td-vv-candidate');
+        const summary=el('summary',null,'td-vv-candidate-title');
+        const chip=el('small',null,'td-vv-badge');summary.append(el('strong',term),chip);row.append(summary);
+        function label(){const flags=getOptions(term).map((_,j)=>status(term,j));chip.textContent=flags.includes('approved')?'Approved':flags.every(x=>x==='rejected')?'Not approved':'Ready to review';chip.dataset.status=flags.includes('approved')?'approved':flags.every(x=>x==='rejected')?'rejected':'pending';}
+        label();
+        row.addEventListener('toggle',()=>{
+          if(!row.open||row.dataset.ready)return;row.dataset.ready='true';
+          const cards=el('div',null,'td-vv-options');
+          const renderStatus=[];
+          for(const [j,entry] of getOptions(term).entries()){
+            const pane=el('div',null,'td-vv-option');
+            const controls=el('div',null,'td-vv-decisions');
+            const yes=button('Approve for Class View','td-vv-yes'), no=button('Disapprove','td-vv-no'), undo=button('Remove approval','td-vv-neutral');
+            const result=el('small');result.setAttribute('role','status');
+            const pic=image(entry,'td-vv-example');
+            let loaded=false,failed=false;
+            function update(){const flag=status(term,j);yes.disabled=!loaded||flag==='approved';no.disabled=flag==='rejected';undo.hidden=flag!=='approved';result.textContent=failed?'Image did not load. This picture cannot be approved here.':flag==='approved'?'Available on hover in Class View.':flag==='rejected'?'Disapproved. Not available in Class View.':'Teacher preview only.';}
+            renderStatus.push(update);
+            pic.addEventListener('load',()=>{loaded=true;failed=false;update();});
+            pic.addEventListener('error',()=>{failed=true;update();});
+            function action(flag){if(!updateDecision(term,j,flag)){result.textContent='Could not save the decision.';return;}label();renderStatus.forEach(f=>f());}
+            yes.onclick=()=>action('approved');no.onclick=()=>action('rejected');undo.onclick=()=>action('pending');
+            controls.append(yes,no,undo);
+            pane.append(pic,el('p',entry[3]),link(entry[2]+' ↗',entry[1]),controls,result);cards.append(pane);
+            if(pic.complete&&pic.naturalWidth)loaded=true;update();
+          }
+          row.append(cards);
+        });
+        rows.append(row);
+      }
+    }
+    choice.onchange=list;
+    dialog.replaceChildren(header,main);list();
+    if(!dialog.open)dialog.showModal();
+  }
+  function reviewMount(){
+    const anchor=document.getElementById('td-subject-launch');
+    if(anchor&&!document.getElementById('td-vocab-pictures')){
+      const b=button('Vocabulary Pictures','td-vv-launch');b.id='td-vocab-pictures';b.addEventListener('click',openReview);anchor.after(b);
+    }
+  }
+  const getTip=()=>{
+    let tip=document.getElementById('td-vv-tooltip');
+    if(!tip){tip=el('figure',null,'td-vv-tooltip');tip.id='td-vv-tooltip';tip.hidden=true;tip.setAttribute('role','region');tip.setAttribute('aria-label','Vocabulary photo example');document.body.append(tip);tip.addEventListener('pointerenter',()=>clearTimeout(closeTimer));tip.addEventListener('pointerleave',scheduleClose);}
+    return tip;
+  };
+  function closeTip(){
+    clearTimeout(closeTimer);
+    const tip=document.getElementById('td-vv-tooltip');if(tip){tip.hidden=true;tip.replaceChildren();}
+    if(active)active.setAttribute('aria-expanded','false');active=null;
+  }
+  function scheduleClose(){clearTimeout(closeTimer);closeTimer=setTimeout(()=>{if(document.activeElement!==active&&!document.getElementById('td-vv-tooltip')?.contains(document.activeElement))closeTip();},180);}
+  function openTip(b){
+    clearTimeout(closeTimer);
+    const entry=approved(b.dataset.tdVvWord);if(!entry)return;
+    if(active===b&&!getTip().hidden)return;
+    closeTip();const tip=getTip();active=b;active.setAttribute('aria-expanded','true');
+    tip.replaceChildren(image(entry,'td-vv-class-image'));
+    const caption=el('figcaption',entry[3]+' ');caption.append(link(entry[2],entry[1]));tip.append(caption);
+    const r=b.getBoundingClientRect(), width=Math.min(305,innerWidth-24), maxHeight=Math.min(255,innerHeight-24);
+    tip.style.width=width+'px';tip.style.left=Math.max(12,Math.min(r.left,innerWidth-width-12))+'px';
+    if(r.bottom+maxHeight>innerHeight&&r.top>maxHeight){tip.style.bottom=(innerHeight-r.top+8)+'px';tip.style.top='auto';}
+    else{tip.style.top=Math.max(8,Math.min(r.bottom+8,innerHeight-maxHeight-8))+'px';tip.style.bottom='auto';}
+    tip.hidden=false;
+  }
+  function currentStory(box,tab){
+    if(!['reading','writing'].includes(tab))return null;
+    const unit=defs(box.querySelector('.kv-goal')).match(/\bUnit\s+(\d+)/i)?.[1];
+    if(!unit)return null;
+    const wd=defs(document.querySelector('#rwUnits .unit > h3')).match(/\bUnit\s+(\d+)\s*·\s*Week\s+(\d+)/i);
+    let week=wd?.[1]===unit?Number(wd[2]):0;
+    if(!week&&unit==='4'){
+      const day=typeof tdClassroom!=='undefined'?tdClassroom.read().k:'';
+      if(day>='2027-01-05'&&day<='2027-01-12')week=1;
+      else if(day>='2027-01-13'&&day<='2027-01-21')week=2;
+    }
+    const words=nextWords[unit+'.'+week];
+    return Array.isArray(words)?{unit,week,words}:null;
+  }
+  function classUpdate(){
+    const root=document.querySelector('#kidView:not([hidden])');
+    if(!root){if(active)closeTip();return;}
+    const tab=typeof kvTab==='string'?kvTab:root.querySelector('.kv-nav button.on[data-kv-tab],.kv-nav button.active[data-kv-tab]')?.dataset.kvTab;
+    for(const box of root.querySelectorAll('.kv-vocab')){
+      const commit=currentStory(box,tab), was=box.querySelector('.td-bench-class-group');
+      const signature=commit?commit.unit+'.'+commit.week:'';
+      if(was&&was.dataset.story!==signature)was.remove();
+      if(commit&&!box.querySelector('.td-bench-class-group')){
+        const section=el('section',null,'td-bench-class-group');section.dataset.story=signature;
+        section.append(el('h3','Benchmark Story Words'),el('p','Unit '+commit.unit+' · Week '+commit.week));
+        const list=el('ul',null,'kv-vlist');
+        for(const [story,word,definition] of commit.words){
+          const item=el('li');if(story)item.append(el('small',story));item.append(el('b',word),el('span',definition));list.append(item);
+        }
+        section.append(list);box.append(section);
+      }
+      for(const heading of box.querySelectorAll('.kv-vlist li > b')){
+        const existing=heading.querySelector('[data-td-vv-word]');
+        const word=existing?.dataset.tdVvWord||norm(heading.textContent);
+        if(approved(word)&&!existing){
+          const b=button(heading.textContent.trim(),'td-vv-word');
+          b.dataset.tdVvWord=word;b.title='Show an approved vocabulary picture';
+          b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','td-vv-tooltip');
+          heading.replaceChildren(b);
+        }else if(!approved(word)&&existing){
+          if(active===existing)closeTip();
+          heading.textContent=existing.textContent;
+        }
+      }
+    }
+    if(active&&!active.isConnected)closeTip();
+  }
+  function queue(){if(!refreshTimer)refreshTimer=setTimeout(()=>{refreshTimer=0;reviewMount();classUpdate();},110);}
+  document.addEventListener('pointerover',e=>{const b=e.target.closest?.('[data-td-vv-word]');if(e.pointerType==='mouse'&&b)openTip(b);});
+  document.addEventListener('pointerout',e=>{const b=e.target.closest?.('[data-td-vv-word]');if(b&&!b.contains(e.relatedTarget)&&!document.getElementById('td-vv-tooltip')?.contains(e.relatedTarget))scheduleClose();});
+  document.addEventListener('focusin',e=>{const b=e.target.closest?.('[data-td-vv-word]');if(b)openTip(b);});
+  document.addEventListener('focusout',e=>{if(e.target.closest?.('[data-td-vv-word],#td-vv-tooltip'))scheduleClose();});
+  document.addEventListener('click',e=>{const b=e.target.closest?.('[data-td-vv-word]');if(b){openTip(b);}else if(active&&!e.target.closest?.('#td-vv-tooltip'))closeTip();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&active){e.stopPropagation();closeTip();}});
+  window.addEventListener('resize',closeTip,{passive:true});
+  document.addEventListener('scroll',e=>{if(active&&!e.target?.closest?.('#td-vv-tooltip'))closeTip();},{passive:true,capture:true});
+  const root=document.getElementById('kidView');
+  if(root)new MutationObserver(queue).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+  const tiles=document.getElementById('tiles');if(tiles)new MutationObserver(queue).observe(tiles,{childList:true,subtree:true});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue();else closeTip();});
+  window.addEventListener('storage',queue);
+  queue();
+}
+
 function tdCanvasSubjectTabs(){
   const card=document.getElementById('readingCard');if(!card)return;
   const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text)node.textContent=text;if(cls)node.className=cls;return node;};
@@ -3849,6 +4034,8 @@ function patchPage(html){
     s=replace(s,'async function push(state) {','async function push(state, etag) {');
     s=replace(s,"method: 'PUT', body: JSON.stringify({ c: b64([...iv, ...new Uint8Array(c)]), t: Date.now() })", "method: 'PUT', headers: etag ? {'If-Match':etag} : {}, body: JSON.stringify({ c: b64([...iv, ...new Uint8Array(c)]), t: Date.now() })");
     s=replace(s,"if (mine) await push(outState(m));", "if (mine) { await push(outState(m), remote.etag); }");
+    // Vocabulary approvals use the existing encrypted teacher-device sync.
+    s=s.replace(/(\bfunction\s+)?\bshared\(k\)/g,(match,decl)=>decl?match:"(k === 'tdVocabVisuals' || shared(k))");
     s=replace(s,"SYNC.lastErr = (e && (e.name + ': ' + e.message))", "if (e && e.message === 'sync 412') { setTimeout(sync, 750); }\n      SYNC.lastErr = (e && (e.name + ': ' + e.message))");
     return s;
   });
@@ -4092,6 +4279,7 @@ document.addEventListener('keydown',e=>{
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>('+tdLinkIxlSkills.toString()+')();('+tdVAUnitSections.toString()+')();('+tdCanvasSubjectTabs.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-rw-planning-sections">'+"\n#readingCard .ixl-sets{margin:.74rem 0;padding:.68rem .74rem .75rem;border:1px solid #bed0e4;border-radius:.82rem;background:#f7faff;color:#263650}\n#readingCard .ixl-sets>summary{cursor:pointer;padding:.5rem .65rem;border-radius:.48rem;background:#e5edf8;color:#1c385b;font-weight:800;line-height:1.35}\n#readingCard .ixl-sets>summary:focus-visible{outline:2px solid #3f6793;outline-offset:2px}\n#readingCard .ixl-sets>p{margin:.52rem .24rem;color:#263650}\n#readingCard .ixl-sets>p>a{color:#294f82}\n#readingCard .ixl-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;align-items:start}\n#readingCard .ixl-cols>div{--ix-head:#dbeaff;--ix-line:#b9cdeb;min-width:0;padding:.62rem .7rem;border:1px solid var(--ix-line);border-radius:.65rem;background:#fbfdff;color:#243550}\n#readingCard .ixl-cols>div:nth-child(2){--ix-head:#f2dff0;--ix-line:#d9bdd5;background:#fffafe}\n#readingCard .ixl-cols>div>b{display:inline-block;background:var(--ix-head);padding:.25rem .48rem;border-radius:.37rem;margin:0 .25rem .32rem 0;font-weight:800;line-height:1.3}\n#readingCard .ixl-cols button.copy{display:inline-block;border:1px solid var(--ix-line);border-radius:.4rem;background:#fff;color:#2d4361;cursor:pointer;margin:0 0 .2rem;padding:.22rem .46rem;font-size:.73rem;font-weight:750;vertical-align:baseline}\n#readingCard .ixl-cols .ixl-list{list-style:none;display:grid;gap:.34rem;padding:0;margin:.28rem 0 0}\n#readingCard .ixl-cols .ixl-list>li{padding:.34rem .45rem;border:1px solid var(--ix-line);border-radius:.4rem;background:#fff;line-height:1.35;overflow-wrap:anywhere}\n#readingCard .ixl-cols .ixl-list>li .muted{display:inline-block;margin-left:.1rem;padding:.04rem .32rem;border-radius:.28rem;background:#edf2f8;color:#405778;font-size:.73rem}\n#rwUnits .unit{margin:.92rem 0;padding:.75rem .78rem;border:1px solid #bccfe4;border-radius:.78rem;background:#f9fcff;color:#253650}\n#rwUnits .unit>h3{margin:0 0 .55rem;padding:.48rem .62rem;border-radius:.46rem;background:#e4eefc;color:#19375c;font-weight:800}\n#rwUnits .unit>div:first-of-type{padding:.45rem .6rem;border:1px solid #c8d9ec;border-left:4px solid #638cc2;border-radius:.45rem;background:#eff6ff;line-height:1.65}\n#rwUnits .unit>dl{display:grid;grid-template-columns:minmax(5.7rem,max-content) minmax(0,1fr);gap:.36rem 0;margin:.56rem 0}\n#rwUnits .unit>dl>dt,#rwUnits .unit>dl>dd{min-width:0;margin:0;padding:.36rem .52rem;border-block:1px solid #d4e1ee;background:#fff;color:#253650;overflow-wrap:anywhere}\n#rwUnits .unit>dl>dt{border-left:1px solid #d4e1ee;border-radius:.42rem 0 0 .42rem;background:#edf4fc;font-weight:790}\n#rwUnits .unit>dl>dd{border-right:1px solid #d4e1ee;border-radius:0 .42rem .42rem 0}\n#rwUnits .unit>details{margin:.48rem 0;padding:.43rem .64rem;border:1px solid #ccdaeb;border-radius:.50rem;background:#fff;color:#243650}\n#rwUnits .unit>details>summary{cursor:pointer;font-weight:780;line-height:1.42;color:#2c4b77}\n#rwUnits .unit>details:has(.eq){border-color:#d7c0dd;background:#fbf5fd}\n#rwUnits .unit .eq{display:grid;gap:.34rem;margin:.4rem 0 .1rem;padding:0;list-style:none}\n#rwUnits .unit .eq>li{margin:0;padding:.34rem .52rem;border:1px solid #e3d4ea;border-left:3px solid #a574b3;border-radius:.38rem;background:#fff;line-height:1.42}\n@media(max-width:760px){#readingCard .ixl-cols{grid-template-columns:minmax(0,1fr);gap:.58rem}}\n@media(max-width:470px){#rwUnits .unit>dl{grid-template-columns:minmax(0,1fr);gap:0}#rwUnits .unit>dl>dt{border:1px solid #d4e1ee;border-radius:.42rem .42rem 0 0}#rwUnits .unit>dl>dd{margin-bottom:.34rem;border:1px solid #d4e1ee;border-top:0;border-radius:0 0 .42rem .42rem}}\n"+'</style></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-board-content-fit">'+"\n#kidView .ex-ixlrow{display:block;margin:.3em 0}\n#kidView .ex-ixl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10.2em),1fr));gap:.3em .42em;align-items:stretch}\n#kidView .ex-ixl>b{grid-column:1/-1;color:var(--ex-ink,#173354);font-size:.78em;line-height:1.15;margin:0}\n#kidView .ex-ixl .ex-ixlc{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:.35em;min-width:0;max-width:none;padding:.23em .33em;border:1px solid var(--ex-line,#c9d7e6);border-radius:.43em;background:var(--ex-card,#fff);color:var(--ex-ink,#21364f);box-sizing:border-box}\n#kidView .ex-ixl .ex-ixlc>i{font-style:normal;font-size:.72em;line-height:1.22;overflow-wrap:anywhere;white-space:normal;min-width:0}\n#kidView .ex-ixl a.td-board-ixl-code{display:grid;place-items:center;min-width:2.65em;min-height:1.78em;padding:.13em .36em;border-radius:.42em;font-weight:850;font-size:.74em;box-sizing:border-box}\n#kidView .ex-ixl a.td-board-ixl-code>.kv-code{min-width:0;width:auto;margin:0;padding:0;font:inherit;background:transparent!important;color:inherit!important;border:0}\n#kidView .kv-vocab{min-width:0;max-width:100%;box-sizing:border-box}\n#kidView .kv-vlist{grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));align-items:stretch;gap:.5em;min-width:0;max-width:100%;box-sizing:border-box}\n#kidView .kv-vlist>li{min-width:0;max-width:100%;box-sizing:border-box;line-height:1.34;white-space:normal;overflow-wrap:anywhere;word-break:normal}\n#kidView .kv-vlist>li>b{display:block;min-width:0;max-width:100%;margin-bottom:.2em;line-height:1.18;font-size:1.15em;white-space:normal;overflow-wrap:anywhere;hyphens:auto}\n\n/* ViewSonic: make the existing lesson content larger, without restoring animated effects. */\n@media(min-width:850px) and (min-height:675px){\n html.td-lite-board #kidView .mm-ex .ex-subs:not(.td-focus) .ex-subj{\n   font-size:clamp(1em,2.4vh,1.21em);gap:.34em;padding:.64em .73em;\n }\n html.td-lite-board #kidView .mm-ex .ex-subs:not(.td-focus) .ex-lt{\n   font-size:1em;line-height:1.24;overflow-wrap:anywhere;min-width:0;\n }\n html.td-lite-board #kidView .mm-ex .ex-subs:not(.td-focus) .ex-turn{font-size:.86em;line-height:1.23}\n html.td-lite-board #kidView .mm-ex .ex-subs:not(.td-focus) .ex-tkt textarea{min-height:2.15em;line-height:1.2}\n html.td-lite-board #kidView .mm-ex .ex-side h2{font-size:1.14em;line-height:1.15}\n html.td-lite-board #kidView .mm-ex .ex-side .ex-dlist li{padding:.34em .43em;line-height:1.24;overflow-wrap:anywhere}\n}\n@media(min-width:1050px) and (min-height:820px){\n html.td-lite-board #kidView .mm-ex .ex-subs:not(.td-focus) .ex-subj{font-size:clamp(1.08em,2.66vh,1.35em);gap:.43em}\n html.td-lite-board #kidView .mm-ex .ex-subs:not(.td-focus) .ex-tkt textarea:not(:placeholder-shown){min-height:2.75em}\n}\n"+'</style></body>');
+  if(html.includes('</body>'))html=html.replace('</body>',()=>'<style id="td-vocab-visuals">'+"\n#td-vocab-pictures{border:1px solid #acbce1;border-radius:.6rem;background:#ebf1ff;color:#263d6e;padding:.55em .7em;font-weight:750;cursor:pointer}\n.td-vv-review{width:min(60rem,calc(100% - 1.5rem));max-height:85vh;padding:0;color:#25334f;background:#f3f6fd;border:1px solid #96abd9;border-radius:.85rem;box-shadow:0 16px 70px #17263f63}\n.td-vv-review::backdrop{background:#14233bb0}\n.td-vv-review-header{position:sticky;top:0;display:flex;gap:1rem;justify-content:space-between;align-items:center;padding:.8rem 1rem;background:#dfebff;border-bottom:1px solid #a8bbdf;z-index:1}\n.td-vv-review-header h2{margin:0;font-size:1.16rem}\n.td-vv-review-body{padding:.15rem 1rem .9rem}\n.td-vv-review-body select{background:#fff;color:#233b5c;padding:.33em;border:1px solid #adbfdb;border-radius:.35em;margin-bottom:.4rem}\n.td-vv-review-rows{display:grid;gap:.35rem}\n.td-vv-candidate{min-width:0;background:white;color:#173350;border:1px solid #bdcde7;border-radius:.52rem;padding:.38rem .58rem}\n.td-vv-candidate-title{cursor:pointer}\n.td-vv-candidate-title strong{text-transform:capitalize}\n.td-vv-badge{margin-left:.65rem;color:#59444d;border-radius:.3rem;background:#f3e9ed;padding:.12rem .36rem}\n.td-vv-badge[data-status=approved]{background:#daf3de;color:#15552d}\n.td-vv-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:.55rem;margin-top:.42rem}\n.td-vv-option{min-width:0;padding:.48rem;border:1px solid #d6e0f0;border-radius:.44rem;background:#f8faff}\n.td-vv-option p{margin:.24rem 0}.td-vv-option a{font-size:.8rem;color:#315688}\n.td-vv-example{display:block;height:min(13rem,32vh);width:100%;object-fit:contain;border-radius:.4rem;background:#fff;border:1px solid #e0e6ef;box-sizing:border-box}\n.td-vv-option button,.td-vv-neutral{font:inherit;font-size:.82rem;font-weight:750;border:1px solid #b0bed8;border-radius:.4rem;padding:.38rem .5rem;cursor:pointer;background:#fff;color:#243c64}\n.td-vv-option button:disabled{opacity:.57;cursor:default}.td-vv-option .td-vv-yes{background:#d9f0df;color:#1e5836}.td-vv-option .td-vv-no{background:#fff1ef;color:#853c3a}\n.td-vv-decisions{display:flex;flex-wrap:wrap;gap:.35rem;margin:.48rem 0 .22rem}\n#kidView .td-bench-class-group{margin-top:.7em;padding:.48em .58em;border:1px solid #c4a9df;border-left:4px solid #8961b9;border-radius:.66em;background:#f7effc;color:#402c59}\n#kidView .td-bench-class-group h3,#kidView .td-bench-class-group p{margin:.1em 0 .38em;font-size:1em}\n#kidView .td-bench-class-group p{font-size:.83em}\n#kidView .td-bench-class-group .kv-vlist li{border-left-color:#9263bf;background:#fffafd;color:#3c2858}\n#kidView .td-bench-class-group .kv-vlist li small{display:block;color:#614982;font-size:.72em}\n#kidView .td-bench-class-group .kv-vlist li b{color:#482c68}\n#kidView .td-vv-word{color:inherit;border:0;border-bottom:2px dotted #9263bf;border-radius:0;box-shadow:none;background:none;text-align:left;padding:0;font:inherit;line-height:inherit;cursor:help;white-space:normal;overflow-wrap:anywhere;max-width:100%}\n#kidView .td-vv-word:focus-visible{outline:2px solid #8561b2;outline-offset:2px}\n#td-vv-tooltip{position:fixed;z-index:5000;margin:0;box-sizing:border-box;max-height:245px;overflow:auto;background:#fffdf4;color:#352946;border:1px solid #c8b6e0;border-radius:.62rem;box-shadow:0 8px 27px #21345257;padding:.45rem;font:600 .84rem/1.32 system-ui;pointer-events:auto}\n#td-vv-tooltip[hidden]{display:none!important}\n#td-vv-tooltip .td-vv-class-image{display:block;max-height:138px;width:100%;object-fit:contain;background:#fff;border-radius:.33rem}\n#td-vv-tooltip figcaption{padding:.35rem .2rem .16rem;overflow-wrap:anywhere}#td-vv-tooltip a{font-size:.72rem;color:#43356b}\n"+'</style><script>('+tdVocabularyVisualReview.toString()+')();</'+'script></body>');
   return html;
 }
 // Runs only inside the unlocked Teacher Desk view. Does not send or publish drafts.
