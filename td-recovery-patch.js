@@ -128,8 +128,10 @@ html:is([data-theme=night],[data-theme=dark]) #kidView{--td-nav-ink:#f3f2ff;--td
 #kidView .kv-wkcard .wk-head>b{font-size:1em;overflow-wrap:anywhere}
 #kidView .kv-wkcard .wk-dot{display:none}
 #kidView .kv-wkcard .wk-date{font-size:.75em;white-space:nowrap}
-#kidView .kv-wkcard .td-week-lunch{grid-column:1/-1;display:grid;width:100%;min-width:0;max-height:6.3em;overflow:hidden;align-content:start;gap:.09em;margin:.15em 0 0;padding:.22em .31em;border:1px solid #5e4a4540;border-radius:.38em;background:#fff9;color:#21354d;text-align:left;font:inherit;font-size:.72em;line-height:1.13;cursor:pointer}
-#kidView .kv-wkcard .td-week-lunch span{display:block;overflow-wrap:anywhere}
+#kidView .kv-wkcard .td-week-lunch{grid-column:1/-1;display:grid;width:100%;min-width:0;align-content:start;gap:0;margin:.21em 0 0;padding:.27em .44em;border:1px solid #5e4a4540;border-radius:.38em;background:#fff9;color:#3c5571;text-align:left;font:inherit;font-size:clamp(.82rem,1.95vh,1rem);font-weight:650;line-height:1.18;cursor:pointer}
+#kidView .kv-wkcard .td-week-lunch>b{color:var(--td-week-ink);font-weight:850;margin-bottom:.11em}
+#kidView .kv-wkcard .td-week-lunch>span{display:block;overflow-wrap:anywhere;font-size:inherit;font-weight:inherit;line-height:inherit;border-top:1px solid var(--td-day-edge,#c7d8e8a1);padding:.14em .02em}
+@media(max-height:540px){#kidView .kv-wkcard .td-week-lunch{font-size:.79rem;line-height:1.11;max-height:6.65em;overflow:hidden}#kidView .kv-wkcard .td-week-lunch>span{padding:.1em .02em}}
 #kidView .kv-wkcard .wk-list{flex:1;min-height:0;overflow:hidden;padding:.18em .45em;margin:0;line-height:1.16}
 #kidView .kv-wkcard .wk-list>li{padding:.27em 0;margin:0;line-height:1.17;overflow-wrap:anywhere}
 #kidView .kv-wkcard .wk-list>li[data-td-week-over]{display:none!important}
