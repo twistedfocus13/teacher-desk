@@ -199,7 +199,7 @@ function tdCanvasQuizPrompt(v){
     'Check item scoring, all feedback, media, stimulus links, and ZIP contents. Tell me what settings to verify in Canvas Preview before publishing.'
   ].filter(Boolean).join('\n');
 }
-function tdInstallQuizSetup(){
+function tdInstallQuizSetup(handoff){
   const src=document.getElementById('cqSrc'),title=document.getElementById('cqTitle');
   const win=src?.closest('.cq-win');
   if(!win||!title||win.querySelector('#td-cq-setup'))return;
@@ -209,7 +209,7 @@ function tdInstallQuizSetup(){
   const desc=node('p','Start with your usual Canvas New Quizzes settings, or change them for this worksheet.');
   const summary=node('p',null,'td-cq-source'),grid=node('div',null,'td-cq-grid'),defs=node('details',null,'td-cq-advanced');
   const advanced=node('div',null,'td-cq-grid'), promptView=node('details',null,'td-cq-preview');
-  const state={}; let sourceOverride=null;
+  const state={};
   const makeField=(parent,key,label,options,initial,type='text')=>{
     const wrap=node('label',label),input=node(options?'select':'input');
     if(options)for(const [value,caption] of options){const o=node('option',caption);o.value=value;input.append(o);}
@@ -250,9 +250,10 @@ function tdInstallQuizSetup(){
     const option=src.options[src.selectedIndex], keyOption=document.getElementById('cqKeySrc')?.selectedOptions[0];
     const upload=document.getElementById('cqFile')?.files?.[0]?.name, keyFile=document.getElementById('cqKeyFile')?.files?.[0]?.name;
     const selected=option?.value?option.textContent.trim():'';
-    const source=upload||sourceOverride||selected||'';
+    const linkedNotice=[...win.querySelectorAll('#cqAi a')].some(a=>a.textContent.trim()==='Open it');
+    const source=upload||handoff.source||selected||(linkedNotice?title.value.trim():'')||'';
     const entry=Object.fromEntries(Object.entries(state).map(([k,e])=>[k,e.type==='checkbox'?e.checked:e.value]));
-    const recognized=source.match(/\((Reading(?: & Writing)?|Writing|Math|VA Studies|Virginia Studies)\s*(?:·|\))/i)?.[1];
+    const recognized=handoff.subject||((selected||source).match(/\((Reading(?: & Writing)?|Writing|Math|VA Studies|Virginia Studies)\s*(?:·|\))/i)?.[1]);
     if(entry.subject==='Auto-detect'&&recognized)entry.subject=recognized;
     const currentName=title.value.trim()||source.replace(/\s+\([^()]* · [^()]*\)$/,'');
     summary.textContent=source?'Worksheet: '+source:'No worksheet selected. Pick one above or describe a new quiz in the notes.';
@@ -264,13 +265,8 @@ function tdInstallQuizSetup(){
     return payload;
   };
   win.addEventListener('input',update);
-  win.addEventListener('change',e=>{if(e.target===src&&e.isTrusted)sourceOverride=null;update();});
-  document.addEventListener('click',e=>{
-    const action=e.target.closest?.('[data-cq-make]');
-    if(!action)return;
-    sourceOverride=action.getAttribute('data-cq-make')||'';
-    requestAnimationFrame(update);
-  },true);
+  win.addEventListener('change',e=>{if(e.target===src&&e.isTrusted){handoff.source='';handoff.subject='';}update();});
+  handoff.update=update;
   go.addEventListener('click',update);
   promptView.addEventListener('toggle',update);
   copy.addEventListener('click',async()=>{
@@ -468,8 +464,21 @@ function tdInstallCanvasNewQuiz(){
       status.textContent=out.count+' '+(out.count===1?'question':'questions')+' · '+out.points+' points'+(out.stimuli?' · '+out.stimuli+' attached '+(out.stimuli===1?'passage':'passages'):'')+(out.standardsMissing?' · '+out.standardsMissing+' scored '+(out.standardsMissing===1?'question has':'questions have')+' no verified SOL code':out.standardsTagged?' · SOL codes in all scored question titles':'')+'. Import inside Build, then check Preview before publishing.';
     }catch(e){status.textContent=e?.message||'Could not prepare a Canvas New Quizzes file.';}
   }
+  const handoff={source:new URLSearchParams(location.hash.slice(1)).get('cq')||'',subject:'',update:null};
+  document.addEventListener('click',e=>{
+    const action=e.target.closest?.('[data-cq-make]');
+    if(action){
+      handoff.source=action.dataset.cqMake||'';
+      handoff.subject=action.dataset.cqSubject||action.closest('.pr-it')?.querySelector('.pr-where')?.textContent.trim().split(/\s*·\s*/)[0]||'';
+    }else{
+      const launch=e.target.closest?.('#deskUI button');
+      if(!launch||!/^(?:📝\s*)?Canvas Quiz$/i.test(launch.textContent.trim()))return;
+      handoff.source='';handoff.subject='';
+    }
+    requestAnimationFrame(()=>handoff.update?.());
+  },true);
   function paint(){
-    tdInstallQuizSetup();
+    tdInstallQuizSetup(handoff);
     const box=document.getElementById('cqQuiz'), old=box?.querySelector(':scope > .cq-top [data-cq-dl="2"]');
     if(!old)return;
     if(!box.querySelector('.td-cq-new')){
