@@ -5014,6 +5014,7 @@ function tdHabitatGlass(){
     for(const [n,v] of [a,b].entries()){
       const el=v.el;el.classList.remove('td-hab-visiting');el.classList.add('td-hab-social');el.classList.toggle('td-hab-social-still',!motionOK());
       el.dataset.tdHabScene=scene;el.dataset.tdHabPartner=String(n);
+      if(el.dataset.tdHabHome===undefined)el.dataset.tdHabHome=String(v.room);
       el.dataset.room=String(loc);
       // Native placement anchors sprites at their bottom centre. Do not alter art or home data.
       const spread=Math.min(r.w*.19,Math.max(14,el.offsetWidth*.57));
@@ -5062,6 +5063,7 @@ function tdHabitatGlass(){
   document.addEventListener('click',e=>{if(e.target.closest?.('[data-kv-dock="jar"],#kvDockJar, #kvJar'))queue();},true);
   window.addEventListener('resize',queue,{passive:true});
   document.addEventListener('visibilitychange',queue);
+  document.addEventListener('close',e=>{if(e.target.id==='td-pet-release-warning')queue();},true);
   // The classroom jar also changes when the Pet Habitats drawer is closed.
   setInterval(()=>{if(!document.hidden)track(document.getElementById('kvHab'));},4200);
   queue();
