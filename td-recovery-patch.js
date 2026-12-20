@@ -4984,8 +4984,8 @@ function tdHabitatGlass(){
     for(let i=0;i<animals.length;i++)for(let j=i+1;j<animals.length;j++){
       const a=animals[i],b=animals[j];if(!visible[a.room]&&!visible[b.room])continue;
       const key=[a.id,b.id].sort().join('|');
-      const last=pairSocial.get(key)||0,own=Math.max(seenSocial.get(a.id)||0,seenSocial.get(b.id)||0);
-      const score=own+last*.25+(a.room===b.room?0:550);
+      const ta=seenSocial.get(a.id)||0,tb=seenSocial.get(b.id)||0,last=pairSocial.get(key)||0;
+      const score=(ta+tb)*.5+last*.18+(a.room===b.room?0:550);
       if(score<bestScore){bestScore=score;best={a,b,key};}
     }
     return best;
