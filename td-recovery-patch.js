@@ -3854,6 +3854,82 @@ function tdBenchmarkBook(){
   queue();
 }
 
+
+function tdPrivatePrintSuggestionControls(){
+  const label='Private suggestions to review (not on Team Plans)',badgeClass='td-print-suggestion-count';
+  const root=document.getElementById('prBox');if(!root)return;
+  let queued=false, snapshot=null;
+  const txt=n=>(n?.textContent||'').replace(/\s+/g,' ').trim();
+  const summaryOf=d=>d?.querySelector(':scope > summary');
+  const listOf=d=>d?.querySelector(':scope > .pr-asks');
+  const privateDetails=d=>{
+    const h=summaryOf(d);
+    return Boolean(h&&(listOf(d)||d.dataset.tdPrintReviewEmpty==='1')&&
+      [...h.childNodes].filter(n=>!n.classList?.contains(badgeClass)).map(txt).join(' ').trim()===label);
+  };
+  const dayKey=d=>[...(d?.querySelector(':scope > h4')?.childNodes||[])].filter(n=>n.nodeType===3).map(txt).filter(Boolean).join(' ');
+  const collect=()=>[...root.querySelectorAll('.pr-win > .pr-day')].map(day=>({day,key:dayKey(day),details:[...day.children].find(x=>x.tagName==='DETAILS'&&privateDetails(x))})).filter(x=>x.key);
+  const pendingButtons=d=>[...(listOf(d)?.querySelectorAll('button[data-pr-judge][data-v="yes"]:not([disabled])')||[])];
+  function paint(d){
+    const h=summaryOf(d),n=pendingButtons(d).length;let b=h.querySelector('.'+badgeClass);
+    if(!b){b=document.createElement('span');b.className=badgeClass;b.setAttribute('aria-live','polite');h.append(b);}
+    if(b.textContent!==String(n)){
+      b.textContent=String(n);
+      const title=n+' '+(n===1?'suggestion':'suggestions')+' to review';
+      b.setAttribute('aria-label',title);b.title=title;b.dataset.empty=String(!n);
+    }
+  }
+  function emptyDetails(day){
+    const d=document.createElement('details'),s=document.createElement('summary'),p=document.createElement('p');
+    d.dataset.tdPrintReviewEmpty='1';s.textContent=label;p.className='td-print-suggestions-done';p.textContent='No suggestions left to review.';
+    d.append(s,p);day.append(d);return d;
+  }
+  function scrollAnchor(n,y){
+    const shift=n.getBoundingClientRect().top-y;
+    if(!Number.isFinite(shift)||Math.abs(shift)<1)return;
+    for(let box=n.parentElement;box;box=box.parentElement){
+      if(box.scrollHeight>box.clientHeight+1&&/auto|scroll|overlay/.test(getComputedStyle(box).overflowY)){
+        box.scrollTop+=shift;return;
+      }
+    }
+    if(document.scrollingElement)document.scrollingElement.scrollTop+=shift;
+  }
+  function restore(groups,before){
+    for(const item of groups){
+      if(!before.open.has(item.key))continue;
+      item.details=item.details||emptyDetails(item.day);
+      item.details.open=true;
+    }
+    const item=groups.find(x=>x.key===before.key);
+    const h=summaryOf(item?.details);if(!h)return;
+    const candidates=[...item.details.querySelectorAll('button[data-pr-judge]:not([disabled])')];
+    if(before.hadFocus&&!before.button.isConnected&&!document.activeElement?.closest?.('button,summary,input,select,textarea,a[href]')){
+      const focus=candidates.find(b=>b.dataset.prJudge===before.judge)||
+        pendingButtons(item.details)[Math.min(before.pendingPosition,pendingButtons(item.details).length-1)]||h;
+      focus.focus({preventScroll:true});
+    }
+    scrollAnchor(h,before.y);
+  }
+  function refresh(){
+    queued=false;
+    const groups=collect(),before=snapshot;snapshot=null;
+    if(before&&groups.some(x=>x.key===before.key))restore(groups,before);
+    for(const x of groups)if(x.details)paint(x.details);
+  }
+  function queue(){if(!queued){queued=true;queueMicrotask(refresh);}}
+  root.addEventListener('click',e=>{
+    const b=e.target.closest?.('button[data-pr-judge]'),d=b?.closest('details'),day=d?.closest('.pr-day');
+    if(!b||!d||!day||!privateDetails(d)||!d.open||!['yes','no',''].includes(b.dataset.v))return;
+    const key=dayKey(day);if(!key)return;
+    snapshot={key,judge:b.dataset.prJudge,button:b,hadFocus:document.activeElement===b||e.detail===0,
+      open:new Set(collect().filter(x=>x.details?.open).map(x=>x.key)),y:summaryOf(d).getBoundingClientRect().top,
+      pendingPosition:Math.max(0,pendingButtons(d).findIndex(x=>x.dataset.prJudge===b.dataset.prJudge))};
+    queue();
+  },true);
+  new MutationObserver(records=>{if(records.some(r=>!r.target.closest?.('.'+badgeClass)))queue();}).observe(root,{subtree:true,childList:true});
+  queue();
+}
+
 function tdDeskAuditFollowup(){
   function paint(){
     const b=document.getElementById('kidToggle');
@@ -6221,6 +6297,7 @@ document.addEventListener('keydown',e=>{
     '<p><cite>Fenway and Hattie</cite> by Victoria J. Coe · Finished · One City Reads</p></details>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+installClassNewsletter.toString()+')(() => typeof data === "undefined" ? null : data);</'+'script></body>');
   // The lock screen writes a fresh document; append the inbox after its teacher shell is in place.
+  if(!lite&&html.includes('</body>')) html=html.replace('</body>',()=>"<style id=\"td-print-suggestions-css\">#prBox .td-print-suggestion-count{display:inline-flex;min-width:1.3em;min-height:1.3em;align-items:center;justify-content:center;box-sizing:border-box;margin:0 .35em 0 .55em;padding:.02em .24em;border-radius:999px;background:#533484;color:#fff;line-height:1.15;font-size:.78em;font-weight:820;vertical-align:baseline;font-variant-numeric:tabular-nums}#prBox .td-print-suggestion-count[data-empty=true]{background:#6b7280}#prBox .td-print-suggestions-done{margin:.44em .05em .12em;color:inherit;font-size:.84em}</style>"+'<script>('+tdPrivatePrintSuggestionControls.toString()+')();</'+'script></body>');
   if(!lite&&html.includes('</body>')) html=html.replace('</body>',()=>'<script>(()=>{const load=()=>{if(!document.querySelector("#deskUI > nav"))return;const s=document.createElement("script");s.src="td-teacher-inbox.js?v=20261219-8";document.body.append(s);};if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",load,{once:true});else load();})();</'+'script></body>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>'+tdSourceResourceCard.toString()+'\n'+tdAnchorIdeas.toString()+'\n('+tdSourceResourceCSS.toString()+')();\nconst tdMediaFiles=('+tdUnitVideoTools.toString()+')();tdMediaFiles.install();const tdChartFinder=('+tdSlideshowCharts.toString()+')(tdMediaFiles);tdChartFinder.install();('+tdAllSubjectMedia.toString()+')(tdMediaFiles,tdChartFinder);('+tdClassChartDock.toString()+')();</'+'script><style id="td-class-anchor-current">#kidView .td-class-anchor-chart{padding:.65em;margin:.55em 0 .65em;border:1px solid #b9a9de;border-radius:.75em;background:#f8f3ff;color:#302149} #kidView .td-class-anchor-chart h3{margin:.17em 0;font-size:1.2em;color:#302149} #kidView .td-class-anchor-chart p{margin:.23em 0} #kidView .td-class-anchor-date,#kidView .td-class-anchor-source,#kidView .td-class-anchor-reference{font-size:.82em} #kidView .td-class-anchor-date{font-weight:850} #kidView .td-class-anchor-reference{margin-top:.55em!important;color:#4d3e69} #kidView .td-class-anchor-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:.36em;margin:.42em 0} #kidView .td-class-anchor-steps div{border:1px solid #d9c8eb;border-radius:.56em;background:#fff1e4;padding:.38em .44em;line-height:1.23} #kidView .td-class-anchor-steps div:nth-child(2){background:#e7f4ff} #kidView .td-class-anchor-steps div:nth-child(3){background:#e7f6ec} #kidView .td-class-anchor-steps strong,#kidView .td-class-anchor-steps span{display:block}</style></body>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdInstallEnhancementGuides.toString()+')();</'+'script></body>');
