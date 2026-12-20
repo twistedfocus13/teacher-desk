@@ -905,7 +905,7 @@ function tdClassroomTools(){
       card.append(shown);
     }
     card.append(text);d.replaceChildren(card);d._tdReturn=trigger;
-    if(!d.open)d.showModal();close.focus();
+    if(!d.open)d.showModal();close.focus();return d;
   }
   function timeText(min){
     const h=Math.floor(min/60),m=min%60;
@@ -5656,7 +5656,7 @@ function tdVocabularyVisualReview(){
         if(section.childElementCount)rail.append(el('h4',label,'td-ex-vocab-section-label'),section);
       }
       const pick=Math.max(0,words.findIndex(w=>previous&&norm(w.word)===norm(previous.word)&&w.kind===previous.kind));
-      state={version,words,deck,pick,last:-1,nextAt:Date.now()+7200,holdUntil:0,timer:0};
+      state={version,words,deck,pick,last:-1,nextAt:Date.now()+7200,timer:0};
       unitSpotlights.set(box,state);
       const visible=()=>!document.hidden&&deck.isConnected&&deck.getClientRects().length>0;
       function arm(){
@@ -5666,7 +5666,7 @@ function tdVocabularyVisualReview(){
           if(!visible())return;
           const now=Date.now();
           if(now>=state.nextAt){
-            if(deck.matches(':hover')||deck.contains(document.activeElement)||document.querySelector('#td-ex-vocab-photo[open]'))state.nextAt=now+900;
+            if(document.querySelector('#td-ex-vocab-photo[open]'))state.nextAt=now+900;
             else{state.pick=(state.pick+1)%words.length;state.nextAt=now+7200;paint(deck,state);}
           }
           arm();
@@ -5678,17 +5678,15 @@ function tdVocabularyVisualReview(){
         if(!row||!rail.contains(row))return;
         const position=Number(row.dataset.vocabPos);
         if(!Number.isInteger(position)||!state.words[position])return;
-        const now=Date.now();
-        if(e.type==='click'){state.holdUntil=now+10500;state.nextAt=state.holdUntil;}
-        else if(e.pointerType!=='mouse'||now<state.holdUntil)return;
-        else state.nextAt=now+7200;
+        state.nextAt=Date.now()+7200;
         state.pick=position;paint(deck,state);arm();
-        if(e.type==='click'&&typeof window.tdOpenWordSpotlight==='function'){
+        if(typeof window.tdOpenWordSpotlight==='function'){
           const word=state.words[position],entry=approved(norm(word.word));
-          window.tdOpenWordSpotlight(row.querySelector('button'),entry?image(entry,'td-ex-photo-image'):null,word);
+          const detail=window.tdOpenWordSpotlight(row.querySelector('button'),entry?image(entry,'td-ex-photo-image'):null,word);
+          detail?.addEventListener('close',()=>{state.nextAt=Date.now()+7200;arm();},{once:true});
         }
       }
-      rail.addEventListener('click',choose);rail.addEventListener('pointerover',choose);
+      rail.addEventListener('click',choose);
       originals[0].before(deck);paint(deck,state);
     }
     box.classList.add('td-unit-spotlight-ready');
