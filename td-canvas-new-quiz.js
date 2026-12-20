@@ -164,6 +164,128 @@ function tdCanvasNewQuizFormat(){
   return {prepare,zip,blockType,parseStandards};
 }
 
+/* Teacher-only setup. No school files or answer keys are posted from this page. */
+function tdCanvasQuizPrompt(v){
+  const one=(s,max=220)=>String(s||'').replace(/[\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
+  const source=one(v.source), name=one(v.title)||source||'Untitled Canvas quiz';
+  const copy=v.fidelity==='exact'
+    ?'Match the supplied worksheet: keep its wording, order and question formats wherever New Quizzes supports them.'
+    :v.fidelity==='new'?'Write a new quiz on the requested skill, using the source as a reference if supplied.'
+    :'Keep the same learning targets. Adapt wording, item format or number as needed for Canvas.';
+  const grade=v.writing==='manual'
+    ?'Keep genuine written responses as Canvas Essay items and label them manual grading. Include a model answer or rubric; essay feedback must wait for grading and score posting.'
+    :v.writing==='remove'?'Omit open-ended writing. Use automatically scored formats only.'
+    :'Use automatically scored questions for all points. Keep original open-ended writing prompts as optional 0-point text/notebook reflections, not Canvas Essay items; they must not block scores or feedback.';
+  const formats=Array.isArray(v.formats)?v.formats.map(x=>one(x,48)).filter(Boolean).join(', '):'';
+  const delivery=Number(v.attempts)>0?'Limit to '+Number(v.attempts)+' attempt(s).':'Allow multiple attempts.';
+  const feedback=v.feedback==='general'?'Give a useful question-specific incorrect-answer hint.':
+    v.feedback==='none'?'Do not include student answer feedback.':'Add distinct feedback for each incorrect multiple-choice/multiselect option and a question-specific hint for incorrect typed answers. Explain the mistake and give a next step without just revealing the answer.';
+  return [
+    'Create a downloadable QTI ZIP for direct import into Canvas New Quizzes (Build → ⋮ → Import Content), not Classic Quizzes. Do not publish it.',
+    'Quiz title: '+name+'. Grade / subject: '+one(v.grade,70)+ ' / '+one(v.subject,70)+'.',
+    source?'Selected worksheet: '+source+'. Its name is provided, not the file.':'No worksheet was selected.',
+    v.key?'Answer key selected: '+one(v.key)+'. I can attach it separately; do not assume you can see it.':'Use a supplied answer key if available; otherwise solve and verify the items yourself.',
+    'If the requested source is necessary but unavailable, ask me to attach it. Do not invent the worksheet or its key.',
+    copy,
+    'Question count: '+(one(v.count,12)||'follow the source')+'; total points: '+(one(v.points,12)||'follow the source')+'.'+(formats?' Preferred formats when adapting: '+formats+'.':''),
+    grade,
+    v.passage==='none'?'Use no separate passage stimulus.':v.passage==='above'?'If there is a passage, show it above the attached questions.':'If there is a passage, use a native Canvas stimulus with the original passage on the left and its linked questions on the right. Keep headings/directions separate from scored items.',
+    v.sol?'Include verified Virginia SOL codes in scored question titles (e.g. [4.RL.2.C] Question 1)'+(one(v.codes,160)?'; use these when they match the question: '+one(v.codes,160):'')+'. Leave an unverified code blank; do not claim to link Outcomes.':'Leave SOL codes out of titles.',
+    feedback+(v.feedback==='none'?'':' Make feedback available after submission, without waiting for teacher grading on auto-scored items.'),
+    v.models?'Use the actual screenshots/crops of models and visuals from supplied materials; do not replace them with descriptions.':'Use visuals only when needed.',
+    v.fractions?'For typed fractions, accept valid equivalent fractions unless the item explicitly requires simplest form or a particular form.':'',
+    delivery+' '+(v.paging==='all'?'Show all questions at once.':'Show one question at a time. '+(v.paging==='noBack'?'Do not allow Back.':'Allow Back before submitting.')),
+    v.notes?'Teacher notes: '+one(v.notes,540):'',
+    'Check item scoring, all feedback, media, stimulus links, and ZIP contents. Tell me what settings to verify in Canvas Preview before publishing.'
+  ].filter(Boolean).join('\n');
+}
+function tdInstallQuizSetup(){
+  const src=document.getElementById('cqSrc'),title=document.getElementById('cqTitle');
+  const win=src?.closest('.cq-win');
+  if(!win||!title||win.querySelector('#td-cq-setup'))return;
+  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
+  const panel=node('section',null,'td-cq-setup');panel.id='td-cq-setup';panel.setAttribute('aria-labelledby','td-cq-setup-title');
+  const h=node('h3','4. Set up your Canvas quiz');h.id='td-cq-setup-title';
+  const desc=node('p','Start with your usual Canvas New Quizzes settings, or change them for this worksheet.');
+  const summary=node('p',null,'td-cq-source'),grid=node('div',null,'td-cq-grid'),defs=node('details',null,'td-cq-advanced');
+  const advanced=node('div',null,'td-cq-grid'), promptView=node('details',null,'td-cq-preview');
+  const state={}; let sourceOverride=null;
+  const makeField=(parent,key,label,options,initial,type='text')=>{
+    const wrap=node('label',label),input=node(options?'select':'input');
+    if(options)for(const [value,caption] of options){const o=node('option',caption);o.value=value;input.append(o);}
+    else{input.type=type;if(type==='number'){input.min=key==='count'?1:0;input.max=key==='count'?200:1000;input.step=key==='count'?1:'any';input.placeholder='Follow source';}else input.maxLength=key==='codes'?160:55;}
+    input.value=initial;state[key]=input;wrap.append(input);parent.append(wrap);return input;
+  };
+  const check=(parent,key,label,checked)=>{
+    const wrap=node('label',null,'td-cq-check'),input=node('input');input.type='checkbox';input.checked=checked;state[key]=input;wrap.append(input,node('span',label));parent.append(wrap);return input;
+  };
+  makeField(grid,'subject','Subject',[['Auto-detect','From the worksheet'],['Reading','Reading'],['Writing','Writing'],['Math','Math'],['Virginia Studies','Virginia Studies'],['Other','Other']],'Auto-detect');
+  makeField(grid,'fidelity','How closely should it match?',[['exact','Match the worksheet'],['adapt','Adapt for Canvas'],['new','Write a new quiz']],'exact');
+  makeField(grid,'count','Number of questions',null,'','number');
+  makeField(grid,'points','Total points',null,'','number');
+  makeField(grid,'writing','Open-ended responses',[['reflect','Auto-grade + optional 0-point reflections'],['manual','Keep manually graded essays'],['remove','Omit open-ended writing']],'reflect');
+  makeField(grid,'passage','Passages',[['left','Passage left · questions right'],['above','Passage above questions'],['none','No separate passage']],'left');
+  defs.append(node('summary','Question types, feedback & delivery'),advanced);
+  makeField(advanced,'grade','Grade level',null,'4');
+  makeField(advanced,'feedback','Wrong-answer feedback',[['specific','Specific hints after submission'],['general','One hint per question'],['none','None']],'specific');
+  makeField(advanced,'attempts','Attempts',[['1','1 attempt'],['2','2 attempts'],['3','3 attempts'],['0','Unlimited']],'1');
+  makeField(advanced,'paging','Question display',[['back','One at a time · Back allowed'],['noBack','One at a time · no Back'],['all','All questions together']],'back');
+  const fmt=node('fieldset',null,'td-cq-formats');fmt.append(node('legend','Use when adapting a worksheet'));
+  const formats=[
+    ['mc','Multiple choice'],['multi','Multiselect'],['short','Text entry']
+  ].map(([key,label])=>[label,check(fmt,key,label,true)]);
+  advanced.append(fmt);
+  check(advanced,'sol','Put verified SOL codes in question titles',true);
+  makeField(advanced,'codes','Specific SOL codes (optional)',null,'');
+  check(advanced,'models','Use original screenshots of models',true);
+  check(advanced,'fractions','Accept equivalent fractions when valid',true);
+  const note=node('label','Anything else?', 'td-cq-setup-notes'), notes=node('textarea');notes.rows=2;notes.maxLength=540;
+  notes.placeholder='Example: Keep the diagrams from page 2.';note.append(notes);
+  const plain=node('textarea');plain.rows=8;plain.readOnly=true;plain.setAttribute('aria-label','Prompt for ChatGPT');
+  promptView.append(node('summary','Preview the prompt'),plain);
+  const actions=node('div',null,'td-cq-setup-actions'),go=node('a','Make the quiz with ChatGPT','td-cq-prompt-go'),copy=node('button','Copy prompt','td-cq-prompt-copy'),status=node('p');
+  status.setAttribute('role','status');go.target='_blank';go.rel='noopener noreferrer';copy.type='button';actions.append(go,copy);
+  panel.append(h,desc,summary,grid,defs,note,promptView,actions,status,node('small','Only the prompt opens in ChatGPT. Attach the worksheet or answer key there if needed. Do not include student names or records.'));
+  const update=()=>{
+    const option=src.options[src.selectedIndex], keyOption=document.getElementById('cqKeySrc')?.selectedOptions[0];
+    const upload=document.getElementById('cqFile')?.files?.[0]?.name, keyFile=document.getElementById('cqKeyFile')?.files?.[0]?.name;
+    const selected=option?.value?option.textContent.trim():'';
+    const source=upload||sourceOverride||selected||'';
+    const entry=Object.fromEntries(Object.entries(state).map(([k,e])=>[k,e.type==='checkbox'?e.checked:e.value]));
+    const recognized=source.match(/\((Reading(?: & Writing)?|Writing|Math|VA Studies|Virginia Studies)\s*(?:·|\))/i)?.[1];
+    if(entry.subject==='Auto-detect'&&recognized)entry.subject=recognized;
+    const currentName=title.value.trim()||source.replace(/\s+\([^()]* · [^()]*\)$/,'');
+    summary.textContent=source?'Worksheet: '+source:'No worksheet selected. Pick one above or describe a new quiz in the notes.';
+    const payload=tdCanvasQuizPrompt({...entry,source,title:currentName,key:keyFile||(keyOption?.value?keyOption.textContent.trim():''),notes:notes.value,formats:formats.filter(([,e])=>e.checked).map(([label])=>label)});
+    plain.value=payload;
+    const url=new URL('https://chatgpt.com/');
+    url.searchParams.set('q',payload);
+    go.href=url.href;
+    return payload;
+  };
+  win.addEventListener('input',update);
+  win.addEventListener('change',e=>{if(e.target===src&&e.isTrusted)sourceOverride=null;update();});
+  document.addEventListener('click',e=>{
+    const action=e.target.closest?.('[data-cq-make]');
+    if(!action)return;
+    sourceOverride=action.getAttribute('data-cq-make')||'';
+    requestAnimationFrame(update);
+  },true);
+  go.addEventListener('click',update);
+  promptView.addEventListener('toggle',update);
+  copy.addEventListener('click',async()=>{
+    const prompt=update();
+    try{await navigator.clipboard.writeText(prompt);status.textContent='Prompt copied. Paste it into ChatGPT.';}
+    catch(_){promptView.open=true;plain.focus();plain.select();status.textContent='Select and copy the highlighted prompt.';}
+  });
+  title.closest('.cq-step').after(panel);
+  // Keep Peeko as a secondary option without changing its existing handler.
+  const peeko=win.querySelector('.cq-go');if(peeko){const alternative=node('details',null,'td-cq-advanced td-cq-other');alternative.append(node('summary','Other quiz tools'),peeko);panel.after(alternative);}
+  const style=node('style');style.textContent=
+    '.td-cq-setup{background:#f0f7ff;border:1px solid #9ebedc;color:#17374f;border-radius:14px;padding:1rem;margin:.8rem 0;min-width:0}.td-cq-setup h3{margin:0;font-size:1.1rem}.td-cq-setup p{margin:.35rem 0 .58rem;line-height:1.35}.td-cq-source{font-weight:700;overflow-wrap:anywhere}.td-cq-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.55rem .7rem}.td-cq-grid label,.td-cq-setup-notes{display:grid;gap:.22rem;min-width:0;font-weight:650;font-size:.87rem}.td-cq-grid :is(input,select),.td-cq-setup textarea{font:inherit;color:#17374f;background:#fff;border:1px solid #8daac4;border-radius:7px;padding:.43rem .5rem;width:100%;max-width:100%;box-sizing:border-box}.td-cq-setup textarea{font-size:.86rem}.td-cq-setup-notes,.td-cq-advanced,.td-cq-preview{margin-top:.65rem}.td-cq-advanced>.td-cq-grid{margin-top:.55rem}.td-cq-advanced summary,.td-cq-preview summary{font-weight:700;cursor:pointer}.td-cq-formats{margin:0;border:1px solid #9ebedc;border-radius:8px;padding:.3rem .52rem;min-width:0}.td-cq-formats legend{font-size:.8rem}.td-cq-grid .td-cq-check,.td-cq-formats .td-cq-check{display:flex;gap:.35rem;align-items:center}.td-cq-check input[type=checkbox]{width:auto}.td-cq-preview textarea{margin-top:.42rem}.td-cq-setup-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin:.64rem 0 .3rem}.td-cq-prompt-go,.td-cq-prompt-copy{display:inline-flex;align-items:center;border:1px solid #16466b;border-radius:9px;padding:.56rem .75rem;font:inherit;font-weight:760;cursor:pointer}.td-cq-prompt-go{background:#174e78;color:#fff!important;text-decoration:none}.td-cq-prompt-copy{background:#fff;color:#19476a}.td-cq-setup small{color:#34536a}.td-cq-setup [role=status]:empty{display:none}.td-cq-setup :focus-visible{outline:2px solid #13578a;outline-offset:2px}.td-cq-other .cq-go{margin:.5rem 0}';
+  document.head.append(style);update();
+}
+
 function tdInstallCanvasNewQuiz(){
   if(!document.getElementById('deskUI')||document.getElementById('td-canvas-new-style'))return;
   const format=tdCanvasNewQuizFormat(), placement=new Map(), targets=new Map();
@@ -347,6 +469,7 @@ function tdInstallCanvasNewQuiz(){
     }catch(e){status.textContent=e?.message||'Could not prepare a Canvas New Quizzes file.';}
   }
   function paint(){
+    tdInstallQuizSetup();
     const box=document.getElementById('cqQuiz'), old=box?.querySelector(':scope > .cq-top [data-cq-dl="2"]');
     if(!old)return;
     if(!box.querySelector('.td-cq-new')){
@@ -376,9 +499,26 @@ function tdInstallCanvasNewQuiz(){
       label.append(select);area.after(label);
     }
   }
+  const actionSelector='.pr-it [data-cq-make]';
+  const unifyPrintActions=()=>{
+    for(const button of document.querySelectorAll(actionSelector)){
+      if(button.closest('.td-cq-row-actions'))continue;
+      const row=button.closest('.pr-it'),open=row?.querySelector('.pr-open');
+      if(!row)continue;
+      const g=document.createElement('div');g.className='td-cq-row-actions';
+      button.textContent='Make Canvas Quiz';
+      button.title='Set up a Canvas quiz from '+button.dataset.cqMake;
+      if(open){open.before(g);g.append(open,button);}
+      else{row.append(g);g.append(button);}
+    }
+  };
+  const actionsStyle=document.createElement('style');
+  actionsStyle.textContent='.td-cq-row-actions{display:flex;gap:.35rem;align-items:center;justify-content:flex-end;flex-wrap:wrap;min-width:0;margin-inline-start:auto}.td-cq-row-actions>.cq-make{font:inherit;font-size:.78rem;font-weight:750;padding:.31rem .55rem;color:#153e60;background:#e9f3ff;border:1px solid #7499ba;border-radius:.4rem;cursor:pointer;white-space:normal;margin:0}.td-cq-row-actions>.cq-make:focus-visible{outline:2px solid #1b557e;outline-offset:2px}@media print{.td-cq-row-actions>.cq-make{display:none!important}}';
+  document.head.append(actionsStyle);
   let frame=0;
-  function queue(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint();});}
-  new MutationObserver(records=>{if(records.some(r=>r.target.id==='cqQuiz'||r.target.closest?.('#cqQuiz')||[...r.addedNodes].some(e=>e.nodeType===1&&(e.id==='cqQuiz'||e.querySelector?.('#cqQuiz')))))queue();}).observe(document.body,{childList:true,subtree:true});
+  function queue(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint();unifyPrintActions();});}
+  const watch='#cqQuiz,#cqBox,#cqSrc,.pr-it';
+  new MutationObserver(records=>{if(records.some(r=>r.target.closest?.('#cqQuiz,.pr-it')||[...r.addedNodes].some(e=>e.nodeType===1&&(e.matches?.(watch)||e.querySelector?.(watch)))))queue();}).observe(document.body,{childList:true,subtree:true});
   queue();
 }
 if(typeof document==='object'){
