@@ -3857,7 +3857,14 @@ function tdBenchmarkBook(){
 
 function tdPrivatePrintSuggestionControls(){
   const label='Private suggestions to review (not on Team Plans)',badgeClass='td-print-suggestion-count';
-  const root=document.getElementById('prBox');if(!root)return;
+  const root=document.getElementById('prBox');
+  if(!root){
+    const wait=new MutationObserver(()=>{
+      if(!document.getElementById('prBox'))return;
+      wait.disconnect();tdPrivatePrintSuggestionControls();
+    });
+    wait.observe(document.body,{childList:true,subtree:true});return;
+  }
   let queued=false, snapshot=null;
   const txt=n=>(n?.textContent||'').replace(/\s+/g,' ').trim();
   const summaryOf=d=>d?.querySelector(':scope > summary');
