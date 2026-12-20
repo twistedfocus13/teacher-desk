@@ -6126,6 +6126,34 @@ function patchPage(html){
     const sig='<script>/* '+name+' */\n';
     if(html.includes(sig))try{html=patchScript(html,name,fn);}catch(_){}
   };
+  optional('teamshare.js',s=>{
+    const old="const tvKeepUntil = c => Math.max(c.at + 7 * TV_DAY_MS, new Date(c.day + 'T23:59:59').getTime());";
+    if(!s.includes(old))return s;
+    const rule=`const tvNoticeClock = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+function tvNoticeDay(at=new Date()) {
+  const f=Object.fromEntries(tvNoticeClock.formatToParts(at).map(p=>[p.type,p.value]));return f.year+'-'+f.month+'-'+f.day;
+}
+const tvNoticeCurrent = (c,today) => typeof c?.day==='string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(c.day) && c.day>=today;
+function tvExpireChangeRows() {
+  if(document.visibilityState!=='visible')return;
+  const list=document.querySelector('#tvBox:not([hidden]) .tv-ch');if(!list)return;
+  const today=tvNoticeDay();
+  for(const row of list.querySelectorAll('[data-td-change-day]'))if(row.dataset.tdChangeDay<today)row.remove();
+  if(!list.children.length){
+    const empty=document.createElement('p');empty.className='muted tv-small';empty.textContent='No changes for today or the days ahead.';list.replaceWith(empty);
+  }
+}
+document.addEventListener('visibilitychange',tvExpireChangeRows);
+setInterval(tvExpireChangeRows,45000);
+`;
+    return s.replace(old,rule)
+      .replace("function tvLive() { return ((data.teamLog || {}).changes || []).filter(c => Date.now() < tvKeepUntil(c) && !tvOldSpecials(c)); }",
+               "function tvLive() { const today=tvNoticeDay();return ((data.teamLog || {}).changes || []).filter(c => tvNoticeCurrent(c,today) && !tvOldSpecials(c)); }")
+      .replace("const today = ymd(new Date()), sig = {}, now = Date.now();","const today = tvNoticeDay(), sig = {}, now = Date.now();")
+      .replace("let changes = log.changes.filter(c => now < tvKeepUntil(c)),","let changes = log.changes.filter(c => tvNoticeCurrent(c,today)),")
+      .replace("(they see this at the top; each stays a week, or until its day is over)","(past notices clear automatically; your calendar stays unchanged)")
+      .replace('live.slice().reverse().map(c => `<li><b>${esc(fmtDay(c.day))}', 'live.slice().reverse().map(c => `<li data-td-change-day="${esc(c.day)}"><b>${esc(fmtDay(c.day))}');
+  });
   // Each resource form inherits the single browser-only unit picker in its Teacher Manual.
   for(const name of ['anchors.js','unitvideos.js','supmats.js','slides.js','vocab.js'])optional(name,s=>
     s.replaceAll('<div class="ac-unit"><b>${esc(acUnitName(subj, u))}</b>','<div class="ac-unit" data-td-resource-unit="${esc(u)}"><b>${esc(acUnitName(subj, u))}</b>').replaceAll('Pick the unit, then','Use the Teacher Manual unit picker, then'));

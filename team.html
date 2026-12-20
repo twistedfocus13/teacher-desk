@@ -470,6 +470,8 @@ f.onsubmit = async e => {
 let teamPrintTimer = null, teamPrintLoading = false;
 async function refreshTeamPrintPlan() {
   if (document.visibilityState !== 'visible' || !K || teamPrintLoading) return;
+  const currentChangeDay=chgSchoolDay();
+  if(chgViewDay!==currentChangeDay){const left=document.querySelector('.side-l');if(left)left.innerHTML=changesHTML();}
   const session = K;
   teamPrintLoading = true;
   try {
@@ -492,7 +494,11 @@ function start() {
 }
 
 // ---------- drawing ----------
-const keepUntil = c => Math.max(c.at + 7 * 86400000, dt(c.day).getTime() + 86400000 - 1000);
+const chgClock = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+function chgSchoolDay(at=new Date()) {
+  const f=Object.fromEntries(chgClock.formatToParts(at).map(p=>[p.type,p.value]));return f.year+'-'+f.month+'-'+f.day;
+}
+let chgViewDay='';
 // 12-07 her ask: "New" only for a change this person is seeing for the FIRST time on this device. Seen changes are
 // remembered per device (localStorage tv-seen); they stay "New" for the rest of the visit they first showed up in.
 const SEEN_KEY = 'tv-seen', seenNow = new Set();
@@ -505,7 +511,7 @@ function seenMark(list) {
 }
 // 12-07 her ask (ORF 12/7-12/11 "keep new and highlighted until Friday"): digest.hot = [{t, until}] keeps matching
 // changes NEW + highlighted on every visit until the end of `until`, even after they were seen.
-const chgHot = c => !!(typeof D !== 'undefined' && D && D.hot || []).length && D.hot.some(h => ymd(new Date()) <= h.until && String(c.what).includes(h.t));
+const chgHot = c => !!(typeof D !== 'undefined' && D && D.hot || []).length && D.hot.some(h => chgSchoolDay() <= h.until && String(c.what).includes(h.t));
 const chgNew = c => seenNow.has(chgId(c)) || chgHot(c);
 const chgText = c => {
   if (c.day === '2027-01-05' && /no related arts|no specials/i.test(c.what || '') &&
@@ -515,12 +521,12 @@ const chgText = c => {
 };
 function changesHTML() {
   // 12-09 her ask "if the day has passed then move onto the next day": only today's and later lesson days show
-  const today0 = ymd(new Date());
-  const live = (D.changes || []).filter(c => c.day >= today0 && Date.now() < keepUntil(c)).sort((a, b) => b.at - a.at);
+  const today0 = chgViewDay = chgSchoolDay();
+  const live = (D.changes || []).filter(c => typeof c?.day==='string' && /^\d{4}-\d{2}-\d{2}$/.test(c.day) && c.day >= today0).sort((a, b) => b.at - a.at);
   seenMark(live);
   // 12-07 her ask "group things more methodically": one group per lesson day, in date order (newest change first inside)
   const days = {}; live.forEach(c => (days[c.day] = days[c.day] || []).push(c));
-  const today = ymd(new Date());
+  const today = today0;
   const groups = Object.keys(days).sort().map(d => `<div class="chg-day${d === today ? ' today' : ''}"><div class="chg-h"><button type="button" class="go" data-day="${esc(d)}">${esc(nice(d, { weekday: 'long', month: 'short', day: 'numeric' }))}</button>${d === today ? ' <span class="chg-tag">Today</span>' : ''} <span class="chg-n">${days[d].length} change${days[d].length > 1 ? 's' : ''}</span></div><ul>${days[d].map(c => `<li${chgNew(c) ? ' class="isnew"' : ''}>${chgNew(c) ? '<span class="newb">NEW</span>' : ''}${esc(chgText(c))}
     <span class="when">(changed ${esc(new Date(c.at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))})</span></li>`).join('')}</ul></div>`).join('');
   return `<section class="card changes"><h2>📣 What changed</h2>${live.length ? `<div class="chg-groups">${groups}</div>`
