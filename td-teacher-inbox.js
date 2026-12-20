@@ -404,9 +404,18 @@
         try{localStorage.setItem(AUTO,JSON.stringify(Object.fromEntries([...updated].slice(-300))));flags=updated;saved=true;}
         catch(_){status('Could not save to this browser. Your changes were not stored.');}
       }else saved=safeStorage(next);
-      if(saved){if(changes.archived!==undefined){filter=changes.archived?'archive':'all';}
+      if(saved){
+        if(changes.archived===true){
+          const position=shown.findIndex(m=>m.rowId===item.rowId);
+          const remaining=shown.filter(m=>m.rowId!==item.rowId);
+          selected=remaining[Math.min(Math.max(0,position),remaining.length-1)]?.rowId||'';
+          if(reminderDraft?.row===item.rowId)reminderDraft=null;
+        }else if(changes.archived===false)filter='all';
         else if(filter==='unread'&&changes.read)filter='all';
-        paintCounter();render();status(message);}
+        paintCounter();render();status(message);
+        if(changes.archived===true)
+          (List.querySelector('[aria-pressed="true"]')||dialog.querySelector('.tdi-tabs [aria-pressed="true"]'))?.focus();
+      }
     };
     actions.append(
       act(item.read?'Mark unread':'Mark as read',()=>update({read:!item.read},item.read?'Marked unread.':'Marked as read.')),
