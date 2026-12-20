@@ -85,6 +85,7 @@ html[data-theme="dark"],html[data-theme="night"] {background-color:#14243c}
 #kvDockPop.full {inset:var(--td-ticker-edge) 0 0 !important;padding:var(--td-panel-gap)!important;box-sizing:border-box}
 #kvDockPop.full .kv-dock-box {height:calc(100dvh - var(--td-ticker-edge) - 2 * var(--td-panel-gap))!important;max-height:100%;width:100%!important;min-width:0;box-sizing:border-box}
 #kvDockPop.win .kv-dock-box {top:max(calc(var(--td-ticker-edge) + var(--td-panel-gap)),88px);left:max(var(--td-panel-gap),calc(100vw - 640px));max-width:calc(100vw - 2 * var(--td-panel-gap));max-height:calc(100dvh - var(--td-ticker-edge) - 2 * var(--td-panel-gap));min-width:min(320px,calc(100vw - 2 * var(--td-panel-gap)));min-height:min(190px,calc(100dvh - var(--td-ticker-edge) - 2 * var(--td-panel-gap)));box-sizing:border-box;overflow:auto;resize:both;overscroll-behavior:contain}
+#kvDockPop.win[data-mode="timer"]:not([data-td-timer-dragged]) > .kv-dock-box {left:auto!important;right:var(--td-panel-gap)!important;top:max(calc(var(--td-ticker-edge) + var(--td-panel-gap)),64px)!important}
 #kvDockPop .kv-dock-tools {position:sticky;top:0;z-index:5;flex-wrap:wrap;gap:4px 6px}
 #kvDockPop .kv-dock-grab {flex:1 0 112px;touch-action:none}
 #kvDockPop .kv-dock-box iframe,#kvDockPop .kv-dock-box img,#kvDockPop .kv-dock-box video {max-width:100%}
@@ -5315,11 +5316,22 @@ function tdDockTimerTools(){
     if(target.hasAttribute('data-ct-min')){endless=false;endlessStart=0;stoppedTimer=false;requested='';}
     if(target.getAttribute('data-kv-t')==='reset'&&!suppressReset)stoppedTimer=true;
     if(target.getAttribute('data-kv-t')==='go')stoppedTimer=false;
-    if(target.getAttribute('data-kv-dock')==='timer')timerMin=false;
+    if(target.getAttribute('data-kv-dock')==='timer'){
+      timerMin=false;
+      document.getElementById('kvDockPop')?.removeAttribute('data-td-timer-dragged');
+    }
     if(target.getAttribute('data-kv-dock')==='pet')petMin=false;
     queue();
   },true);
   new MutationObserver(records=>{if(records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.id==='kvDockPop'||n.querySelector('#kvDockPop')))))queue();}).observe(root,{childList:true,subtree:true});
+  document.addEventListener('pointerdown',e=>{
+    const grab=e.target.closest?.('#kvDockPop.win[data-mode="timer"]:not([data-td-timer-dragged]) .kv-dock-grab');
+    if(!grab)return;
+    const box=grab.closest('.kv-dock-box'),dock=box?.closest('#kvDockPop');if(!box||!dock)return;
+    const r=box.getBoundingClientRect();
+    box.style.left=Math.round(r.left)+'px';box.style.top=Math.round(r.top)+'px';
+    dock.setAttribute('data-td-timer-dragged','');
+  },true);
   document.addEventListener('submit',e=>{if(e.target.closest?.('#kvTimerBox')){endless=false;endlessStart=0;stoppedTimer=false;requested='';queue();}},true);
   document.addEventListener('visibilitychange',queue);
   queue();
@@ -6274,6 +6286,8 @@ setInterval(tvExpireChangeRows,45000);
     .replace('  check();\n  setInterval(check,', '  setTimeout(check, 0);\n  setInterval(check,'));
   optional('sync.js',s=>s.replace('} catch (e) { location.reload(); }','} catch (e) { console.warn("Teacher Desk could not redraw after sync; the current tab was kept open."); }'));
   optional('kidview.js',s=>s
+    .replace("const box = document.querySelector('.kv-dock-pop.win .kv-dock-box'); if (!box) return;",
+             "const box = document.querySelector('.kv-dock-pop.win .kv-dock-box'); if (!box || box.closest('#kvDockPop[data-mode=timer]')) return;")
     .replace("function renderKidView() {","function renderKidView() {\n  tdDisplay.stampClass();")
     .replace("const now = new Date(), k = ymd(now), info = CAL[k], school = info && info.kind !== 'closed';",
       "const now = tdClassroom.read(), k = now.k, info = CAL[k], school = info && info.kind !== 'closed';")
