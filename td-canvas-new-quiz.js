@@ -25,6 +25,24 @@ function tdCanvasNewQuizFormat(){
     if(narrative&&words>=35||words>=75&&!/^directions?\s*[:–—-]/i.test(t))return 'stimulus';
     return 'directions';
   }
+  const teacherFeedback=v=>typeof v==='string'?clean(v).trim().slice(0,1500):'';
+  function feedbackXml(q,answerIds){
+    if(!q.feedback||typeof q.feedback!=='object')return {before:'',after:'',items:''};
+    const keys=q.feedback, output={before:'',after:'',items:''};
+    const add=(id,body,clause,order)=>{
+      const text=teacherFeedback(body);if(!text)return;
+      output[order]+='<respcondition continue="Yes"><conditionvar>'+clause+'</conditionvar><displayfeedback feedbacktype="Response" linkrefid="'+id+'"/></respcondition>';
+      output.items+='<itemfeedback ident="'+id+'"><flow_mat>'+material(html(text))+'</flow_mat></itemfeedback>';
+    };
+    add('general_fb',keys.general,'<other/>','before');
+    if(q.type!=='essay')add('general_incorrect_fb',keys.incorrect,'<other/>','after');
+    if(q.type==='mc'||q.type==='multi'){
+      answerIds.forEach((id,index)=>{
+        if(!q.correct.includes(index))add(id+'_fb',keys.distractors?.[index],vEq(id),'before');
+      });
+    }
+    return output;
+  }
   function prepare(quiz){
     if(!quiz||!Array.isArray(quiz.questions)||quiz.questions.length>200)throw Error('No valid quiz was selected.');
     const token=String(quiz.id||Date.now().toString(36)+Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/gi,'').slice(0,64)||'quiz';
@@ -88,9 +106,10 @@ function tdCanvasNewQuizFormat(){
           result=condition(answers.map(a=>'<varequal respident="response1" case="No">'+x(a)+'</varequal>').join(''));
         }else result='<respcondition continue="No"><conditionvar><other/></conditionvar></respcondition>';
       }
+      const feedback=feedbackXml(q,names);
       return '<item ident="'+id+'" title="'+x(q.title||'Question '+count)+'"><itemmetadata><qtimetadata>'+base+
         field('original_answer_ids',names.join(','))+field('assessment_question_identifierref','r'+id)+(active?field('parent_stimulus_item_ident',active):'')+
-        '</qtimetadata></itemmetadata><presentation>'+material(lead+prompt+extras)+interact+'</presentation><resprocessing><outcomes><decvar maxvalue="100" minvalue="0" varname="SCORE" vartype="Decimal"/></outcomes>'+result+'</resprocessing></item>';
+        '</qtimetadata></itemmetadata><presentation>'+material(lead+prompt+extras)+interact+'</presentation><resprocessing><outcomes><decvar maxvalue="100" minvalue="0" varname="SCORE" vartype="Decimal"/></outcomes>'+feedback.before+result+feedback.after+'</resprocessing>'+feedback.items+'</item>';
     });
     if(!count)throw Error('There are no questions to download. Add at least one question first.');
     assertAttached();
@@ -122,14 +141,119 @@ function tdCanvasNewQuizFormat(){
 
 function tdInstallCanvasNewQuiz(){
   if(!document.getElementById('deskUI')||document.getElementById('td-canvas-new-style'))return;
-  const format=tdCanvasNewQuizFormat(), placement=new Map();
+  const format=tdCanvasNewQuizFormat(), placement=new Map(), targets=new Map();
   const style=document.createElement('style');style.id='td-canvas-new-style';
   style.textContent='#cqQuiz .td-cq-new{background:#21638f;color:white;border:1px solid #164c74;border-radius:.6em;padding:.42em .6em;font:inherit;font-weight:780;cursor:pointer}#cqQuiz .td-cq-new:focus-visible{outline:2px solid #184f87;outline-offset:3px}#cqQuiz .td-cq-new-note{color:inherit;font-size:.84rem;line-height:1.35;margin:.6em 0}#cqQuiz .td-cq-new-note[role=status]:empty{display:none}#cqQuiz .td-cq-place{display:flex;flex-wrap:wrap;align-items:center;gap:.4em;font-size:.84rem;margin:.4em 0}#cqQuiz .td-cq-place select{font:inherit;max-width:100%}';
+  style.textContent+='#cqQuiz .td-cq-feedback{margin:.5em 0;border:1px solid #b8cbea;padding:.4em .56em;border-radius:.5em}#cqQuiz .td-cq-feedback>summary{font-weight:740;cursor:pointer}#cqQuiz .td-cq-feedback label{display:grid;gap:.22em;margin:.42em 0}#cqQuiz .td-cq-feedback textarea{box-sizing:border-box;width:100%;min-height:2em;font:inherit;font-size:.88em}#cqQuiz .td-cq-feedback-tip{font-size:.83rem;color:inherit;margin:.4em 0;overflow-wrap:anywhere}';
   document.head.append(style);
   const titleOf=box=>box.querySelector(':scope > .cq-top > b')?.textContent.trim().replace(/^📝\s*/,'')||'';
   const rows=box=>[...box.querySelectorAll(':scope > .cq-qs > .cq-q')];
   const choiceID=(n,attribute)=>n.getAttribute(attribute)?.split('|').pop();
   function choiceKey(box,area){return titleOf(box)+'|'+area.dataset.cqText;}
+  function fields(row){
+    const prompt=row.querySelector(':scope > textarea[data-cq-text]');
+    const header=row.querySelector('.cq-qh')?.textContent||'';
+    const choices=[...row.querySelectorAll('input[data-cq-ch]')], checks=[...row.querySelectorAll('input[data-cq-cor]')];
+    const selected=new Set(checks.filter(n=>n.checked).map(n=>choiceID(n,'data-cq-cor')));
+    const type=choices.length?(checks.some(n=>n.type==='checkbox')?'multi':'mc'):/short answer/i.test(header)?'short':/essay/i.test(header)?'essay':'';
+    return {prompt,choices,checks,selected,type};
+  }
+  function feedbackKey(box,row,f){
+    return JSON.stringify([titleOf(box),f.type,f.prompt.value,f.choices.map(n=>n.value),f.prompt.dataset.cqText]);
+  }
+  function feedbackFor(box,row){
+    const f=fields(row);if(!f.prompt||!f.type)return null;
+    const key=feedbackKey(box,row,f);
+    if(!targets.has(key))targets.set(key,{incorrect:'',general:'',distractors:{}});
+    return {record:targets.get(key),f};
+  }
+  function paintQuestionFeedback(box,row){
+    if(row.classList.contains('cq-txt')||row.querySelector(':scope > .td-cq-feedback'))return;
+    const entry=feedbackFor(box,row);if(!entry)return;
+    const details=document.createElement('details'), head=document.createElement('summary'), msg=document.createElement('p');
+    details.className='td-cq-feedback';details.dataset.tdFeedbackRow='1';head.textContent='Student feedback';msg.className='td-cq-feedback-tip';
+    msg.textContent=entry.f.type==='essay'?'Grading is manual. Add a note for students; Canvas feedback settings control when they see it.':'Optional hints are included in the New Quizzes ZIP. Canvas feedback settings control when students see them.';
+    details.append(head,msg);
+    const field=(label,kind,index)=>{
+      const wrap=document.createElement('label'), input=document.createElement('textarea');input.rows=2;input.maxLength=1500;
+      input.dataset.tdFeedbackKind=kind;if(index!==undefined)input.dataset.tdFeedbackChoice=String(index);
+      input.value=kind==='distractors'?(entry.record.distractors[index]||''):entry.record[kind];
+      wrap.append(label,input);details.append(wrap);
+      input.addEventListener('input',()=>{
+        const current=feedbackFor(box,row)?.record;if(!current)return;
+        if(kind==='distractors')current.distractors[index]=input.value;
+        else current[kind]=input.value;
+      });
+    };
+    if(entry.f.type==='essay')field('General feedback (manually graded)','general');
+    else{
+      field('General feedback (optional)','general');
+      field('If the answer is incorrect','incorrect');
+      entry.f.choices.forEach((choice,index)=>{
+        if(!entry.f.selected.has(choiceID(choice,'data-cq-ch')))field('Hint for choice '+String.fromCharCode(65+index)+': '+choice.value.trim().slice(0,110),'distractors',index);
+      });
+    }
+    row.append(details);
+  }
+  function pasteFeedback(box,raw){
+    if(typeof raw!=='string'||raw.length>100000)throw Error('This feedback draft is too large.');
+    let values;
+    try{values=JSON.parse(raw);}catch(_){throw Error('Paste just the feedback JSON, without the surrounding code block.');}
+    if(values?.v!==1||values.quiz!==titleOf(box)||!Array.isArray(values.feedback)||!values.feedback.length||values.feedback.length>200)
+      throw Error('This feedback is not labeled for the quiz currently open.');
+    const qRows=rows(box).filter(r=>!r.classList.contains('cq-txt')),prepared=[],seen=new Set();
+    const read=v=>{
+      if(typeof v!=='string'||v.length>1500)throw Error('Each feedback hint must be 1,500 characters or less.');
+      return v;
+    };
+    for(const action of values.feedback){
+      if(!action||!Number.isInteger(action.question)||action.question<=0||action.question>qRows.length||seen.has(action.question))throw Error('Each entry must identify a different scored question.');
+      const row=qRows[action.question-1],known=feedbackFor(box,row);if(!known)throw Error('Could not identify question '+action.question+'.');
+      if(action.type!==undefined&&action.type!==known.f.type)throw Error('The type of question '+action.question+' does not match.');
+      seen.add(action.question);
+      const {f,record}=known, revision={record,row,distractors:{}};
+      if(action.general!==undefined)revision.general=read(action.general);
+      if(action.incorrect!==undefined){
+        if(f.type==='essay')throw Error('Question '+action.question+' is manually graded. Use a general note, not an automatic incorrect-answer hint.');
+        revision.incorrect=read(action.incorrect);
+      }
+      if(action.choices!==undefined){
+        if(!action.choices||Array.isArray(action.choices)||typeof action.choices!=='object'||!f.choices.length)throw Error('Question '+action.question+' does not have those answer choices.');
+        for(const [letter,hint] of Object.entries(action.choices)){
+          const index=/^[A-Y]$/.test(letter)?letter.charCodeAt(0)-65:-1;
+          if(!f.choices[index]||f.selected.has(choiceID(f.choices[index],'data-cq-ch')))
+            throw Error('Question '+action.question+', choice '+letter+' is not a wrong choice.');
+          revision.distractors[index]=read(hint);
+        }
+      }
+      if(!Object.hasOwn(revision,'general')&&!Object.hasOwn(revision,'incorrect')&&!Object.keys(revision.distractors).length)
+        throw Error('No feedback text was supplied for question '+action.question+'.');
+      prepared.push(revision);
+    }
+    for(const change of prepared){
+      const {record,row,distractors}=change;
+      if(Object.hasOwn(change,'general'))record.general=change.general;
+      if(Object.hasOwn(change,'incorrect'))record.incorrect=change.incorrect;
+      Object.assign(record.distractors,distractors);
+      const prior=row.querySelector(':scope > .td-cq-feedback'),open=prior?.open;prior?.remove();
+      paintQuestionFeedback(box,row);
+      const rendered=row.querySelector(':scope > .td-cq-feedback');if(rendered)rendered.open=Boolean(open);
+    }
+    return prepared.length;
+  }
+  function paintPaste(box,reference){
+    const details=document.createElement('details'), head=document.createElement('summary'), intro=document.createElement('p'),label=document.createElement('label'),input=document.createElement('textarea'),apply=document.createElement('button'),status=document.createElement('p');
+    details.className='td-cq-feedback td-cq-paste';head.textContent='Apply drafted student feedback';intro.className=status.className='td-cq-feedback-tip';status.setAttribute('role','status');
+    intro.textContent='Paste the feedback JSON prepared for this quiz. It fills the Student feedback boxes below; nothing is sent to Canvas. Drafts stay in this open tab until you download the ZIP.';
+    label.append('Feedback JSON ',input);input.rows=4;input.maxLength=100000;
+    input.placeholder=JSON.stringify({v:1,quiz:titleOf(box),feedback:[{question:1,incorrect:'Hint for an incorrect answer'}]},null,2);
+    apply.type='button';apply.className='td-cq-new';apply.textContent='Apply feedback to preview';
+    apply.addEventListener('click',()=>{
+      try{const n=pasteFeedback(box,input.value);status.textContent='Draft feedback added to '+n+' '+(n===1?'question':'questions')+'. Review it below, then download. Automatic scoring did not change.';input.value='';}
+      catch(e){status.textContent=e.message||'Could not apply this feedback draft.';}
+    });
+    details.append(head,intro,label,apply,status);reference.after(details);
+  }
   function fromForm(box){
     const questions=rows(box).map((row,index)=>{
       const textarea=row.querySelector(':scope > textarea[data-cq-text]');
@@ -142,16 +266,17 @@ function tdInstallCanvasNewQuiz(){
         return {type:'text',text,title,block,images};
       }
       const pointsField=row.querySelector('[data-cq-pts]'),points=pointsField?.value!==''?Number(pointsField?.value):NaN;
+      const feedback=feedbackFor(box,row)?.record;
       const choices=[...row.querySelectorAll('input[data-cq-ch]')],answer=[...row.querySelectorAll('input[data-cq-cor]')];
       if(choices.length){
         const selected=new Set(answer.filter(n=>n.checked).map(n=>choiceID(n,'data-cq-cor')));
         const correct=choices.flatMap((n,j)=>selected.has(choiceID(n,'data-cq-ch'))?[j]:[]);
-        return {type:answer.some(n=>n.type==='checkbox')?'multi':'mc',text,points,choices:choices.map(n=>n.value),correct,images};
+        return {type:answer.some(n=>n.type==='checkbox')?'multi':'mc',text,points,choices:choices.map(n=>n.value),correct,images,feedback};
       }
       const header=row.querySelector('.cq-qh')?.textContent||'',response=row.querySelector('textarea[data-cq-ans]');
       if(!response)throw Error('Could not read the answer controls for entry '+(index+1)+'.');
-      if(/short answer/i.test(header))return {type:'short',text,points,answers:response.value.split(/\r?\n/),images};
-      if(/essay/i.test(header))return {type:'essay',text,points,images};
+      if(/short answer/i.test(header))return {type:'short',text,points,answers:response.value.split(/\r?\n/),images,feedback};
+      if(/essay/i.test(header))return {type:'essay',text,points,images,feedback};
       throw Error('Entry '+(index+1)+' uses a question type this export does not yet support. The other download buttons are still available.');
     });
     return {title:titleOf(box),questions};
@@ -176,8 +301,10 @@ function tdInstallCanvasNewQuiz(){
       old.before(b);box.querySelector('.cq-top').after(note,status);
       b.addEventListener('click',()=>download(box,status));
       old.textContent='⬇️ Other export (QTI 2.1)';
+      paintPaste(box,status);
     }
     for(const row of rows(box)){
+      paintQuestionFeedback(box,row);
       if(!row.classList.contains('cq-txt')||row.querySelector('.td-cq-place'))continue;
       const area=row.querySelector(':scope > textarea[data-cq-text]');if(!area)continue;
       const label=document.createElement('label'), select=document.createElement('select');
