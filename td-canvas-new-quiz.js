@@ -43,6 +43,27 @@ function tdCanvasNewQuizFormat(){
     }
     return output;
   }
+  const codePattern=/^(?:K|[1-9]\d?|[A-Z]{1,6})\.(?:[A-Z]{1,7}\.)?\d+[A-Z]?(?:\.[A-Z0-9]{1,5}){0,4}$/i;
+  function parseStandards(value){
+    if(value==null||value==='')return [];
+    const raw=Array.isArray(value)?value:String(value).split(/[,;]+/);
+    if(raw.some(v=>typeof v!=='string'))throw Error('Verified SOL codes must be written as text.');
+    const candidates=raw.map(v=>v.trim()).filter(Boolean);
+    if(candidates.length>5||candidates.some(x=>x.length>36||!codePattern.test(x)))throw Error('Enter a verified SOL code such as 4.RL.2.C, 4.CE.1, or VS.7a. Separate multiple codes with commas.');
+    return [...new Map(candidates.map(v=>[v.toUpperCase(),v])).values()];
+  }
+  function readTitle(title,explicit,scored){
+    let rest=clean(title).trim(),found=[],keep=[];
+    // Preserve non-standard tags (such as [Benchmark]); only explicit codes are used.
+    while(rest.startsWith('[')){
+      const m=rest.match(/^\[([^\[\]\r\n]{1,70})\]\s*/);if(!m)break;
+      if(codePattern.test(m[1].trim()))found.push(m[1].trim());
+      else keep.push('['+m[1]+']');
+      rest=rest.slice(m[0].length);
+    }
+    const codes=scored?parseStandards(explicit??found):[];
+    return {title:[...codes.map(code=>'['+code+']'),...keep,rest].filter(Boolean).join(' '),codes};
+  }
   function prepare(quiz){
     if(!quiz||!Array.isArray(quiz.questions)||quiz.questions.length>200)throw Error('No valid quiz was selected.');
     const token=String(quiz.id||Date.now().toString(36)+Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/gi,'').slice(0,64)||'quiz';
@@ -50,7 +71,7 @@ function tdCanvasNewQuizFormat(){
     const title=clean(quiz.title).trim();
     if(!title)throw Error('Add a quiz title before downloading.');
     const types={text:'text_only_question',essay:'essay_question',short:'short_answer_question',mc:'multiple_choice_question',multi:'multiple_answers_question'}, files=[];
-    let points=0,count=0,stimuli=0,active='',hits=0,seq=0,mediaSize=0,directions='';
+    let points=0,count=0,stimuli=0,active='',hits=0,seq=0,mediaSize=0,directions='',standardsTagged=0,standardsMissing=0;
     function assertAttached(){
       if(active&&!hits)throw Error('The passage at the end of a section has no question. Move it before the related questions.');
     }
@@ -82,7 +103,7 @@ function tdCanvasNewQuizFormat(){
       }
       if(stimulus){
         assertAttached();active=id;hits=0;stimuli++;
-        const label=clean(q.title).trim()||clean(q.text).split(/\r?\n/)[0].trim().slice(0,100)||'Read first';
+        const label=readTitle(clean(q.title).trim()||clean(q.text).split(/\r?\n/)[0].trim().slice(0,100)||'Read first',null,false).title||'Read first';
         return '<item ident="'+id+'" title="'+x(label)+'" instructions="'+x(q.instructions||'Read the passage or directions. Then answer the attached questions.')+'"><itemmetadata><qtimetadata>'+
           base+field('original_answer_ids','')+field('assessment_question_identifierref','r'+id)+
           '</qtimetadata></itemmetadata><presentation>'+material(lead+prompt+extras,'left')+'</presentation></item>';
@@ -106,8 +127,12 @@ function tdCanvasNewQuizFormat(){
           result=condition(answers.map(a=>'<varequal respident="response1" case="No">'+x(a)+'</varequal>').join(''));
         }else result='<respcondition continue="No"><conditionvar><other/></conditionvar></respcondition>';
       }
+      let named;
+      try{named=readTitle(q.title||'Question '+count,q.standard??q.standards??q.sol,pt>0);}
+      catch(e){throw Error('Question '+count+': '+e.message);}
+      if(pt>0){if(named.codes.length)standardsTagged++;else standardsMissing++;}
       const feedback=feedbackXml(q,names);
-      return '<item ident="'+id+'" title="'+x(q.title||'Question '+count)+'"><itemmetadata><qtimetadata>'+base+
+      return '<item ident="'+id+'" title="'+x(named.title||'Question '+count)+'"><itemmetadata><qtimetadata>'+base+
         field('original_answer_ids',names.join(','))+field('assessment_question_identifierref','r'+id)+(active?field('parent_stimulus_item_ident',active):'')+
         '</qtimetadata></itemmetadata><presentation>'+material(lead+prompt+extras)+interact+'</presentation><resprocessing><outcomes><decvar maxvalue="100" minvalue="0" varname="SCORE" vartype="Decimal"/></outcomes>'+feedback.before+result+feedback.after+'</resprocessing>'+feedback.items+'</item>';
     });
@@ -118,7 +143,7 @@ function tdCanvasNewQuizFormat(){
     const meta=HEAD+'<quiz xmlns="http://canvas.instructure.com/xsd/cccv1p0" identifier="'+qid+'"><title>'+x(title)+'</title><description>'+x(quiz.instructions?html(quiz.instructions):'')+'</description><shuffle_answers>false</shuffle_answers><quiz_type>assignment</quiz_type><points_possible>'+points+'</points_possible><allowed_attempts>1</allowed_attempts><one_question_at_a_time>false</one_question_at_a_time><available>false</available><assignment identifier="'+aid+'"><title>'+x(title)+'</title><workflow_state>unpublished</workflow_state><quiz_identifierref>'+qid+'</quiz_identifierref><points_possible>'+points+'</points_possible><grading_type>points</grading_type><submission_types>online_quiz</submission_types></assignment></quiz>';
     const assets=files.map(([name])=>'<file href="'+x(name)+'"/>').join('');
     const manifest=HEAD+'<manifest identifier="'+mid+'" xmlns="http://www.imsglobal.org/xsd/imsccv1p1/imscp_v1p1"><metadata><schema>IMS Content</schema><schemaversion>1.1.3</schemaversion></metadata><organizations/><resources><resource identifier="'+qid+'" type="imsqti_xmlv1p2" href="'+path+'"><file href="'+path+'"/>'+assets+'<dependency identifierref="'+mid+'_meta"/></resource><resource identifier="'+mid+'_meta" type="associatedcontent/imscc_xmlv1p1/learning-application-resource" href="'+metaPath+'"><file href="'+metaPath+'"/></resource></resources></manifest>';
-    return {files:[['imsmanifest.xml',manifest],[path,quizXml],[metaPath,meta],...files],count,stimuli,points,title};
+    return {files:[['imsmanifest.xml',manifest],[path,quizXml],[metaPath,meta],...files],count,stimuli,points,title,standardsTagged,standardsMissing};
   }
   const table=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
   function zip(files){
@@ -136,7 +161,7 @@ function tdCanvasNewQuizFormat(){
     const cs=central.reduce((n,v)=>n+v.length,0);
     return new Blob([...parts,...central,new Uint8Array([0x50,0x4b,5,6,0,0,0,0,...u16(files.length),...u16(files.length),...u32(cs),...u32(off),0,0])],{type:'application/zip'});
   }
-  return {prepare,zip,blockType};
+  return {prepare,zip,blockType,parseStandards};
 }
 
 function tdInstallCanvasNewQuiz(){
@@ -145,6 +170,7 @@ function tdInstallCanvasNewQuiz(){
   const style=document.createElement('style');style.id='td-canvas-new-style';
   style.textContent='#cqQuiz .td-cq-new{background:#21638f;color:white;border:1px solid #164c74;border-radius:.6em;padding:.42em .6em;font:inherit;font-weight:780;cursor:pointer}#cqQuiz .td-cq-new:focus-visible{outline:2px solid #184f87;outline-offset:3px}#cqQuiz .td-cq-new-note{color:inherit;font-size:.84rem;line-height:1.35;margin:.6em 0}#cqQuiz .td-cq-new-note[role=status]:empty{display:none}#cqQuiz .td-cq-place{display:flex;flex-wrap:wrap;align-items:center;gap:.4em;font-size:.84rem;margin:.4em 0}#cqQuiz .td-cq-place select{font:inherit;max-width:100%}';
   style.textContent+='#cqQuiz .td-cq-feedback{margin:.5em 0;border:1px solid #b8cbea;padding:.4em .56em;border-radius:.5em}#cqQuiz .td-cq-feedback>summary{font-weight:740;cursor:pointer}#cqQuiz .td-cq-feedback label{display:grid;gap:.22em;margin:.42em 0}#cqQuiz .td-cq-feedback textarea{box-sizing:border-box;width:100%;min-height:2em;font:inherit;font-size:.88em}#cqQuiz .td-cq-feedback-tip{font-size:.83rem;color:inherit;margin:.4em 0;overflow-wrap:anywhere}';
+  style.textContent+='#cqQuiz .td-cq-sol-label{display:flex;align-items:center;flex-wrap:wrap;gap:.34em;margin:.4em 0;font-size:.85rem}#cqQuiz .td-cq-sol-label input{font:inherit;width:min(100%,19em);padding:.2em .38em}#cqQuiz .td-cq-sol-label small{font-size:.88em}';
   document.head.append(style);
   const titleOf=box=>box.querySelector(':scope > .cq-top > b')?.textContent.trim().replace(/^📝\s*/,'')||'';
   const rows=box=>[...box.querySelectorAll(':scope > .cq-qs > .cq-q')];
@@ -164,8 +190,28 @@ function tdInstallCanvasNewQuiz(){
   function feedbackFor(box,row){
     const f=fields(row);if(!f.prompt||!f.type)return null;
     const key=feedbackKey(box,row,f);
-    if(!targets.has(key))targets.set(key,{incorrect:'',general:'',distractors:{}});
+    if(!targets.has(key))targets.set(key,{incorrect:'',general:'',distractors:{},standard:row.dataset.standard||f.prompt.dataset.standard||''});
     return {record:targets.get(key),f};
+  }
+  function paintQuestionStandard(box,row){
+    if(row.classList.contains('cq-txt'))return;
+    const pts=row.querySelector('[data-cq-pts]');
+    const prior=row.querySelector(':scope > .td-cq-sol-label');
+    if(!pts||!(Number(pts.value)>0)){prior?.remove();return;}
+    if(prior)return;
+    const entry=feedbackFor(box,row);if(!entry)return;
+    const wrap=document.createElement('label'),input=document.createElement('input'),hint=document.createElement('small');
+    wrap.className='td-cq-sol-label';input.type='text';input.maxLength=150;
+    input.placeholder='e.g., 4.RL.2.C';input.value=entry.record.standard;
+    hint.textContent='Use only a verified code; blank means no code is added.';
+    wrap.append('Verified SOL code ',input,hint);
+    input.addEventListener('input',()=>{
+      const current=feedbackFor(box,row)?.record;if(!current)return;
+      current.standard=input.value;
+      try{format.parseStandards(input.value);input.removeAttribute('aria-invalid');hint.textContent='Use only a verified code; blank means no code is added.';}
+      catch(e){input.setAttribute('aria-invalid','true');hint.textContent=e.message;}
+    });
+    entry.f.prompt.after(wrap);
   }
   function paintQuestionFeedback(box,row){
     if(row.classList.contains('cq-txt')||row.querySelector(':scope > .td-cq-feedback'))return;
@@ -212,6 +258,11 @@ function tdInstallCanvasNewQuiz(){
       if(action.type!==undefined&&action.type!==known.f.type)throw Error('The type of question '+action.question+' does not match.');
       seen.add(action.question);
       const {f,record}=known, revision={record,row,distractors:{}};
+      if(action.standard!==undefined){
+        if(!(Number(row.querySelector('[data-cq-pts]')?.value)>0))throw Error('Question '+action.question+' has no points. SOL codes are added only to scored questions.');
+        if(typeof action.standard!=='string'&&!(Array.isArray(action.standard)&&action.standard.every(v=>typeof v==='string')))throw Error('Question '+action.question+' needs a verified SOL code as text.');
+        revision.standard=format.parseStandards(action.standard).join(', ');
+      }
       if(action.general!==undefined)revision.general=read(action.general);
       if(action.incorrect!==undefined){
         if(f.type==='essay')throw Error('Question '+action.question+' is manually graded. Use a general note, not an automatic incorrect-answer hint.');
@@ -226,12 +277,17 @@ function tdInstallCanvasNewQuiz(){
           revision.distractors[index]=read(hint);
         }
       }
-      if(!Object.hasOwn(revision,'general')&&!Object.hasOwn(revision,'incorrect')&&!Object.keys(revision.distractors).length)
-        throw Error('No feedback text was supplied for question '+action.question+'.');
+      if(!Object.hasOwn(revision,'standard')&&!Object.hasOwn(revision,'general')&&!Object.hasOwn(revision,'incorrect')&&!Object.keys(revision.distractors).length)
+        throw Error('No feedback or SOL code was supplied for question '+action.question+'.');
       prepared.push(revision);
     }
     for(const change of prepared){
       const {record,row,distractors}=change;
+      if(Object.hasOwn(change,'standard')){
+        record.standard=change.standard;
+        const input=row.querySelector(':scope > .td-cq-sol-label input');
+        if(input){input.value=record.standard;input.removeAttribute('aria-invalid');}
+      }
       if(Object.hasOwn(change,'general'))record.general=change.general;
       if(Object.hasOwn(change,'incorrect'))record.incorrect=change.incorrect;
       Object.assign(record.distractors,distractors);
@@ -243,13 +299,13 @@ function tdInstallCanvasNewQuiz(){
   }
   function paintPaste(box,reference){
     const details=document.createElement('details'), head=document.createElement('summary'), intro=document.createElement('p'),label=document.createElement('label'),input=document.createElement('textarea'),apply=document.createElement('button'),status=document.createElement('p');
-    details.className='td-cq-feedback td-cq-paste';head.textContent='Apply drafted student feedback';intro.className=status.className='td-cq-feedback-tip';status.setAttribute('role','status');
-    intro.textContent='Paste the feedback JSON prepared for this quiz. It fills the Student feedback boxes below; nothing is sent to Canvas. Drafts stay in this open tab until you download the ZIP.';
+    details.className='td-cq-feedback td-cq-paste';head.textContent='Apply drafted feedback or SOL codes';intro.className=status.className='td-cq-feedback-tip';status.setAttribute('role','status');
+    intro.textContent='Paste the feedback and verified SOL codes prepared for this quiz. Codes go in scored question titles for finding Outcomes; this never aligns an Outcome automatically. Drafts stay in this open tab until you download the ZIP.';
     label.append('Feedback JSON ',input);input.rows=4;input.maxLength=100000;
-    input.placeholder=JSON.stringify({v:1,quiz:titleOf(box),feedback:[{question:1,incorrect:'Hint for an incorrect answer'}]},null,2);
+    input.placeholder=JSON.stringify({v:1,quiz:titleOf(box),feedback:[{question:1,standard:'4.RL.2.C',incorrect:'Hint for an incorrect answer'}]},null,2);
     apply.type='button';apply.className='td-cq-new';apply.textContent='Apply feedback to preview';
     apply.addEventListener('click',()=>{
-      try{const n=pasteFeedback(box,input.value);status.textContent='Draft feedback added to '+n+' '+(n===1?'question':'questions')+'. Review it below, then download. Automatic scoring did not change.';input.value='';}
+      try{const n=pasteFeedback(box,input.value);status.textContent='Draft feedback or SOL codes applied to '+n+' '+(n===1?'question':'questions')+'. Review them below, then download. Scoring did not change.';input.value='';}
       catch(e){status.textContent=e.message||'Could not apply this feedback draft.';}
     });
     details.append(head,intro,label,apply,status);reference.after(details);
@@ -266,17 +322,17 @@ function tdInstallCanvasNewQuiz(){
         return {type:'text',text,title,block,images};
       }
       const pointsField=row.querySelector('[data-cq-pts]'),points=pointsField?.value!==''?Number(pointsField?.value):NaN;
-      const feedback=feedbackFor(box,row)?.record;
+      const feedback=feedbackFor(box,row)?.record,standard=row.querySelector(':scope > .td-cq-sol-label input')?.value||feedback?.standard||undefined;
       const choices=[...row.querySelectorAll('input[data-cq-ch]')],answer=[...row.querySelectorAll('input[data-cq-cor]')];
       if(choices.length){
         const selected=new Set(answer.filter(n=>n.checked).map(n=>choiceID(n,'data-cq-cor')));
         const correct=choices.flatMap((n,j)=>selected.has(choiceID(n,'data-cq-ch'))?[j]:[]);
-        return {type:answer.some(n=>n.type==='checkbox')?'multi':'mc',text,points,choices:choices.map(n=>n.value),correct,images,feedback};
+        return {type:answer.some(n=>n.type==='checkbox')?'multi':'mc',text,points,choices:choices.map(n=>n.value),correct,images,feedback,standard};
       }
       const header=row.querySelector('.cq-qh')?.textContent||'',response=row.querySelector('textarea[data-cq-ans]');
       if(!response)throw Error('Could not read the answer controls for entry '+(index+1)+'.');
-      if(/short answer/i.test(header))return {type:'short',text,points,answers:response.value.split(/\r?\n/),images,feedback};
-      if(/essay/i.test(header))return {type:'essay',text,points,images,feedback};
+      if(/short answer/i.test(header))return {type:'short',text,points,answers:response.value.split(/\r?\n/),images,feedback,standard};
+      if(/essay/i.test(header))return {type:'essay',text,points,images,feedback,standard};
       throw Error('Entry '+(index+1)+' uses a question type this export does not yet support. The other download buttons are still available.');
     });
     return {title:titleOf(box),questions};
@@ -287,7 +343,7 @@ function tdInstallCanvasNewQuiz(){
       const a=document.createElement('a');
       a.href=url;a.download=(out.title.replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_').slice(0,66)||'Canvas_Quiz')+'_Canvas_New_Quizzes_QTI12.zip';
       document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);
-      status.textContent=out.count+' '+(out.count===1?'question':'questions')+' · '+out.points+' points'+(out.stimuli?' · '+out.stimuli+' attached '+(out.stimuli===1?'passage':'passages'):'')+'. Import inside Build, then check Preview before publishing.';
+      status.textContent=out.count+' '+(out.count===1?'question':'questions')+' · '+out.points+' points'+(out.stimuli?' · '+out.stimuli+' attached '+(out.stimuli===1?'passage':'passages'):'')+(out.standardsMissing?' · '+out.standardsMissing+' scored '+(out.standardsMissing===1?'question has':'questions have')+' no verified SOL code':out.standardsTagged?' · SOL codes in all scored question titles':'')+'. Import inside Build, then check Preview before publishing.';
     }catch(e){status.textContent=e?.message||'Could not prepare a Canvas New Quizzes file.';}
   }
   function paint(){
@@ -304,6 +360,7 @@ function tdInstallCanvasNewQuiz(){
       paintPaste(box,status);
     }
     for(const row of rows(box)){
+      paintQuestionStandard(box,row);
       paintQuestionFeedback(box,row);
       if(!row.classList.contains('cq-txt')||row.querySelector('.td-cq-place'))continue;
       const area=row.querySelector(':scope > textarea[data-cq-text]');if(!area)continue;
