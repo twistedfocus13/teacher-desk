@@ -433,7 +433,7 @@
     const isVocabulary=item.auto&&item.project==='Teacher Desk'&&item.rowId.startsWith('auto:vocab-')&&item.body.startsWith('TEACHER_VOCAB_REVIEW_V1\n');
     if(isVocabulary){
       const review=window.tdVocabularyInboxReview, batch=review?.describe(item.body);
-      const info=batch?batch.words+' '+(batch.words===1?'word':'words')+' · '+batch.choices+' '+(batch.choices===1?'web picture':'web pictures')+'. Uploaded slides will also be checked. Only approved pictures appear in Class View.':'These picture cards aren’t ready to open. Refresh Teacher Desk and try again.';
+      const info=batch?batch.covered+' of '+batch.words+' '+(batch.words===1?'word has':'words have')+' a recommendation · '+batch.choices+' '+(batch.choices===1?'recommended picture':'recommended pictures')+'. Uploaded slides will also be checked. Only approved pictures appear in Class View.':'These picture cards aren’t ready to open. Refresh Teacher Desk and try again.';
       const reviewPanel=el('section','','tdi-body');
       reviewPanel.append(el('p',info));
       if(batch)reviewPanel.append(act('Review vocabulary pictures',()=>{

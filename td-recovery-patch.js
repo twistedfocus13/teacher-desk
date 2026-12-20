@@ -5221,9 +5221,11 @@ function tdVocabularyVisualReview(){
   const norm=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ');
   const batchHosts={image:new Set(['upload.wikimedia.org','thumb.wikimedia.org','openstax.org','cdn.openstax.org']),source:new Set(['commons.wikimedia.org','openstax.org','www.openstax.org','loc.gov','www.loc.gov','www.archives.gov','www.nps.gov','si.edu','www.si.edu'])};
   function batchText(value,max){return typeof value==='string'&&value.trim()&&value.length<=max&&!/[\u0000-\u001f\u007f]/.test(value)?value.trim():'';}
+  const isOriginalGraphic=value=>typeof value==='string'&&value===value.trim()&&/^https:\/\/twistedfocus13\.github\.io\/teacher-desk\/vocab-art\/[a-z0-9]+(?:-[a-z0-9]+)*\.svg$/.test(value);
   function batchURL(value,kind){
     try{
       if(typeof value!=='string'||value.length>1500)return '';
+      if(isOriginalGraphic(value))return value;
       const u=new URL(value);
       return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&u.pathname!=='/'&&batchHosts[kind].has(u.hostname)?u.href:'';
     }catch(_){return '';}
@@ -5297,7 +5299,7 @@ function tdVocabularyVisualReview(){
   const slideKey=m=>'uploaded-slide:'+m.id+':'+m.page+':'+m.media+':'+(m.version||'');
   const record=(term,m)=>[slideKey(m),null,'Uploaded slideshow · '+m.title+' · slide '+m.page,'Original slideshow picture for '+term+'.',m];
   let inboxBatch=null;
-  const fromInbox=o=>[o.image,o.source,o.credit,o.alt];
+  const fromInbox=o=>[o.image,isOriginalGraphic(o.source)?null:o.source,isOriginalGraphic(o.image)?'Original teaching graphic':o.credit,o.alt];
   const getOptions=k=>{
     const m=state()[k]?.tdSlideSource, known=safeSlide(m)?record(k,m):null, candidate=slideFound.get(k);
     const picked=localPictures.get(k);
@@ -5568,7 +5570,7 @@ function tdVocabularyVisualReview(){
       if(candidates.length>1){
         const picks=el('div',null,'td-vv-alternates');picks.setAttribute('aria-label','Pictures for this word');
         candidates.forEach((_,j)=>{
-          const b=button((candidates[j][5]?'Your upload':(candidates[j][4]?'Slide picture':'Web picture')+' '+(j+1)),'td-vv-neutral');b.setAttribute('aria-pressed',String(j===show));
+          const b=button((candidates[j][5]?'Your upload':(candidates[j][4]?'Slide picture':isOriginalGraphic(candidates[j][0])?'Original teaching graphic':'Web picture')+' '+(j+1)),'td-vv-neutral');b.setAttribute('aria-pressed',String(j===show));
           b.onclick=()=>{if(alt===j)return;alt=j;direction=2;draw();deck.querySelectorAll('.td-vv-alternates button')[j]?.focus();};
           picks.append(b);
         });
@@ -5629,11 +5631,11 @@ function tdVocabularyVisualReview(){
       job.then(()=>{
         if(!dialog.open||!looking.isConnected||selectedGroup()!==group||activeSubject!==subject)return;
         const num=words.filter(w=>slideFound.has(w)).length;
-        looking.textContent=num?num+' matching '+(num===1?'slide picture':'slide pictures')+' found.':'No unambiguous slide pictures found. Web options are still here.';
+        looking.textContent=num?num+' matching '+(num===1?'slide picture':'slide pictures')+' found.':'No unambiguous slide pictures found. Recommended pictures are still here.';
         const currentKey=deck.querySelector('article')?.dataset.optionKey;
         const currentIndex=currentKey?getOptions(list()[cursor]).findIndex(item=>item[0]===currentKey):-1;
         alt=Math.max(0,currentIndex);draw();
-      }).catch(()=>{if(looking.isConnected)looking.textContent='Slides could not be checked. Web pictures are still available.';});
+      }).catch(()=>{if(looking.isConnected)looking.textContent='Slides could not be checked. Recommended pictures are still available.';});
     }
     dialog.replaceChildren(header,main);tabState();draw();
     if(!dialog.open)dialog.showModal();
@@ -5641,7 +5643,7 @@ function tdVocabularyVisualReview(){
     return true;
   }
   window.tdVocabularyInboxReview=Object.freeze({
-    describe(body){const b=parseBatch(body);return b?{label:b.label,words:b.words.length,choices:b.words.reduce((n,w)=>n+w.choices.length,0)}:null;},
+    describe(body){const b=parseBatch(body);return b?{label:b.label,words:b.words.length,covered:b.words.filter(w=>w.choices.length>0).length,choices:b.words.reduce((n,w)=>n+w.choices.length,0)}:null;},
     open(body){const b=parseBatch(body);return Boolean(b&&openReview(b));}
   });
   function reviewMount(){
@@ -6298,7 +6300,7 @@ document.addEventListener('keydown',e=>{
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+installClassNewsletter.toString()+')(() => typeof data === "undefined" ? null : data);</'+'script></body>');
   // The lock screen writes a fresh document; append the inbox after its teacher shell is in place.
   if(!lite&&html.includes('</body>')) html=html.replace('</body>',()=>"<style id=\"td-print-suggestions-css\">#prBox .td-print-suggestion-count{display:inline-flex;min-width:1.3em;min-height:1.3em;align-items:center;justify-content:center;box-sizing:border-box;margin:0 .35em 0 .55em;padding:.02em .24em;border-radius:999px;background:#533484;color:#fff;line-height:1.15;font-size:.78em;font-weight:820;vertical-align:baseline;font-variant-numeric:tabular-nums}#prBox .td-print-suggestion-count[data-empty=true]{background:#6b7280}#prBox .td-print-suggestions-done{margin:.44em .05em .12em;color:inherit;font-size:.84em}</style>"+'<script>('+tdPrivatePrintSuggestionControls.toString()+')();</'+'script></body>');
-  if(!lite&&html.includes('</body>')) html=html.replace('</body>',()=>'<script>(()=>{const load=()=>{if(!document.querySelector("#deskUI > nav"))return;const s=document.createElement("script");s.src="td-teacher-inbox.js?v=20261219-8";document.body.append(s);};if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",load,{once:true});else load();})();</'+'script></body>');
+  if(!lite&&html.includes('</body>')) html=html.replace('</body>',()=>'<script>(()=>{const load=()=>{if(!document.querySelector("#deskUI > nav"))return;const s=document.createElement("script");s.src="td-teacher-inbox.js?v=20261219-9";document.body.append(s);};if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",load,{once:true});else load();})();</'+'script></body>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>'+tdSourceResourceCard.toString()+'\n'+tdAnchorIdeas.toString()+'\n('+tdSourceResourceCSS.toString()+')();\nconst tdMediaFiles=('+tdUnitVideoTools.toString()+')();tdMediaFiles.install();const tdChartFinder=('+tdSlideshowCharts.toString()+')(tdMediaFiles);tdChartFinder.install();('+tdAllSubjectMedia.toString()+')(tdMediaFiles,tdChartFinder);('+tdClassChartDock.toString()+')();</'+'script><style id="td-class-anchor-current">#kidView .td-class-anchor-chart{padding:.65em;margin:.55em 0 .65em;border:1px solid #b9a9de;border-radius:.75em;background:#f8f3ff;color:#302149} #kidView .td-class-anchor-chart h3{margin:.17em 0;font-size:1.2em;color:#302149} #kidView .td-class-anchor-chart p{margin:.23em 0} #kidView .td-class-anchor-date,#kidView .td-class-anchor-source,#kidView .td-class-anchor-reference{font-size:.82em} #kidView .td-class-anchor-date{font-weight:850} #kidView .td-class-anchor-reference{margin-top:.55em!important;color:#4d3e69} #kidView .td-class-anchor-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:.36em;margin:.42em 0} #kidView .td-class-anchor-steps div{border:1px solid #d9c8eb;border-radius:.56em;background:#fff1e4;padding:.38em .44em;line-height:1.23} #kidView .td-class-anchor-steps div:nth-child(2){background:#e7f4ff} #kidView .td-class-anchor-steps div:nth-child(3){background:#e7f6ec} #kidView .td-class-anchor-steps strong,#kidView .td-class-anchor-steps span{display:block}</style></body>');
   if (html.includes('</body>')) html=html.replace('</body>',()=>'<script>('+tdInstallEnhancementGuides.toString()+')();</'+'script></body>');
   if(html.includes('</body>'))html=html.replace('</body>',()=>'<script>tdManualNav.install();</'+'script></body>');
