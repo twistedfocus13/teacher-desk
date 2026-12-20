@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>4th Grade Team Plans</title>
+<script src="td-canvas-new-quiz.js?v=1"></script>
 <!-- 👥 Team View (T-0017, 12-03). VIEW ONLY: this page never writes anything online. It reads ONE record that the
      owner's Teacher Page sends (locked with the team passcode; work/teamshare.js) plus the team copies of her files.
      The team passcode makes its own key (salt teacher-desk-team-v1), so it can't open her Teacher Page. -->
@@ -711,7 +712,8 @@ function tqFor(title) {
 const tqMine = () => { try { return !!localStorage.getItem('td-key'); } catch (e) { return false; } };
 const tqBtn = (title, file) => {
   const q = tqFor(title);
-  if (q) return '<button type="button" class="pbtn tqbtn" data-tq-get="' + esc(q.id) + '" title="Canvas quiz file (QTI 2.1 .zip) with the answers. In Canvas: Settings, Import Course Content, QTI .zip file">⬇️ Canvas quiz</button>';
+  if (q) return '<button type="button" class="pbtn tqbtn" data-tq-get="' + esc(q.id) + '" title="In a new, empty New Quiz, open Build and choose Import Content">⬇️ Canvas New Quizzes</button>' +
+    '<button type="button" class="pbtn" data-tq-get="' + esc(q.id) + '" data-tq-mode="legacy" title="Alternate QTI 2.1 export">QTI 2.1</button>';
   if (!tqMine() || tqWords(title).length < 7) return '';
   const p = new URLSearchParams({ cq: title }); if (file?.f) p.set('k', file.f); if (file?.url) p.set('u', file.url);
   return '<a class="pbtn tqmake" href="./#' + esc(p.toString()) + '" target="_blank" rel="noopener" title="Open your Teacher Page with this worksheet picked, to turn it into a Canvas quiz with the answers">📝 Make Canvas quiz</a>';
@@ -767,15 +769,27 @@ function tqZip(files) {   // plain "stored" zip (no compression needed for a few
   const csize = central.reduce((a, b) => a + b.length, 0);
   return new Blob([...parts, ...central, new Uint8Array([0x50, 0x4B, 5, 6, 0, 0, 0, 0, ...u16(files.length), ...u16(files.length), ...u32(csize), ...u32(off), 0, 0])], { type: 'application/zip' });
 }
-function tqDownload(id) {
+function tqDownload(id,mode) {
   const q = (D.quizzes || []).find(x => x.id === id); if (!q) return;
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(tqZip(tqFiles(q)));
-  a.download = (q.title || 'quiz').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_').slice(0, 60) + '_QTI2.1.zip';
+  try {
+    if (mode === 'legacy') {
+      a.href = URL.createObjectURL(tqZip(tqFiles(q)));
+    } else {
+      if(typeof tdCanvasNewQuizFormat!=='function') throw Error('New Quizzes export could not load. Refresh Team View and try again.');
+      const format=tdCanvasNewQuizFormat(), questions=(q.questions||[]).map(item=>({
+        ...item,type:Array.isArray(item.choices)&&item.choices.length&&item.type!=='multi'?'mc':item.type
+      }));
+      const out=format.prepare({id:q.id,title:q.title,questions});
+      a.href=URL.createObjectURL(format.zip(out.files));
+    }
+  } catch(e) { alert(e?.message||'Could not prepare this quiz file.'); return; }
+  a.download = (q.title || 'quiz').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_').slice(0, 60) +
+    (mode === 'legacy' ? '_QTI2.1.zip' : '_Canvas_New_Quizzes_QTI12.zip');
   document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 15000);
 }
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-tq-get]'); if (b) { e.preventDefault(); tqDownload(b.dataset.tqGet); } });
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-tq-get]'); if (b) { e.preventDefault(); tqDownload(b.dataset.tqGet,b.dataset.tqMode); } });
 
 function requiredPrintRows(d, date) {
   if (!d || d.closed) return [];
