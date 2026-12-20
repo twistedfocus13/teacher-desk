@@ -197,5 +197,6 @@ function tdInstallCanvasNewQuiz(){
   new MutationObserver(records=>{if(records.some(r=>r.target.id==='cqQuiz'||r.target.closest?.('#cqQuiz')||[...r.addedNodes].some(e=>e.nodeType===1&&(e.id==='cqQuiz'||e.querySelector?.('#cqQuiz')))))queue();}).observe(document.body,{childList:true,subtree:true});
   queue();
 }
-if(typeof module==='object'&&module.exports)module.exports=tdCanvasNewQuizFormat;
-else if(typeof document==='object'&&document.getElementById('deskUI'))tdInstallCanvasNewQuiz();
+if(typeof document==='object'){
+  if(document.getElementById('deskUI'))tdInstallCanvasNewQuiz();
+}else if(typeof module==='object'&&module.exports)module.exports=tdCanvasNewQuizFormat;
