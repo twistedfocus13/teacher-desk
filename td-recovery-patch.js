@@ -878,7 +878,8 @@ function tdClassroomTools(){
   }
   // The subject views and Exit Ticket share the same spotlight and zoom behavior.
   window.tdPaintWordSpotlight=paintVocabSpotlight;
-  function openVocabPhoto(trigger,img,w){
+  window.tdOpenWordSpotlight=(trigger,img,w)=>openVocabPhoto(trigger,img,w,true);
+  function openVocabPhoto(trigger,img,w,wholeWord=false){
     let d=document.getElementById('td-ex-vocab-photo');
     if(!d){
       d=document.createElement('dialog');d.id='td-ex-vocab-photo';d.setAttribute('aria-labelledby','td-ex-vocab-photo-title');
@@ -890,9 +891,20 @@ function tdClassroomTools(){
     const header=document.createElement('div');header.className='td-ex-photo-head';
     const h=document.createElement('h2');h.id='td-ex-vocab-photo-title';h.textContent=w.word;
     const close=document.createElement('button');close.type='button';close.textContent='Close';close.onclick=()=>d.close();
-    const shown=img.cloneNode(false);shown.className='td-ex-photo-image';shown.loading='eager';
+    const shown=img&&(wholeWord?img:img.cloneNode(false));
     const text=document.createElement('p');text.textContent=w.def;
-    header.append(h,close);card.append(header,shown,text);d.replaceChildren(card);d._tdReturn=trigger;
+    d.classList.toggle('td-ex-photo-whole-word',wholeWord);
+    header.append(h,close);card.append(header);
+    if(shown){
+      shown.className='td-ex-photo-image';shown.loading='eager';
+      if(wholeWord){
+        const syncImage=()=>{shown.hidden=!(shown.complete&&shown.naturalWidth);};
+        shown.addEventListener('load',syncImage,{once:true});shown.addEventListener('error',syncImage,{once:true});
+        syncImage();
+      }
+      card.append(shown);
+    }
+    card.append(text);d.replaceChildren(card);d._tdReturn=trigger;
     if(!d.open)d.showModal();close.focus();
   }
   function timeText(min){
@@ -1175,6 +1187,9 @@ html.tab-hidden #kidView .ex-tl .ex-lamp.ex-arrow,html.tab-hidden #kidView .ex-t
 #td-ex-vocab-photo{margin:auto;width:min(38rem,calc(100% - 1.3rem));max-height:calc(100vh - 1.3rem);max-height:calc(100dvh - 1.3rem);box-sizing:border-box;border:1px solid #a8a0cf;border-radius:.95rem;background:#f8f6ff;color:#223354;box-shadow:0 1rem 3.2rem #17254665;padding:0;overflow:auto}
 #td-ex-vocab-photo::backdrop{background:#1b264e7a}
 #td-ex-vocab-photo .td-ex-photo-card{display:grid;gap:.64rem;padding:.7rem .8rem .8rem}
+#td-ex-vocab-photo.td-ex-photo-whole-word .td-ex-photo-head h2{font-size:clamp(1.65rem,4vw,2.8rem);overflow-wrap:anywhere}
+#td-ex-vocab-photo.td-ex-photo-whole-word .td-ex-photo-card>p{font-size:clamp(1.25rem,2.8vw,1.9rem);line-height:1.35}
+#td-ex-vocab-photo .td-ex-photo-image[hidden]{display:none!important}
 #td-ex-vocab-photo .td-ex-photo-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
 #td-ex-vocab-photo h2,#td-ex-vocab-photo p{margin:0;overflow-wrap:anywhere}
 #td-ex-vocab-photo h2{font-size:clamp(1.15rem,3vw,1.7rem);line-height:1.16}
@@ -5634,7 +5649,7 @@ function tdVocabularyVisualReview(){
         words.forEach((w,index)=>{
           if(w.kind!==kind)return;
           const row=el('li');row.dataset.vocabPos=String(index);row.dataset.wordKind=kind;
-          const key=button('','td-ex-vocab-pick');
+          const key=button('','td-ex-vocab-pick');key.setAttribute('aria-haspopup','dialog');
           key.append(el('b',w.word,'td-unit-word-name'),el('span',w.def,'td-unit-word-definition'));
           row.append(key);section.append(row);
         });
@@ -5668,6 +5683,10 @@ function tdVocabularyVisualReview(){
         else if(e.pointerType!=='mouse'||now<state.holdUntil)return;
         else state.nextAt=now+7200;
         state.pick=position;paint(deck,state);arm();
+        if(e.type==='click'&&typeof window.tdOpenWordSpotlight==='function'){
+          const word=state.words[position],entry=approved(norm(word.word));
+          window.tdOpenWordSpotlight(row.querySelector('button'),entry?image(entry,'td-ex-photo-image'):null,word);
+        }
       }
       rail.addEventListener('click',choose);rail.addEventListener('pointerover',choose);
       originals[0].before(deck);paint(deck,state);
