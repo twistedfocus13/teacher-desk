@@ -218,9 +218,9 @@
   .sm.alive .sm-arm { animation:smWave .35s ease-in-out 7 alternate; transform-origin:70px 62px; }
   .sm.alive .sm-hat { animation:smHat 2.8s ease-in-out; transform-origin:50px 18px; }
   .sm.alive .sm-eyes { animation:smBlink 2.8s; transform-origin:50px 27px; }
-  @keyframes smHop { 0%,100% { transform:none; } 12%,36% { transform:translateY(-12px) rotate(-3deg); } 24%,48% { transform:translateY(0) scale(1.03,.97); } 60% { transform:translateY(-6px) rotate(3deg); } 72% { transform:none; } }
-  @keyframes smWave { from { transform:rotate(0); } to { transform:rotate(-38deg); } }
-  @keyframes smHat { 0%,100% { transform:none; } 15%,45% { transform:translateY(-9px) rotate(-12deg); } 30% { transform:translateY(-4px) rotate(8deg); } 60% { transform:none; } }
+  @keyframes smHop { 0%,100% {transform:none;} 6% {transform:scale(1.025,.97);} 16% {transform:translateY(-11px) rotate(-2deg);} 28% {transform:scale(1.02,.98);} 38% {transform:translateY(-7px) rotate(1deg);} 49% {transform:scale(1.015,.985);} 61%,100% {transform:none;} }
+  @keyframes smWave { 0% {transform:rotate(0);} 25% {transform:rotate(-14deg);} 60% {transform:rotate(-36deg);} 100% {transform:rotate(-38deg);} }
+  @keyframes smHat { 0%,100% {transform:none;} 19% {transform:translateY(-7px) rotate(-8deg);} 32% {transform:translateY(0) rotate(5deg);} 42% {transform:translateY(-5px) rotate(-4deg);} 54% {transform:rotate(3deg);} 68% {transform:none;} }
   @keyframes smBlink { 0%,30%,36%,70%,76%,100% { transform:none; } 33%,73% { transform:scaleY(.1); } }
   .rd { position:fixed; left:0; bottom:18px; z-index:25; width:116px; pointer-events:none; display:none; }
   .rd.go { display:block; animation:rdPath 11s linear forwards; }
@@ -233,12 +233,22 @@
   .rd .trail { position:absolute; right:92%; top:22%; width:70px; height:3px; border-radius:3px; opacity:0;
     background:linear-gradient(90deg, transparent, #fde68a); transition:opacity .4s; }
   .rd.fly .trail { opacity:.9; }
-  @keyframes rdPath { 0% { transform:translate(-150px, 0); } 42% { transform:translate(44vw, 0); }
-    52% { transform:translate(54vw, -70px) rotate(-14deg); } 100% { transform:translate(108vw, -88vh) rotate(-18deg); } }
-  @keyframes rdBob { to { transform:translateY(-5px); } }
-  @keyframes rdLeg { from { transform:rotate(-24deg); } to { transform:rotate(24deg); } }
+  @keyframes rdPath {
+    0% {transform:translate(-150px,0);animation-timing-function:cubic-bezier(.2,.02,.7,1);}
+    37% {transform:translate(38vw,0);}
+    44.5% {transform:translate(47vw,0) rotate(0deg);animation-timing-function:cubic-bezier(.30,.05,.55,.85);}
+    55% {transform:translate(59vw,-110px) rotate(-14deg);animation-timing-function:cubic-bezier(.23,.25,.58,.9);}
+    100% {transform:translate(108vw,-88vh) rotate(-18deg);}
+  }
+  @keyframes rdBob { from {transform:translateY(0);} to {transform:translateY(-3px);} }
+  @keyframes rdLeg { from {transform:rotate(-19deg);} to {transform:rotate(19deg);} }
   @keyframes rdGlow { from { opacity:.25; transform:scale(.8); } to { opacity:.6; transform:scale(1.25); } }
   html.tab-hidden .rd, html.tab-hidden .wscene * { animation-play-state:paused !important; }
+
+  html.tab-hidden .wscene,html.tab-hidden .wscene *,html.tab-hidden .wsnow *,html.tab-hidden .wlights *,html.tab-hidden .rd *,html.tab-hidden body[data-winter] #app::after{animation-play-state:paused!important}
+  .sm.alive .sm-arm{animation-delay:.09s}
+  .sm.alive .sm-hat{animation-delay:.08s}
+  .wlights i{will-change:auto}
   @media (max-width: 700px) { .wcorner, .wscene .tl, .wscene .tr { display:none !important; } .rd { width:84px; bottom:8px; } }
   @media (max-width: 860px) { .week { grid-template-columns:1fr; } .glance td.t { width:auto; } }
   /* 12-05 her ask: standards show their wording on hover; her Monthly Calendar as a fold-open box */
@@ -1336,11 +1346,14 @@ function festiveScene() {
   window.tvSnowman = () => { const sm = s.querySelector('.sm'); sm.querySelector('.bub').textContent = SAY[turn % SAY.length];
     sm.classList.add('alive'); setTimeout(() => sm.classList.remove('alive'), 3000); };
   window.tvReindeer = () => { const r = document.querySelector('.rd'); r.classList.remove('go', 'fly'); void r.offsetWidth;
-    r.classList.add('go'); setTimeout(() => r.classList.add('fly'), 4900); setTimeout(() => r.classList.remove('go', 'fly'), 11200); };
+    r.classList.add('go'); setTimeout(()=>{if(!calm()&&r.classList.contains('go'))r.classList.add('fly');},4900); setTimeout(() => r.classList.remove('go', 'fly'), 11200); };
   const tick = () => { if (!calm()) { (turn % 3 === 0 || innerWidth < 700 ? tvReindeer : tvSnowman)(); turn++; } setTimeout(tick, turn === 1 ? 20000 : 35000); };
   setTimeout(tick, 6000);
 }
-document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('tab-hidden', document.visibilityState !== 'visible'));
+document.addEventListener('visibilitychange', () => {
+  document.documentElement.classList.toggle('tab-hidden',document.visibilityState!=='visible');
+  if(document.hidden){document.querySelector('.sm')?.classList.remove('alive');document.querySelector('.rd')?.classList.remove('go','fly');}
+});
 winterSetup();
 
 document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('details.moc')) localStorage.setItem('tv-mo-open', e.target.open ? '1' : '0'); }, true);
