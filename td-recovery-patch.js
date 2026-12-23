@@ -1236,7 +1236,26 @@ html.tab-hidden #kidView .ex-tl .ex-lamp.ex-arrow,html.tab-hidden #kidView .ex-t
 }
 
 function tdAnchorWindows(){
-  let box,body,bar,title,back,busy=0,trigger,drag,lastPos,frame=0,tickerObserved,charts=[],listTitle;
+  let box,body,bar,title,back,busy=0,trigger,drag,lastPos,frame=0,tickerObserved,charts=[],listTitle,previewUrl='';
+  const clearPreview=()=>{if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl='';}};
+  async function safePreviewType(blob) {
+    const bytes = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+    const starts = (head, offset = 0) => offset + head.length <= bytes.length && head.every((v, i) => bytes[offset + i] === v);
+    if (starts([37,80,68,70,45])) return 'application/pdf';
+    if (starts([137,80,78,71,13,10,26,10])) return 'image/png';
+    if (starts([255,216,255])) return 'image/jpeg';
+    if (starts([71,73,70,56,55,97]) || starts([71,73,70,56,57,97])) return 'image/gif';
+    if (starts([82,73,70,70]) && starts([87,69,66,80], 8)) return 'image/webp';
+    return '';
+  }
+  async function chartBlob(url){
+    const u=new URL(url,location.href);
+    if(u.protocol!=='blob:'||u.origin!==location.origin)return null;
+    const file=await fetch(u.href,{credentials:'omit'}).then(r=>r.ok?r.blob():null);
+    if(!file||!file.size||file.size>60*1024*1024)return null;
+    const type=await safePreviewType(file);
+    return type?file.slice(0,file.size,type):null;
+  }
   const qb=()=>document.querySelector('#mmView:not([hidden]) .mm-ex');
   const bounds=(x,y,w,h)=>tdDisplay.bounds(x,y,w,h);
   function apply(p){
@@ -1266,7 +1285,7 @@ function tdAnchorWindows(){
   function close(focus=true){
     if(!box||box.hidden)return;
     const r=box.getBoundingClientRect();lastPos={x:r.left,y:r.top,w:r.width,h:r.height};
-    box.hidden=true;body.replaceChildren();drag=null;++busy;
+    box.hidden=true;body.replaceChildren();clearPreview();drag=null;++busy;
     if(focus&&trigger?.isConnected)trigger.focus({preventScroll:true});
   }
   function mount(){
@@ -1296,7 +1315,7 @@ function tdAnchorWindows(){
   }
   const name=x=>x.title||String(x.name||'Anchor chart').replace(/\.[^.]+$/,'');
   function showList(){
-    ++busy;title.textContent=listTitle;back.hidden=true;body.replaceChildren();
+    ++busy;title.textContent=listTitle;back.hidden=true;body.replaceChildren();clearPreview();
     if(!charts.length){body.textContent='No anchor charts saved for this unit yet.';bar.focus({preventScroll:true});return;}
     const list=document.createElement('div');list.className='td-ac-list';
     for(const chart of charts){
@@ -1319,18 +1338,19 @@ function tdAnchorWindows(){
   async function open(x){
     const token=++busy;title.textContent=name(x);back.hidden=false;
     body.textContent='Loading chart…';bar.focus({preventScroll:true});
-    const id=x.id;
-    let url;try{url=await acUrl(id);}catch(_){}
+    clearPreview();
+    let file;try{const url=await acUrl(x.id);if(url)file=await chartBlob(url);}catch(_){}
     if(token!==busy||box.hidden)return;
-    if(!url){body.textContent='This chart is not available on this device right now.';return;}
-    if(acIsImg(x)){
+    if(!file){body.textContent='Only PDF, PNG, JPEG, GIF, and WebP charts can be previewed here. This file may be unavailable or use another format.';return;}
+    const url=previewUrl=URL.createObjectURL(file);
+    if(file.type!=='application/pdf'){
       const img=document.createElement('img');img.src=url;img.alt=title.textContent;
       img.addEventListener('error',()=>{if(token===busy)body.textContent='This picture could not be displayed.';},{once:true});
       body.replaceChildren(img);
     }else{
-      const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent='Open file separately';
+      const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Open PDF separately';
       if(navigator.pdfViewerEnabled===false)body.replaceChildren(document.createTextNode('This browser cannot show PDFs inside the window. '),a);
-      else{const f=document.createElement('iframe');f.src=url;f.title=title.textContent;body.replaceChildren(a,f);}
+      else{const f=document.createElement('iframe');f.src=url;f.title=title.textContent;f.referrerPolicy='no-referrer';body.replaceChildren(a,f);}
     }
   }
   document.addEventListener('pointermove',e=>{

@@ -700,7 +700,7 @@ let requiredFiles = [];
 const printName = x => String(x?.title || x?.name || '').trim();
 const printWords = v => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const noPrint = x => /blooket|lumio|wayground|kahoot|quizizz|nearpod/i.test([x.title, x.name, x.url].filter(Boolean).join(' '));
-const printAsset = x => x && Boolean(x.url ? /^https?:\/\//i.test(x.url) : x.f) && !noPrint(x);
+const printAsset = x => x && Boolean(x.url ? safeResourceURL(x.url) : x.f) && !noPrint(x);
 const teacherOnly = x => /\b(?:manual|teacher guide|anchor chart|answer key|slideshow|slide deck|slides|quiz review|test review|lesson plan|online|digital)\b/i.test(printName(x) + ' ' + (x.kind || ''));
 const studentActivity = x => !teacherOnly(x) && /\b(?:worksheet|handout|activity sheet|activity page|practice sheet|practice page|practice pages|recording sheet|student page|student pages|student activity|cut and paste|sort|four square|fraction strips|graphic organizer)\b/.test(printWords(printName(x)));
 const exitTicket = v => /\bexit ticket\b/.test(printWords(v));
@@ -1099,13 +1099,55 @@ function move(step) {
     if (w) cur = w; return; }
   const i = days.indexOf(cur), j = i + step; if (j >= 0 && j < days.length) cur = days[j];
 }
-async function openItem(x, w) {   // w = a tab opened right at the click (so the browser doesn't block it)
-  if (x.url) { if (w) w.location = x.url; else window.open(x.url, '_blank', 'noopener'); return true; }
+function safeResourceURL(raw) {
+  if (typeof raw !== 'string' || !raw.trim() || /[\u0000-\u001F\u007F\\]/.test(raw)) return '';
+  const value = raw.trim();
+  try {
+    const href = new URL(value, location.href);
+    if (href.protocol !== 'https:' || href.username || href.password) return '';
+    if (!/^https:\/\//i.test(value) && href.origin !== location.origin) return '';
+    return href.href;
+  } catch (_) { return ''; }
+}
+function openResourceTab() {
+  const tab = window.open('', '_blank');
+  if (tab) tab.opener = null;
+  return tab;
+}
+async function safePreviewType(blob) {
+  const bytes = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+  const starts = (head, offset = 0) => offset + head.length <= bytes.length && head.every((v, i) => bytes[offset + i] === v);
+  if (starts([37,80,68,70,45])) return 'application/pdf';
+  if (starts([137,80,78,71,13,10,26,10])) return 'image/png';
+  if (starts([255,216,255])) return 'image/jpeg';
+  if (starts([71,73,70,56,55,97]) || starts([71,73,70,56,57,97])) return 'image/gif';
+  if (starts([82,73,70,70]) && starts([87,69,66,80], 8)) return 'image/webp';
+  return '';
+}
+async function openItem(x, w) {
+  if (!x) { if (w) w.close(); return false; }
+  if (x.url) {
+    if (w) w.close();
+    const href = safeResourceURL(x.url);
+    if (!href) { alert('This resource link is not a secure web address.'); return false; }
+    window.open(href, '_blank', 'noopener,noreferrer');
+    return true;
+  }
   const blob = await getFile(x.f, x.type).catch(() => null);
-  if (!blob) { if (w) w.close(); alert('That file isn\'t ready yet. Try again later.'); return false; }
-  const u = URL.createObjectURL(blob) + (x.page && /pdf/.test(blob.type) ? '#page=' + x.page : '');
-  if (/pdf|image|text/.test(blob.type)) { if (w) w.location = u; else window.open(u, '_blank'); }
-  else { if (w) w.close(); const a = document.createElement('a'); a.href = u; a.download = x.name || 'file'; a.click(); }
+  if (!blob) { if (w) w.close(); alert("That file isn't ready yet. Try again later."); return false; }
+  const type = await safePreviewType(blob).catch(() => '');
+  // Set a verified passive MIME type, not remotely supplied metadata.
+  const u = URL.createObjectURL(blob.slice(0, blob.size, type || 'application/octet-stream'));
+  if (type) {
+    const page = Number.isSafeInteger(+x.page) && +x.page > 0 ? +x.page : 0;
+    const dest = u + (page && type === 'application/pdf' ? '#page=' + page : '');
+    if (w) w.location = dest; else window.open(dest, '_blank', 'noopener,noreferrer');
+  } else {
+    if (w) w.close();
+    const a = document.createElement('a'); a.href = u; a.download = x.name || 'file';
+    document.body.append(a); a.click(); a.remove();
+  }
+  setTimeout(() => URL.revokeObjectURL(u), 120000);
   return true;
 }
 function tray(list) {
@@ -1297,7 +1339,7 @@ document.addEventListener('click', async e => {
   if (t.closest('[data-mo-print]')) { document.body.classList.add('mo-print'); const done = () => { document.body.classList.remove('mo-print'); removeEventListener('afterprint', done); };
     addEventListener('afterprint', done); window.print(); setTimeout(done, 1500); return; }
   const mw = t.closest('[data-mw]');
-  if (mw) { if (D.morning && D.morning.url) window.open(D.morning.url, '_blank', 'noopener'); return; }
+  if (mw) { const href = safeResourceURL(D.morning?.url); if (href) window.open(href, '_blank', 'noopener,noreferrer'); return; }
   if (t.closest('[data-plist]')) { plWeek = new Date().getDay() % 6 ? 0 : 1; plistOpen(); refreshTeamPrintPlan(); return; }
   if (t.closest('[data-pl-x]') || t.id === 'plist') { document.getElementById('plist').hidden = true; return; }
   if (t.closest('[data-pl-wk]')) { plWeek = Math.max(-2, Math.min(5, plWeek + +t.closest('[data-pl-wk]').dataset.plWk)); plistOpen(); return; }
@@ -1305,14 +1347,14 @@ document.addEventListener('click', async e => {
     addEventListener('afterprint', done); window.print(); setTimeout(done, 1500); return; }
   const po = t.closest('[data-pl-open]');
   if (po) { const x = plFiles[+po.dataset.plOpen], msg = document.querySelector('#plist [role="status"]'); if (!x) return;
-    msg.hidden = true; const w = window.open('', '_blank');
-    if (!w) { msg.textContent = 'Allow pop-ups for Team Plans, then try again.'; msg.hidden = false; return; }
-    w.opener = null; await openItem(x, w); return; }
+    msg.hidden = true; const w = x.url ? null : openResourceTab();
+    if (!x.url && !w) { msg.textContent = 'Allow pop-ups for Team Plans, then try again.'; msg.hidden = false; return; }
+    await openItem(x, w); return; }
   if (t.closest('[data-flow-x]') || t.id === 'flow') { flowClose(); return; }
   if (t.closest('[data-flow-print]')) { document.body.classList.add('flow-print'); const done = () => { document.body.classList.remove('flow-print'); removeEventListener('afterprint', done); };
     addEventListener('afterprint', done); window.print(); setTimeout(done, 1500); return; }
   const fi = t.closest('[data-fi]');
-  if (fi) { const x = flowItems[+fi.dataset.fi], w = x && !x.url ? window.open('', '_blank') : null; if (x) await openItem(x, w); return; }
+  if (fi) { const x = flowItems[+fi.dataset.fi], w = x && !x.url ? openResourceTab() : null; if (x) await openItem(x, w); return; }
   const fl = t.closest('[data-flow]');
   if (fl && !t.closest('a, button:not([data-flow])')) { const [k, key] = fl.dataset.flow.split('|'); flowOpen(k, key); return; }
   if (t.closest('[data-view]')) { view = t.closest('[data-view]').dataset.view; localStorage.setItem('tv-view', view); draw(); return; }
@@ -1323,16 +1365,15 @@ document.addEventListener('click', async e => {
   if (t.closest('[data-lock]')) { localStorage.removeItem(REM); location.reload(); return; }
   if (t.closest('[data-tray-x]')) { document.getElementById('tray').hidden = true; return; }
   const o = t.closest('[data-open]');
-  if (o) { const x = document.getElementById('tray')._list[+o.dataset.open], w = window.open('', '_blank');
+  if (o) { const x = document.getElementById('tray')._list[+o.dataset.open], w = x && !x.url ? openResourceTab() : null;
     if (await openItem(x, w)) o.closest('li').classList.add('done'); return; }
   const rp = t.closest('[data-required-print]');
   if (rp) {
     const x = requiredFiles[+rp.dataset.requiredPrint], msg = rp.closest('.must-print').querySelector('[role="status"]');
     if (!x) return;
     msg.hidden = true;
-    const w = window.open('', '_blank');
-    if (!w) { msg.textContent = 'Allow pop-ups for Team Plans, then try again.'; msg.hidden = false; return; }
-    w.opener = null;
+    const w = x.url ? null : openResourceTab();
+    if (!x.url && !w) { msg.textContent = 'Allow pop-ups for Team Plans, then try again.'; msg.hidden = false; return; }
     await openItem(x, w);
     return;
   }
