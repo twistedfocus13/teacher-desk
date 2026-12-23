@@ -2116,6 +2116,28 @@ html.td-lite-board #kidView :is(.mm,.mm-banner,.mm-tile,.mm-board,.ex-subj,.ex-s
 html.td-lite-board #kidView :is(.td-mm-jar,.td-mm-jar *,.kv-dock-box svg [data-si],.kv-dock-box svg [data-si] *){animation:none!important}
 html.td-lite-board #kidView .ex-dlist{max-height:100%;overflow:auto;overscroll-behavior:contain}
 html.td-lite-board .td-lite-badge{flex:0 0 auto;align-self:center;font:750 .65em/1.25 system-ui;padding:.25em .5em;border-radius:.4em;background:#e7f2ff;color:#173458;white-space:nowrap}
+
+/* Fit common 1080p split-screen panes; scroll only where expanded content needs room. */
+@media screen and (max-width:1120px), screen and (max-height:720px){
+  #kidView{--td-panel-gap:6px}
+  #kidView :is(.kv-today,.kv-wkcard,.mm-ex,.ex-grid,.ex-subs,.ex-subj,.ex-side){min-inline-size:0}
+  #kidView .ex-subs.td-focus>.td-focus-big>*{font-size:1.06em}
+  #kidView .ex-subs>.ex-subj{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  #kidView .ex-subs>.ex-subj :is(.ex-lt,.ex-tkt,.td-ex-more){flex-shrink:0;overflow-wrap:anywhere}
+  #kidView .td-ex-more[open]>.td-ex-more-content{padding-block-start:.2em}
+  html.td-lite-board #kidView .mm-ex :is(.ex-subj,.ex-side,.mm-banner){margin-inline:0}
+}
+@media screen and (max-width:650px) and (orientation:portrait){
+  #kidView .kv-today:not(:has(> .kv-c-lemon.kv-span2)){
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-template-areas:"day day" "wx spec" "lunch lunch" "word word" "quote quote"
+  }
+  #kidView .td-ex-more>summary{min-block-size:36px}
+  #kidView #td-drill-bar button{min-inline-size:36px;min-block-size:36px}
+}
+/* Compositor effects are decorative; hidden tabs and split-screen lite can keep timers running. */
+html.tab-hidden #kidView :is(.td-cloud-shape,.td-sky-particles,.td-sky-particles *, .td-stage-pet,.td-stage-pet *){animation-play-state:paused!important}
+html.td-lite-board #kidView .mm-ex :is(.mm-banner,.ex-subj,.ex-side){-webkit-backdrop-filter:none!important}
 `;}
 function tdLunchMenus(){
   const menus={};

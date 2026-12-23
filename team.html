@@ -350,6 +350,20 @@
   .team-chart dt { font-weight:750; }
   .team-chart dd { margin:2px 0 0; }
   @media print { .team-chart { break-inside:avoid; } }
+
+/* Compact without collapsing or dropping plan items in a split-screen pane. */
+@media screen and (max-width:1179px) {
+  main.lay { padding:8px clamp(8px,1.4vw,14px) 24px; gap:8px; }
+  main.lay > * { min-width:0; }
+  main.lay .card { min-width:0; padding:10px clamp(8px,1.4vw,14px); margin-bottom:8px; }
+  main.lay .card :is(p,li,a,summary) { overflow-wrap:anywhere; }
+  #app > header { gap:6px; padding:7px clamp(8px,1.4vw,14px); }
+  #app > header h1 { min-width:0; }
+  #app > header :is(.bar,.seg) { flex-wrap:wrap; min-width:0; max-width:100%; }
+}
+@media screen and (pointer:coarse) {
+  #app > header .bar button { min-height:36px; }
+}
 </style></head><body>
 <div id="lock"><form id="f"><h1>👥 4th Grade Team Plans</h1><p>Type the team passcode.</p>
   <input id="pw" type="password" autocomplete="current-password" placeholder="Team passcode" autofocus>
