@@ -2143,6 +2143,58 @@ html.td-lite-board .td-lite-badge{flex:0 0 auto;align-self:center;font:750 .65em
 /* Compositor effects are decorative; hidden tabs and split-screen lite can keep timers running. */
 html.tab-hidden #kidView :is(.td-cloud-shape,.td-sky-particles,.td-sky-particles *, .td-stage-pet,.td-stage-pet *){animation-play-state:paused!important}
 html.td-lite-board #kidView .mm-ex :is(.mm-banner,.ex-subj,.ex-side){-webkit-backdrop-filter:none!important}
+/* Foldable and phone Exit Tickets: no fixed board shrink on portrait or short handset landscape. */
+@media screen and (max-width:860px) and (orientation:portrait), screen and (max-width:860px) and (min-height:600px) and (max-aspect-ratio:5/4), screen and (max-width:900px) and (max-height:500px){
+  html #kidView #mmView>.mm.mm-ex{display:block!important;inset:0!important;width:100%!important;height:100%!important;max-width:100%;transform:none!important;overflow-x:hidden;overflow-y:auto!important;overscroll-behavior:contain;font-size:clamp(14px,2.2vw,18px)!important}
+  #kidView #mmView .mm-ex .mm-banner{flex-wrap:wrap;gap:.35em .45em;padding:.4em .65em;min-width:0}
+  #kidView #mmView .mm-ex .mm-hello{flex-basis:100%;font-size:1.45em;white-space:normal}
+  #kidView #mmView .mm-ex .ex-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto!important;grid-auto-rows:auto;gap:.65em;padding:.55em .65em 1em;min-height:0;height:auto}
+  #kidView #mmView .mm-ex .ex-side{overflow:visible;min-height:0;padding:.55em .65em}
+  #kidView #mmView .mm-ex .ex-remind{height:auto;flex:none;align-self:start}
+  #kidView #mmView .mm-ex .ex-remind h2{font-size:1em;margin:0}
+  #kidView #mmView .mm-ex .ex-tl{--td-signal-size:clamp(1.8em,9vw,2.65em);display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-auto-rows:auto;flex:none;min-height:0;height:auto;align-items:start;gap:.28em;padding:.4em .3em}
+  #kidView #mmView .mm-ex .ex-tl>*{min-width:0;align-content:start;gap:.14em;padding:.05em}
+  #kidView #mmView .mm-ex .ex-tl .ex-words{font-size:.78em!important;line-height:1.06;overflow-wrap:anywhere}
+  #kidView #mmView .mm-ex .ex-tl .ex-words small{display:none}
+  #kidView #mmView .mm-ex .ex-subs,#kidView #mmView .mm-ex .ex-subs.td-focus{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:none!important;grid-auto-rows:auto;gap:.55em;height:auto;overflow:visible}
+  #kidView #mmView .mm-ex .ex-subs.td-focus>.td-focus-big{grid-column:1/-1!important;grid-row:auto!important;order:-1}
+  #kidView #mmView .mm-ex .ex-subs.td-focus>:not(.td-focus-big){grid-column:auto!important;grid-row:auto!important}
+  #kidView #mmView .mm-ex .ex-subs>.ex-subj{overflow:visible!important;min-height:0;height:auto;font-size:1em!important;padding:.48em .55em}
+  #kidView #mmView .mm-ex .ex-subs>.ex-subj>*{font-size:1em}
+  #kidView #mmView .mm-ex .ex-subj .mm-th{display:flex;flex-wrap:wrap;gap:.2em}
+  #kidView #mmView .mm-ex .ex-subj .ex-lt{display:block;-webkit-line-clamp:unset;overflow-wrap:anywhere}
+  #kidView #mmView .mm-ex .ex-tkt textarea{min-height:2.8em;max-height:none;height:auto;flex:none;line-height:1.25}
+  #kidView #mmView .mm-ex .ex-done[data-td-all-choices]{height:auto;overflow:visible;flex:none;min-height:0}
+  #kidView #mmView .mm-ex .ex-done>.td-pet-stage{min-height:31em;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(23em,1fr);gap:.55em;padding:.48em}
+  #kidView #mmView .mm-ex .td-pet-stage .td-stage-deck{min-height:7.3em;margin-bottom:0}
+  #kidView #mmView .mm-ex .td-pet-stage .td-stage-foot{--td-talk-lane:3.5em;min-height:23em;flex:none}
+  #kidView #mmView .mm-ex .td-pet-stage .td-library-floor{min-height:16em}
+  #kidView #mmView .mm-ex .td-stage-controls button{min-height:36px;padding:.35em .55em}
+  #kidView #mmView .mm-ex .ex-done .ex-dlist.td-stage-list-open{flex:none;max-height:none!important;overflow:visible}
+}
+@media screen and (max-width:500px) and (orientation:portrait){
+  #kidView #mmView .mm-ex .ex-subs,#kidView #mmView .mm-ex .ex-subs.td-focus{grid-template-columns:minmax(0,1fr)!important}
+}
+@media screen and (min-width:650px) and (max-width:860px) and (orientation:portrait), screen and (min-width:650px) and (max-width:860px) and (min-height:600px) and (max-aspect-ratio:5/4), screen and (min-width:650px) and (max-width:900px) and (max-height:500px){
+  #kidView #mmView .mm-ex .ex-tl .ex-words small{display:block;font-size:.74em}
+  #kidView #mmView .mm-ex .ex-grid{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr)!important;align-items:start}
+  #kidView #mmView .mm-ex .ex-remind{grid-column:1/-1}
+  #kidView #mmView .mm-ex .ex-subs,#kidView #mmView .mm-ex .ex-subs.td-focus{grid-column:1;grid-template-columns:minmax(0,1fr)!important}
+  #kidView #mmView .mm-ex .ex-done{grid-column:2;align-self:start}
+  #kidView #mmView .mm-ex .ex-done>.td-pet-stage{min-height:31em}
+  #kidView #mmView .mm-ex .td-stage-deck .td-stage-card{width:94%}
+}
+@media screen and (min-width:650px) and (max-width:860px) and (orientation:portrait) and (min-height:800px){
+  #kidView #mmView .mm-ex .ex-done{position:sticky;top:.5em}
+}
+@media screen and (min-width:650px) and (max-width:900px) and (max-height:500px){
+  #kidView #mmView .mm-ex .mm-hello{flex-basis:auto;white-space:nowrap;font-size:1.25em}
+  #kidView #mmView .mm-ex .mm-date{flex:0 1 auto;white-space:normal;font-size:.85em}
+  #kidView #mmView .mm-ex .mm-banner{gap:.25em .4em;padding:.35em .5em}
+  #kidView #mmView .mm-ex .ex-tl{--td-signal-size:1.9em;padding:.32em .26em}
+  #kidView #mmView .mm-ex .ex-tl .ex-words small{display:none}
+}
+
 `;}
 function tdLunchMenus(){
   const menus={};
