@@ -1497,6 +1497,7 @@ html[data-theme=fall] #kidView .mm.mm-ex{--ex-board:#fbf1e1;--ex-hero-a:#fff5de;
 html[data-theme=ocean] #kidView .mm.mm-ex{--ex-board:#d2eef9;--ex-hero-a:#c9fbff;--ex-hero-b:#8cd2ee;--ex-nav:#10264d;--ex-card:#f4fbff;--ex-ink:#102644;--ex-muted:#3b5577;--ex-line:#adcde7;--ex-accent:#1d5682;--ex-chip:#d5edfb}
 html[data-theme=night] #kidView .mm.mm-ex{--ex-board:#1d2027;--ex-hero-a:#273355;--ex-hero-b:#435175;--ex-nav:#172449;--ex-card:#252c3c;--ex-ink:#edf3ff;--ex-muted:#b9c7e2;--ex-line:#45536d;--ex-accent:#b4c5ff;--ex-chip:#354268;--ex-cloud:#889dc6;--ex-shadow:#0005}
 html[data-theme] #kidView .mm-ex :is(.mm-banner,.mm-trim,.mm-ruler,.ex-grid){position:relative;z-index:1}
+html[data-theme] #kidView .mm-ex>.mm-banner{z-index:2}
 html[data-theme] #kidView .mm-ex .mm-banner{background:var(--ex-nav);color:#f9fbff;border-color:var(--ex-line);box-shadow:0 .14em .4em var(--ex-shadow)}
 html[data-theme] #kidView .mm-ex .mm-hello{text-shadow:none}
 html[data-theme] #kidView .mm-ex .mm-date{color:#f1f5ff}
