@@ -385,7 +385,7 @@
       <span class="seg" role="group" aria-label="Day or week"><button type="button" data-view="day">Day</button><button type="button" data-view="week">Week</button></span>
       <button type="button" data-go="-1" title="Back">◀</button><button type="button" data-go="0">Today</button><button type="button" data-go="1" title="Next">▶</button>
       <input type="date" id="pick" aria-label="Pick a day">
-      <button type="button" data-plist title="Everything to copy, day by day, for this week and next">🖨️ Print List</button>
+      <button type="button" data-plist title="Everything to copy for the selected week; use arrows to browse">🖨️ Print List</button>
       <button type="button" data-snow hidden title="Turn the falling snow on or off (this device remembers)">❄️ Snow: on</button>
       <button type="button" data-lock title="Forget the passcode on this device">🔒 Lock</button>
     </div></header>
@@ -934,7 +934,10 @@ function requiredPrintHTML(k) {
 // ---------- 🖨️ Print List (12-09 her ask "put the print list button on our team plans") ----------
 // The same student copies as "Print today", for a whole week, day by day. ◀ ▶ = other weeks. The "printed" ticks are
 // remembered on this device only (localStorage tv-printed, 3 weeks), so each teacher keeps her own.
-let plFiles = [], plWeek = 0;
+let plFiles = [], plWeek = 0, plWeekMin = -2, plWeekMax = 5;
+function plWeekForDate(selected, today) {
+  return Math.round((Date.parse(monday(selected)) - Date.parse(monday(today))) / 604800000);
+}
 const PL_KEY = 'tv-printed';
 const plDone = () => { try { return JSON.parse(localStorage.getItem(PL_KEY) || '{}') || {}; } catch (e) { return {}; } };
 const plId = (k, x) => k + '|' + x.kind + '|' + printWords(x.title);
@@ -1367,9 +1370,9 @@ document.addEventListener('click', async e => {
     addEventListener('afterprint', done); window.print(); setTimeout(done, 1500); return; }
   const mw = t.closest('[data-mw]');
   if (mw) { const href = safeResourceURL(D.morning?.url); if (href) window.open(href, '_blank', 'noopener,noreferrer'); return; }
-  if (t.closest('[data-plist]')) { plWeek = new Date().getDay() % 6 ? 0 : 1; plistOpen(); refreshTeamPrintPlan(); return; }
+  if (t.closest('[data-plist]')) { plWeek = plWeekForDate(cur, ymd(new Date())); plWeekMin = Math.min(-2, plWeek - 2); plWeekMax = Math.max(5, plWeek + 5); plistOpen(); refreshTeamPrintPlan(); return; }
   if (t.closest('[data-pl-x]') || t.id === 'plist') { document.getElementById('plist').hidden = true; return; }
-  if (t.closest('[data-pl-wk]')) { plWeek = Math.max(-2, Math.min(5, plWeek + +t.closest('[data-pl-wk]').dataset.plWk)); plistOpen(); return; }
+  if (t.closest('[data-pl-wk]')) { plWeek = Math.max(plWeekMin, Math.min(plWeekMax, plWeek + +t.closest('[data-pl-wk]').dataset.plWk)); plistOpen(); return; }
   if (t.closest('[data-pl-print]')) { document.body.classList.add('pl-print'); const done = () => { document.body.classList.remove('pl-print'); removeEventListener('afterprint', done); };
     addEventListener('afterprint', done); window.print(); setTimeout(done, 1500); return; }
   const po = t.closest('[data-pl-open]');
