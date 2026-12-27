@@ -81,7 +81,7 @@
   .glance td { padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; } .glance td.t { white-space:nowrap; color:var(--mut); width:150px; font-variant-numeric:tabular-nums; }
   .glance tr.x td { font-size:.88rem; color:#475569; } .glance tr.s td:first-child { border-left:5px solid var(--sc); }
   .gn { color:#475569; }
-  .subjs { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:12px; }
+  .subjs { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap:12px; }
   .subj { border:2px solid var(--sc); border-radius:14px; overflow:hidden; background:#fff; position:relative; }
   /* 12-09: pastel picture faded behind the card's words (bottom-right), never in the way of clicks or print */
   .subj .wm { position:absolute; right:-4px; bottom:-2px; width:min(64%, 330px); height:auto; opacity:.4; pointer-events:none; z-index:0; }
