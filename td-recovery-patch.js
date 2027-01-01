@@ -6280,8 +6280,144 @@ function tdLinkIxlSkills(){
   }).observe(document.body,{childList:true,subtree:true});
 }
 
+/* Teacher Desk My Tasks: retained, reversible 48-hour archive. */
+function tdCreateTaskArchive(now=()=>Date.now()){
+  const WAIT=48*60*60*1000,FIELD='tdCompletedAt';
+  const valid=t=>typeof t==='number'&&Number.isFinite(t)&&t>=0;
+  const rows=x=>Array.isArray(x)?x.filter(t=>t&&typeof t==='object'): [];
+  function reconcile(tasks){
+    let changed=false;
+    for(const t of rows(tasks)){
+      if(t.done&&!valid(t[FIELD])){t[FIELD]=now();changed=true;}
+      if(!t.done&&Object.prototype.hasOwnProperty.call(t,FIELD)){delete t[FIELD];changed=true;}
+    }
+    return changed;
+  }
+  function setChecked(t,checked){
+    if(!t||typeof t!=='object')return false;
+    const before=Boolean(t.done),next=Boolean(checked),stamp=t[FIELD];
+    t.done=next;
+    if(next&&(!before||!valid(stamp)))t[FIELD]=now();
+    else if(!next)delete t[FIELD];
+    return before!==next||t[FIELD]!==stamp;
+  }
+  const isArchived=(t,at=now())=>Boolean(t?.done)&&valid(t[FIELD])&&at-t[FIELD]>=WAIT;
+  const active=tasks=>{const at=now();return rows(tasks).filter(t=>!isArchived(t,at));};
+  const archived=tasks=>{const at=now();return rows(tasks).filter(t=>isArchived(t,at)).sort((a,b)=>b[FIELD]-a[FIELD]);};
+  function nextDelay(tasks){
+    const at=now(),times=rows(tasks).filter(t=>t.done&&valid(t[FIELD])&&!isArchived(t,at)).map(t=>t[FIELD]+WAIT-at);
+    return times.length?Math.max(1,Math.min(...times)):null;
+  }
+  // The native three-way merge prefers a locally edited row. A migration-only
+  // timestamp must not override an actual remote edit or remote uncheck.
+  function chooseMerged(base,local,remote){
+    const strip=t=>JSON.stringify(Object.fromEntries(Object.entries(t||{}).filter(([key])=>key!==FIELD)));
+    const lc=strip(local)!==strip(base),rc=strip(remote)!==strip(base);
+    if(lc)return local;
+    if(!local.done||!remote.done)return remote;
+    if(rc)return valid(remote[FIELD])||!valid(local[FIELD])?remote:{...remote,[FIELD]:local[FIELD]};
+    if(valid(remote[FIELD])&&valid(local[FIELD]))return {...local,[FIELD]:Math.max(remote[FIELD],local[FIELD])};
+    return valid(remote[FIELD])?remote:local;
+  }
+  return {FIELD,WAIT,reconcile,setChecked,isArchived,active,archived,nextDelay,chooseMerged};
+}
+function tdCreateTaskArchiveUI(engine,getRows,save,paint){
+  let details=null,summary=null,body=null,summaryKey='',deadline=0;
+  const archiveSignature=()=>JSON.stringify(engine.archived(getRows()).map(t=>[String(t.id),String(t.text??''),t[engine.FIELD]]));
+  function schedule(){
+    clearTimeout(deadline);
+    const ms=engine.nextDelay(getRows());
+    if(ms!==null)deadline=setTimeout(tick,Math.min(ms+15,2147483647));
+  }
+  function tick(){
+    if(document.hidden)return;
+    if(!document.getElementById('todoCard'))return;
+    if(archiveSignature()!==summaryKey)paint();
+    else schedule();
+  }
+  const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
+  function mount(){
+    const taskList=document.getElementById('todo'),card=document.getElementById('todoCard');
+    if(!taskList||!card||!card.contains(taskList))return false;
+    if(details?.isConnected)return true;
+    summaryKey='';
+    details=el('details');details.id='td-tasks-archive';
+    summary=el('summary','Task archive (0)');
+    const hint=el('p','Checked-off tasks stay in My Tasks for 48 hours, then move here. Reopen a task to put it back on your list.');
+    hint.className='td-tasks-archive-hint';body=el('div');body.className='td-tasks-archive-list';
+    details.append(summary,hint,body);
+    const form=card.querySelector('form[data-list="todo"]');
+    if(form?.parentElement===card)form.after(details);else taskList.after(details);
+    return true;
+  }
+  function update(){
+    if(!mount())return;
+    const list=engine.archived(getRows()),sig=archiveSignature();
+    summary.textContent='Task archive ('+list.length+')';
+    if(sig!==summaryKey){
+      body.replaceChildren();
+      if(!list.length)body.append(el('p','No archived tasks yet.'));
+      for(const t of list){
+        const row=el('div');row.className='td-tasks-archive-item';
+        const copy=el('div'),label=el('div',String(t.text??'')),meta=el('small','Completed '+new Date(t[engine.FIELD]).toLocaleString());
+        label.dataset.tdArchivedTaskLabel='';copy.append(label,meta);
+        const reopen=el('button','Reopen');reopen.type='button';reopen.setAttribute('aria-label','Reopen '+String(t.text??'task'));
+        reopen.onclick=()=>{
+          const current=getRows().find(x=>String(x.id)===String(t.id));
+          if(!current||!engine.isArchived(current)){paint();return;}
+          engine.setChecked(current,false);save();paint();
+          const input=[...document.querySelectorAll('#todo input[data-check]')].find(x=>x.dataset.check===String(t.id));
+          input?.focus();
+        };
+        row.append(copy,reopen);body.append(row);
+      }
+      summaryKey=sig;
+    }
+    schedule();
+  }
+  document.addEventListener('visibilitychange',tick);
+  window.addEventListener('focus',tick);
+  window.addEventListener('td-synced',()=>{if(document.getElementById('todoCard'))setTimeout(tick,0);});
+  return {update};
+}
+function tdPatchNativeTaskArchive(html){
+  const known=[
+    'function render() {',
+    "document.getElementById('todo').innerHTML = data.todo.map(t =>",
+    "|| '<li class=\"muted\">Nothing yet. Nice!</li>';",
+    'if (e.target.dataset.check) { const t = data.todo.find(x => x.id == e.target.dataset.check); t.done = e.target.checked; save(); render(); }',
+    'const tasks=data.todo||[],done=tasks.filter(x=>x.done).length',
+    'id="todoCard"'
+  ];
+  // An incompatible native build remains untouched; do not install half a feature.
+  if(known.some(s=>html.split(s).length!==2))return html;
+  const helper=tdCreateTaskArchive.toString()+'\n'+tdCreateTaskArchiveUI.toString()+'\n'+
+    "const tdTaskArchive=tdCreateTaskArchive();\nconst tdTaskArchiveUI=tdCreateTaskArchiveUI(tdTaskArchive,()=>data.todo||[],()=>save(),()=>render());\n";
+  html=html.replace(known[0],()=>helper+known[0]+'\n  if(tdTaskArchive.reconcile(data.todo))save();');
+  html=html.replace(known[1],"document.getElementById('todo').innerHTML = tdTaskArchive.active(data.todo).map(t =>");
+  html=html.replace(known[2],()=>known[2]+'\n  tdTaskArchiveUI.update();');
+  html=html.replace(known[3],"if (e.target.dataset.check) { const t = data.todo.find(x => x.id == e.target.dataset.check); if(t){tdTaskArchive.setChecked(t,e.target.checked);save();render();} }");
+  html=html.replace(known[4],"const tasks=tdTaskArchive.active(data.todo),done=tasks.filter(x=>x.done).length");
+  const mergeMark='if (l && b && JSON.stringify(l) !== JSON.stringify(b)) out.push(l);';
+  if(html.includes(mergeMark))html=html.replace(mergeMark,'if (l && b && JSON.stringify(l) !== JSON.stringify(b)) out.push(tdTaskArchive.chooseMerged(b,l,r));');
+  const css='\n<style id="td-tasks-archive-css">\n'+
+    '#todoCard #td-tasks-archive{margin:.65rem 0 0;padding:.45rem .55rem;border-top:1px solid var(--line,#94a3b8);font-size:.9em;min-width:0}'+
+    '#todoCard #td-tasks-archive>summary{font-weight:750;cursor:pointer;padding:.35rem 0;min-height:30px;overflow-wrap:anywhere}'+
+    '#todoCard .td-tasks-archive-hint{font-size:.86em;line-height:1.45;margin:.3rem 0 .55rem;opacity:.85}'+
+    '#todoCard .td-tasks-archive-list{display:grid;gap:.45rem;max-block-size:min(45vh,24rem);overflow-y:auto;min-width:0;overscroll-behavior:contain;padding-right:.1rem}'+
+    '#todoCard .td-tasks-archive-item{display:flex;align-items:center;justify-content:space-between;gap:.55rem;padding:.45rem .2rem;border-bottom:1px solid var(--line,#cbd5e1);min-width:0}'+
+    '#todoCard .td-tasks-archive-item>div{min-width:0;overflow-wrap:anywhere;line-height:1.35}'+
+    '#todoCard .td-tasks-archive-item small{display:block;opacity:.75;margin-top:.2rem;font-size:.76em}'+
+    '#todoCard .td-tasks-archive-item button{flex:0 0 auto;min-height:38px;white-space:nowrap}'+
+    '@media(max-width:400px){#todoCard .td-tasks-archive-item{align-items:flex-start;flex-wrap:wrap}#todoCard .td-tasks-archive-item>div{flex:1 1 100%}}'+
+    '</style>\n';
+  if(/<\/head>/i.test(html))html=html.replace(/<\/head>/i,()=>css+'</head>');
+  return html;
+}
+
 function patchPage(html){
   const lite=typeof location!=='undefined'&&new URLSearchParams(location.search).get('board')==='lite';
+  if(!lite)html=tdPatchNativeTaskArchive(html);
   const replace=(s,a,b)=>{if(!s.includes(a))throw new Error('Teacher Desk recovery source mismatch: '+a.slice(0,70));return s.replace(a,b);};
   const patchScript=(s,name,fn)=>{
     const a='<script>/* '+name+' */\n',start=s.indexOf(a),end=s.indexOf('\n</script>',start+a.length);if(start<0||end<0)throw new Error('Missing '+name);
@@ -7542,7 +7678,7 @@ function classroomNewsletterPDF(draft, fallbackDate, payload={}) {
     return records;
   }
   function currentStarReasons(){
-    return taskStarReasons(Array.from(document.querySelectorAll('#todo > li, #todo > [role=listitem]')).map(li=>li.textContent));
+    return taskStarReasons(Array.from(document.querySelectorAll('#todo > li, #todo > [role=listitem], #td-tasks-archive [data-td-archived-task-label]')).map(li=>li.textContent));
   }
   function observeStarCount(){
     let stateN=null;try{stateN=appJarCount(getAppState?.());}catch(_){}
